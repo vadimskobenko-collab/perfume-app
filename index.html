@@ -200,7 +200,7 @@ function updateDeliveryFields(){
   const method=document.querySelector('input[name="deliveryMethod"]:checked')?.value||'';
   const isOzon=method==='ozon';
   $('ozonFields').hidden=!isOzon;
-  $('pickupNote').hidden=isOzon;
+  $('pickupNote').hidden=method!=='pickup';
   $('ozonCity').required=isOzon;
   $('ozonAddress').required=isOzon;
   $('ozonPhone').required=isOzon;
@@ -241,22 +241,22 @@ $('checkoutForm').addEventListener('submit',e=>{
     $('checkoutError').hidden=false;
     return;
   }
-  let message='🛍 Новый заказ из каталога Gagarin Parfum:\\n\\n',sum=0;
+  let message='🛍 Новый заказ из каталога Gagarin Parfum:\n\n',sum=0;
   products.forEach(p=>{
     const qty=cart[p.id]||0;
     if(!qty)return;
     const unit=unitPrice(p),item=unit*qty;
     sum+=item;
-    message+='▪️ '+p.name+' — '+qty+' мл ('+item.toLocaleString('ru-RU')+' ₽, по '+unit+' ₽/мл)\\n';
+    message+='▪️ '+p.name+' — '+qty+' мл ('+item.toLocaleString('ru-RU')+' ₽, по '+unit+' ₽/мл)\n';
   });
-  message+='\\nОбщий объём: '+ml+' мл\\nИтого к оплате: '+sum.toLocaleString('ru-RU')+' ₽\\n\\n';
+  message+='\nОбщий объём: '+ml+' мл\nИтого к оплате: '+sum.toLocaleString('ru-RU')+' ₽\n\n';
   if(method==='pickup'){
-    message+='🏬 Способ получения: Самовывоз из магазина\\n';
+    message+='🏬 Способ получения: Самовывоз из магазина\n';
   }else{
-    message+='📦 Способ получения: Доставка в ПВЗ Ozon\\n';
-    message+='🏙 Город: '+city+'\\n';
-    message+='📍 Адрес ПВЗ Ozon: '+address+'\\n';
-    message+='☎️ Телефон: '+phone+'\\n';
+    message+='📦 Способ получения: Доставка в ПВЗ Ozon\n';
+    message+='🏙 Город: '+city+'\n';
+    message+='📍 Адрес ПВЗ Ozon: '+address+'\n';
+    message+='☎️ Телефон: '+phone+'\n';
   }
   const link='https://t.me/'+ORDER_CHAT+'?text='+encodeURIComponent(message);
   closeCheckout();
