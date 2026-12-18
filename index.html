@@ -37,6 +37,9 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 .qty-line{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.qty-label{font-size:10px;color:var(--muted)}.qty-control{display:flex;align-items:center;gap:16px}.qty-control button{width:31px;height:31px;border:1px solid var(--line);background:#f8f6f2;border-radius:50%;font-size:16px}.qty-control strong{font-size:14px;min-width:36px;text-align:center}
 .modal-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:15px}.modal-price{font-size:19px;font-weight:800}.modal-price small{font-size:9px;font-weight:600;color:var(--muted)}
 .add-modal{background:#1d1b18;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:10px;font-weight:800}
+.store-banner-wrap{width:min(1120px,100%);margin:0 auto 16px;padding:0}
+.store-banner{display:block;width:100%;height:auto;aspect-ratio:3/1;object-fit:contain}
+
 @media(max-width:420px){.top{padding:8px 16px;min-height:88px}.brand-logo{width:82px;height:82px}.top-note{font-size:9px;letter-spacing:1px}}
 @media(min-width:650px){.catalog{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0 20px 28px}.hero{margin:14px 20px 24px;padding:33px 34px;min-height:175px}.controls{padding-left:20px;padding-right:20px}.top{padding-left:24px;padding-right:24px}.card-body{padding:14px}.card-title{font-size:13px}.card-desc{font-size:10px}.price{font-size:12px}}
 @media(min-width:980px){.catalog{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -77,8 +80,9 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 </head>
 <body>
 <div class="app">
-<header class="top"><div class="brand"><img class="brand-logo" src="./assets/gagarin-logo.webp" alt="Gagarin Parfum — Эмоции имеют аромат"></div><div class="top-note">Найди свой аромат</div></header>
-<section class="hero"><div class="hero-kicker">Gagarin Parfum · Collection</div><h1>Аромат — это<br>часть твоей истории.</h1><p>Выбирай звучание, знакомься с нотами и собирай свою коллекцию.</p></section>
+<header class="store-banner-wrap">
+  <img class="store-banner" src="./assets/gagarin-banner.webp" alt="GAGARIN PARFUM">
+</header>
 <section class="controls"><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" placeholder="Поиск по названию аромата…" autocomplete="off"></div><div class="categories" id="categories"><button class="cat active">Все</button></div></section>
 <div class="section-head"><div class="section-title">Коллекция</div><div class="section-count" id="count"></div></div>
 <main class="catalog" id="catalog"><div class="state"><div class="spinner"></div>Загружаем ароматы…</div></main>
