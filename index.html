@@ -40,6 +40,39 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 @media(max-width:420px){.top{padding:8px 16px;min-height:88px}.brand-logo{width:82px;height:82px}.top-note{font-size:9px;letter-spacing:1px}}
 @media(min-width:650px){.catalog{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0 20px 28px}.hero{margin:14px 20px 24px;padding:33px 34px;min-height:175px}.controls{padding-left:20px;padding-right:20px}.top{padding-left:24px;padding-right:24px}.card-body{padding:14px}.card-title{font-size:13px}.card-desc{font-size:10px}.price{font-size:12px}}
 @media(min-width:980px){.catalog{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.checkout-overlay{display:none;position:fixed;inset:0;z-index:80;background:#171512c9;align-items:center;justify-content:center;padding:14px}
+.checkout-overlay.open{display:flex}
+.checkout-modal{width:min(480px,100%);max-height:92dvh;overflow:auto;background:#fff;border-radius:18px;padding:22px;box-shadow:0 24px 70px #0005}
+.checkout-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.checkout-kicker{font-size:9px;letter-spacing:1.8px;font-weight:800;color:var(--gold-dark);margin:2px 0 7px}
+.checkout-heading h2{margin:0;font-size:22px;line-height:1.2;letter-spacing:-.4px;color:var(--ink)}
+.checkout-close{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:#f2efe9;color:#29251f;font-size:21px;line-height:1}
+.checkout-intro{font-size:12px;line-height:1.55;color:var(--muted);margin:10px 0 19px}
+.delivery-options{border:0;padding:0;margin:0 0 16px;min-width:0}
+.checkout-label{display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:800;color:var(--muted);margin:0 0 9px}
+.delivery-option{display:flex;align-items:center;gap:11px;position:relative;padding:13px 12px;border:1px solid var(--line);border-radius:11px;margin-top:8px;cursor:pointer;background:#fff;transition:border-color .15s,background .15s}
+.delivery-option:has(input:checked){border-color:var(--gold-dark);background:#faf7f0;box-shadow:inset 0 0 0 1px var(--gold-dark)}
+.delivery-option input{position:absolute;opacity:0;pointer-events:none}
+.delivery-option-icon{width:34px;height:34px;flex:none;border-radius:9px;display:grid;place-items:center;background:#f0ece4;color:#74603d;font-weight:800;font-size:17px}
+.delivery-option-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.delivery-option-copy strong{font-size:12px;color:var(--ink)}
+.delivery-option-copy small{font-size:10px;line-height:1.35;color:var(--muted)}
+.delivery-option-check{width:16px;height:16px;border:1px solid #c9c1b4;border-radius:50%;margin-left:auto;flex:none}
+.delivery-option:has(input:checked) .delivery-option-check{border:5px solid var(--gold-dark);background:#fff}
+.ozon-fields{padding:14px 0 2px;border-top:1px solid var(--line);margin-top:5px}
+.ozon-fields[hidden]{display:none}
+.checkout-field{display:block;font-size:11px;font-weight:700;color:var(--ink);margin:10px 0}
+.checkout-field input,.checkout-field textarea{display:block;width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:12px 12px;background:#fff;color:var(--ink);font:inherit;font-size:13px;outline:none}
+.checkout-field textarea{resize:vertical;min-height:64px}
+.checkout-field input:focus,.checkout-field textarea:focus{border-color:var(--gold-dark);box-shadow:0 0 0 3px #a88c5830}
+.pickup-note{padding:12px 13px;border-radius:9px;background:#f7f5f1;color:var(--muted);font-size:11px;line-height:1.5;margin:12px 0}
+.checkout-error{font-size:11px;color:#a33c32;padding:9px 11px;background:#fff1ef;border-radius:8px;margin:10px 0}
+.checkout-submit{width:100%;border:0;border-radius:10px;background:#1d1b18;color:#fff;padding:14px 16px;font-size:12px;font-weight:800;margin-top:7px}
+.checkout-submit:active{transform:translateY(1px)}
+.checkout-footnote{font-size:9px;line-height:1.5;color:#8f887e;text-align:center;margin:10px 5px 0}
+@media(max-width:420px){.checkout-modal{padding:18px;border-radius:16px}.checkout-heading h2{font-size:20px}}
+
 </style>
 </head>
 <body>
@@ -52,6 +85,52 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 </div>
 <div class="cartbar" id="cartbar"><div class="cart-meta"><div class="cart-volume" id="cartVolume">0 мл</div><div class="cart-total" id="cartTotal">0 ₽</div></div><button class="cart-submit" id="checkout">Перейти к заказу →</button></div>
 <div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-gallery"><img id="modalImg" alt=""><button class="close" id="close" aria-label="Закрыть">×</button><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle"></h2><p class="modal-desc" id="modalDesc"></p><div class="qty-line"><span class="qty-label">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">5 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div></div></section></div>
+
+<div class="checkout-overlay" id="checkoutOverlay" aria-hidden="true">
+  <section class="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+    <div class="checkout-heading">
+      <div>
+        <div class="checkout-kicker">ОФОРМЛЕНИЕ ЗАКАЗА</div>
+        <h2 id="checkoutTitle">Как получить заказ?</h2>
+      </div>
+      <button class="checkout-close" id="checkoutClose" type="button" aria-label="Закрыть">×</button>
+    </div>
+    <p class="checkout-intro">Выберите удобный способ получения ароматов.</p>
+    <form id="checkoutForm">
+      <fieldset class="delivery-options">
+        <legend class="checkout-label">Способ получения</legend>
+        <label class="delivery-option">
+          <input type="radio" name="deliveryMethod" value="pickup" required>
+          <span class="delivery-option-icon">⌂</span>
+          <span class="delivery-option-copy"><strong>Самовывоз из магазина</strong><small>Место и время выдачи согласуем отдельно</small></span>
+          <span class="delivery-option-check"></span>
+        </label>
+        <label class="delivery-option">
+          <input type="radio" name="deliveryMethod" value="ozon">
+          <span class="delivery-option-icon">O</span>
+          <span class="delivery-option-copy"><strong>Доставка в ПВЗ Ozon</strong><small>Укажите город и адрес удобного пункта</small></span>
+          <span class="delivery-option-check"></span>
+        </label>
+      </fieldset>
+      <div class="ozon-fields" id="ozonFields" hidden>
+        <div class="checkout-label">Данные для доставки</div>
+        <label class="checkout-field">Город
+          <input id="ozonCity" name="ozonCity" type="text" autocomplete="address-level2" placeholder="Например, Москва">
+        </label>
+        <label class="checkout-field">Адрес ПВЗ Ozon
+          <textarea id="ozonAddress" name="ozonAddress" rows="2" placeholder="Улица, дом или полный адрес пункта выдачи"></textarea>
+        </label>
+        <label class="checkout-field">Номер телефона
+          <input id="ozonPhone" name="ozonPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 900 000-00-00">
+        </label>
+      </div>
+      <div class="pickup-note" id="pickupNote">После оформления мы согласуем с вами детали самовывоза.</div>
+      <div class="checkout-error" id="checkoutError" role="alert" hidden></div>
+      <button class="checkout-submit" type="submit">Подтвердить заказ →</button>
+      <p class="checkout-footnote">После подтверждения откроется Telegram с подготовленным сообщением. Чтобы отправить заказ, нажмите «Отправить».</p>
+    </form>
+  </section>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./supabase-config.js?v=3"></script>
 <script>
 (function(){
@@ -117,7 +196,75 @@ function drawModalPrice(){const p=unitPrice(current);$('qty').textContent=select
 function updateCart(){const ml=totalMl(),price=totalPrice();$('cartbar').style.display=ml?'flex':'none';$('cartVolume').textContent='Общий объём: '+ml+' мл'+(ml>=100?' · оптовая цена':'');$('cartTotal').textContent=price.toLocaleString('ru-RU')+' ₽'}
 $('search').addEventListener('input',render);$('close').onclick=closeModal;$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});$('prev').onclick=()=>changeSlide(-1);$('next').onclick=()=>changeSlide(1);$('minus').onclick=()=>{selectedQty=Math.max(5,selectedQty-5);drawModalPrice();haptic('light')};$('plus').onclick=()=>{selectedQty+=5;drawModalPrice();haptic('light')};
 $('addModal').onclick=()=>{if(!current)return;cart[current.id]=selectedQty;closeModal();render();haptic('medium')};
-$('checkout').onclick=()=>{const ml=totalMl();if(!ml)return;let message='🛍 Новый заказ из каталога Gagarin Parfum:\n\n',sum=0;products.forEach(p=>{const qty=cart[p.id]||0;if(!qty)return;const unit=unitPrice(p),item=unit*qty;sum+=item;message+='▪️ '+p.name+' — '+qty+' мл ('+item.toLocaleString('ru-RU')+' ₽, по '+unit+' ₽/мл)\n'});message+='\nОбщий объём: '+ml+' мл\nИтого к оплате: '+sum.toLocaleString('ru-RU')+' ₽';const link='https://t.me/'+ORDER_CHAT+'?text='+encodeURIComponent(message);if(tg&&typeof tg.openTelegramLink==='function')tg.openTelegramLink(link);else window.open(link,'_blank');haptic('heavy')};
+function updateDeliveryFields(){
+  const method=document.querySelector('input[name="deliveryMethod"]:checked')?.value||'';
+  const isOzon=method==='ozon';
+  $('ozonFields').hidden=!isOzon;
+  $('pickupNote').hidden=isOzon;
+  $('ozonCity').required=isOzon;
+  $('ozonAddress').required=isOzon;
+  $('ozonPhone').required=isOzon;
+  $('checkoutError').hidden=true;
+}
+function openCheckout(){
+  if(!totalMl())return;
+  if(!ORDER_CHAT){alert('Не указан Telegram для приёма заказов.');return}
+  $('checkoutForm').reset();
+  updateDeliveryFields();
+  $('checkoutOverlay').classList.add('open');
+  $('checkoutOverlay').setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+  haptic('light');
+}
+function closeCheckout(){
+  $('checkoutOverlay').classList.remove('open');
+  $('checkoutOverlay').setAttribute('aria-hidden','true');
+  document.body.style.overflow='';
+}
+$('checkout').onclick=openCheckout;
+$('checkoutClose').onclick=closeCheckout;
+$('checkoutOverlay').addEventListener('click',e=>{if(e.target===$('checkoutOverlay'))closeCheckout()});
+document.querySelectorAll('input[name="deliveryMethod"]').forEach(r=>r.addEventListener('change',updateDeliveryFields));
+$('checkoutForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const form=$('checkoutForm');
+  const method=new FormData(form).get('deliveryMethod');
+  if(!method){$('checkoutError').textContent='Выберите способ получения заказа.';$('checkoutError').hidden=false;return}
+  if(!form.reportValidity())return;
+  const ml=totalMl();
+  if(!ml)return;
+  const city=$('ozonCity').value.trim();
+  const address=$('ozonAddress').value.trim();
+  const phone=$('ozonPhone').value.trim();
+  if(method==='ozon'&&(!city||!address||!phone)){
+    $('checkoutError').textContent='Заполните город, адрес ПВЗ Ozon и номер телефона.';
+    $('checkoutError').hidden=false;
+    return;
+  }
+  let message='🛍 Новый заказ из каталога Gagarin Parfum:\\n\\n',sum=0;
+  products.forEach(p=>{
+    const qty=cart[p.id]||0;
+    if(!qty)return;
+    const unit=unitPrice(p),item=unit*qty;
+    sum+=item;
+    message+='▪️ '+p.name+' — '+qty+' мл ('+item.toLocaleString('ru-RU')+' ₽, по '+unit+' ₽/мл)\\n';
+  });
+  message+='\\nОбщий объём: '+ml+' мл\\nИтого к оплате: '+sum.toLocaleString('ru-RU')+' ₽\\n\\n';
+  if(method==='pickup'){
+    message+='🏬 Способ получения: Самовывоз из магазина\\n';
+  }else{
+    message+='📦 Способ получения: Доставка в ПВЗ Ozon\\n';
+    message+='🏙 Город: '+city+'\\n';
+    message+='📍 Адрес ПВЗ Ozon: '+address+'\\n';
+    message+='☎️ Телефон: '+phone+'\\n';
+  }
+  const link='https://t.me/'+ORDER_CHAT+'?text='+encodeURIComponent(message);
+  closeCheckout();
+  if(tg&&typeof tg.openTelegramLink==='function')tg.openTelegramLink(link);
+  else window.open(link,'_blank');
+  haptic('heavy');
+});
+
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
 load();
 })();
