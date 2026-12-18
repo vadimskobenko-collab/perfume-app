@@ -238,7 +238,7 @@ $('ozonPhone').addEventListener('input',()=>{
 });
 
 function openCheckout(){
-  if(!totalMl())return;
+  if(!products.some(p=>(cart[p.id]||0)>0))return;
   if(!ORDER_CHAT){alert('Не указан Telegram для приёма заказов.');return}
   $('checkoutForm').reset();
   updateDeliveryFields();
