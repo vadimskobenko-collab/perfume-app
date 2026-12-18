@@ -161,7 +161,7 @@ async function load(){
 function renderCategories(){
   const cats=['Все',...new Set([...products.map(p=>p.category).filter(Boolean),'Подарочная упаковка'])];
   $('categories').replaceChildren();
-  cats.forEach(cat=>{const b=document.createElement('button');b.className='cat'+(cat===activeCategory?' active':'');b.textContent=cat;b.onclick=()=>{activeCategory=cat;haptic('light');renderCategories();render()};$('categories').append(b)});
+  cats.forEach(cat=>{const b=document.createElement('button');b.className='cat'+(cat===activeCategory?' active':'');b.textContent=cat==='Подарочная упаковка'?'ПОДАРОЧНАЯ УПАКОВКА':cat;b.onclick=()=>{activeCategory=cat;haptic('light');renderCategories();render()};$('categories').append(b)});
 }
 function isGiftPackaging(product){return !!product&&product.category==='Подарочная упаковка'}
 function totalMl(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?0:(cart[p.id]||0)),0)}
@@ -203,7 +203,7 @@ function drawSlide(){
 }
 function changeSlide(n){slide=(slide+n+photos.length)%photos.length;drawSlide()}
 function drawModalPrice(){const gift=isGiftPackaging(current),existingQty=current?(cart[current.id]||0):0;const volumeAfterSelection=totalMl()-(gift?0:existingQty)+(gift?0:selectedQty);const pricePerUnit=unitPrice(current,volumeAfterSelection);$('qty').textContent=selectedQty+(gift?' шт.':' мл');$('modalPrice').textContent=(pricePerUnit*selectedQty).toLocaleString('ru-RU')+' ₽'}
-function updateCart(){const ml=totalMl(),giftQty=totalGiftQty(),price=totalPrice(),hasItems=products.some(p=>(cart[p.id]||0)>0);$('cartbar').style.display=hasItems?'flex':'none';const details=[];if(ml)details.push('Общий объём: '+ml+' мл'+(ml>=100?' · Применена скидка за объём':''));if(giftQty)details.push('Подарочная упаковка: '+giftQty+' шт.');$('cartVolume').textContent=details.join(' · ');$('cartTotal').textContent=price.toLocaleString('ru-RU')+' ₽'}
+function updateCart(){const ml=totalMl(),giftQty=totalGiftQty(),price=totalPrice(),hasItems=products.some(p=>(cart[p.id]||0)>0);$('cartbar').style.display=hasItems?'flex':'none';const details=[];if(ml)details.push('Общий объём: '+ml+' мл'+(ml>=100?' · Применена скидка за объём':''));if(giftQty)details.push('ПОДАРОЧНАЯ УПАКОВКА: '+giftQty+' шт.');$('cartVolume').textContent=details.join(' · ');$('cartTotal').textContent=price.toLocaleString('ru-RU')+' ₽'}
 $('search').addEventListener('input',render);$('close').onclick=closeModal;$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});$('prev').onclick=()=>changeSlide(-1);$('next').onclick=()=>changeSlide(1);$('minus').onclick=()=>{const step=isGiftPackaging(current)?1:10;selectedQty=Math.max(step,selectedQty-step);drawModalPrice();haptic('light')};$('plus').onclick=()=>{selectedQty+=isGiftPackaging(current)?1:10;drawModalPrice();haptic('light')};
 $('addModal').onclick=()=>{if(!current)return;cart[current.id]=selectedQty;closeModal();render();haptic('medium')};
 function updateDeliveryFields(){
@@ -294,7 +294,7 @@ $('checkoutForm').addEventListener('submit',e=>{
   message+='\n';
   if(ml)message+='Общий объём: '+ml+' мл\n';
   const giftQty=totalGiftQty();
-  if(giftQty)message+='Подарочная упаковка: '+giftQty+' шт.\n';
+  if(giftQty)message+='ПОДАРОЧНАЯ УПАКОВКА: '+giftQty+' шт.\n';
   message+='Итого к оплате: '+sum.toLocaleString('ru-RU')+' ₽\n\n';
   if(method==='pickup'){
     message+='🏬 Способ получения: Самовывоз из магазина\n';
