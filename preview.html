@@ -10,9 +10,8 @@
 :root{--ink:#1d1b18;--muted:#777168;--paper:#f6f4f0;--card:#fff;--line:#e7e1d7;--gold:#b39158;--gold-dark:#8c6b37;--shadow:0 12px 32px #211b110a}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink);font-family:Manrope,Arial,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);margin:0 auto}
-.top{display:flex;align-items:center;justify-content:space-between;padding:20px 22px 14px;gap:14px}
-.brand{display:flex;align-items:center;gap:10px}.mark{width:38px;height:38px;border:1px solid var(--gold);border-radius:50%;display:grid;place-items:center;color:var(--gold-dark);font-size:11px;font-weight:800;letter-spacing:1px}
-.brand-name{font-size:14px;font-weight:800;letter-spacing:2.1px}.brand-tag{font-size:9px;color:var(--muted);letter-spacing:2px;margin-top:3px}
+.top{display:flex;align-items:center;justify-content:space-between;padding:9px 22px;gap:14px;min-height:106px}
+.brand{display:flex;align-items:center}.brand-logo{display:block;width:98px;height:98px;object-fit:contain;border-radius:12px;box-shadow:0 6px 20px #211b1118}
 .top-note{font-size:10px;letter-spacing:1.5px;color:var(--gold-dark);text-transform:uppercase;font-weight:800}
 .hero{margin:10px 18px 22px;border-radius:20px;background:#1c1a17;color:#fff;overflow:hidden;position:relative;padding:26px 26px 28px;min-height:145px}
 .hero:after{content:"";position:absolute;right:-46px;top:-100px;width:280px;height:280px;border:1px solid #b3915838;border-radius:50%;box-shadow:0 0 0 28px #b3915810,0 0 0 58px #b391580a}
@@ -38,13 +37,14 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 .qty-line{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.qty-label{font-size:10px;color:var(--muted)}.qty-control{display:flex;align-items:center;gap:16px}.qty-control button{width:31px;height:31px;border:1px solid var(--line);background:#f8f6f2;border-radius:50%;font-size:16px}.qty-control strong{font-size:14px;min-width:36px;text-align:center}
 .modal-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:15px}.modal-price{font-size:19px;font-weight:800}.modal-price small{font-size:9px;font-weight:600;color:var(--muted)}
 .add-modal{background:#1d1b18;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:10px;font-weight:800}
+@media(max-width:420px){.top{padding:8px 16px;min-height:88px}.brand-logo{width:82px;height:82px}.top-note{font-size:9px;letter-spacing:1px}}
 @media(min-width:650px){.catalog{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0 20px 28px}.hero{margin:14px 20px 24px;padding:33px 34px;min-height:175px}.controls{padding-left:20px;padding-right:20px}.top{padding-left:24px;padding-right:24px}.card-body{padding:14px}.card-title{font-size:13px}.card-desc{font-size:10px}.price{font-size:12px}}
 @media(min-width:980px){.catalog{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </head>
 <body>
 <div class="app">
-<header class="top"><div class="brand"><div class="mark">GP</div><div><div class="brand-name">GAGARIN PARFUM</div><div class="brand-tag">КАТАЛОГ АРОМАТОВ</div></div></div><div class="top-note">Найди свой аромат</div></header>
+<header class="top"><div class="brand"><img class="brand-logo" src="./assets/gagarin-logo.svg" alt="Gagarin Parfum — Эмоции имеют аромат"></div><div class="top-note">Найди свой аромат</div></header>
 <section class="hero"><div class="hero-kicker">Gagarin Parfum · Collection</div><h1>Аромат — это<br>часть твоей истории.</h1><p>Выбирай звучание, знакомься с нотами и собирай свою коллекцию.</p></section>
 <section class="controls"><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" placeholder="Поиск по названию аромата…" autocomplete="off"></div><div class="categories" id="categories"><button class="cat active">Все</button></div></section>
 <div class="section-head"><div class="section-title">Коллекция</div><div class="section-count" id="count"></div></div>
