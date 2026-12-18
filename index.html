@@ -58,6 +58,8 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 .add-modal{background:#1d1b18;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:10px;font-weight:800}
 .store-banner-wrap{width:min(1120px,100%);margin:0 auto 16px;padding:0}
 .store-banner{display:block;width:100%;height:auto;aspect-ratio:3/1;object-fit:contain}
+.volume-promo-wrap{width:min(1120px,100%);margin:-7px auto 16px;padding:0}
+.volume-promo{display:block;width:100%;height:auto;aspect-ratio:3/1;object-fit:contain}
 
 @media(max-width:420px){.top{padding:8px 16px;min-height:88px}.brand-logo{width:82px;height:82px}.top-note{font-size:9px;letter-spacing:1px}}
 @media(min-width:650px){.catalog{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0 20px 28px}.hero{margin:14px 20px 24px;padding:33px 34px;min-height:175px}.controls{padding-left:20px;padding-right:20px}.top{padding-left:24px;padding-right:24px}.card-body{padding:14px}.card-title{font-size:13px}.card-desc{font-size:10px}.price{font-size:12px}}
@@ -102,6 +104,9 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 <header class="store-banner-wrap">
   <img class="store-banner" src="./assets/gagarin-banner.webp?v=5" alt="GAGARIN PARFUM">
 </header>
+<div class="volume-promo-wrap">
+  <img class="volume-promo" src="./assets/volume-discount-banner.svg?v=1" alt="Скидка за объём: от 100 мл любых ароматов — 100 рублей за мл вместо 150 рублей. Объём суммируется." loading="lazy" decoding="async">
+</div>
 <section class="controls"><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" placeholder="Поиск по названию аромата…" autocomplete="off"></div><div class="categories" id="categories"><button class="cat active">Все</button></div>
 <details class="filter-details" id="filterDetails"><summary>Подобрать аромат по параметрам</summary><div class="filter-grid">
 <div class="filter-field"><label for="filterGender">Пол</label><select id="filterGender"><option value="">Любой</option><option>Женский</option><option>Мужской</option><option>Унисекс</option></select></div>
