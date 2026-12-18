@@ -121,7 +121,7 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
           <textarea id="ozonAddress" name="ozonAddress" rows="2" placeholder="Улица, дом или полный адрес пункта выдачи"></textarea>
         </label>
         <label class="checkout-field">Номер телефона
-          <input id="ozonPhone" name="ozonPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 900 000-00-00">
+          <input id="ozonPhone" name="ozonPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="18" placeholder="+7 (999) 123-45-67">
         </label>
       </div>
       <div class="pickup-note" id="pickupNote">После оформления мы согласуем с вами детали самовывоза.</div>
@@ -206,6 +206,27 @@ function updateDeliveryFields(){
   $('ozonPhone').required=isOzon;
   $('checkoutError').hidden=true;
 }
+function formatRussianPhone(value){
+  const raw=String(value||'').trim();
+  let digits=raw.replace(/\D/g,'');
+  if(raw.startsWith('+7')||raw.startsWith('8')||(digits.length===11&&(digits.startsWith('7')||digits.startsWith('8')))){
+    digits=digits.slice(1);
+  }
+  digits=digits.slice(0,10);
+  let formatted='+7';
+  if(digits.length)formatted+=' ('+digits.slice(0,3);
+  if(digits.length>=3)formatted+=')';
+  if(digits.length>3)formatted+=' '+digits.slice(3,6);
+  if(digits.length>6)formatted+='-'+digits.slice(6,8);
+  if(digits.length>8)formatted+='-'+digits.slice(8,10);
+  return formatted;
+}
+$('ozonPhone').addEventListener('input',()=>{
+  const input=$('ozonPhone');
+  input.value=formatRussianPhone(input.value);
+  input.setCustomValidity('');
+});
+
 function openCheckout(){
   if(!totalMl())return;
   if(!ORDER_CHAT){alert('Не указан Telegram для приёма заказов.');return}
@@ -235,10 +256,18 @@ $('checkoutForm').addEventListener('submit',e=>{
   if(!ml)return;
   const city=$('ozonCity').value.trim();
   const address=$('ozonAddress').value.trim();
-  const phone=$('ozonPhone').value.trim();
+  const phoneInput=$('ozonPhone');
+  phoneInput.value=formatRussianPhone(phoneInput.value);
+  const phone=phoneInput.value.trim();
   if(method==='ozon'&&(!city||!address||!phone)){
     $('checkoutError').textContent='Заполните город, адрес ПВЗ Ozon и номер телефона.';
     $('checkoutError').hidden=false;
+    return;
+  }
+  const phoneDigits=phone.replace(/\D/g,'');
+  if(method==='ozon'&&(phoneDigits.length!==11||!phoneDigits.startsWith('7'))){
+    phoneInput.setCustomValidity('Введите полный номер в формате +7 (999) 123-45-67.');
+    phoneInput.reportValidity();
     return;
   }
   let message='🛍 Новый заказ из каталога Gagarin Parfum:\n\n',sum=0;
