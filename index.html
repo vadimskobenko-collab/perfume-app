@@ -200,7 +200,7 @@ function drawSlide(){
 }
 function changeSlide(n){slide=(slide+n+photos.length)%photos.length;drawSlide()}
 function drawModalPrice(){const existingQty=current?(cart[current.id]||0):0;const totalWithSelection=totalMl()-existingQty+selectedQty;const pricePerMl=totalWithSelection>=100?100:Number(current.price_per_ml)||0;$('qty').textContent=selectedQty+' мл';$('modalPrice').textContent=(pricePerMl*selectedQty).toLocaleString('ru-RU')+' ₽'}
-function updateCart(){const ml=totalMl(),price=totalPrice();$('cartbar').style.display=ml?'flex':'none';$('cartVolume').textContent='Общий объём: '+ml+' мл'+(ml>=100?' · оптовая цена':'');$('cartTotal').textContent=price.toLocaleString('ru-RU')+' ₽'}
+function updateCart(){const ml=totalMl(),price=totalPrice();$('cartbar').style.display=ml?'flex':'none';$('cartVolume').textContent='Общий объём: '+ml+' мл'+(ml>=100?' · Применена скидка за объём':'');$('cartTotal').textContent=price.toLocaleString('ru-RU')+' ₽'}
 $('search').addEventListener('input',render);$('close').onclick=closeModal;$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});$('prev').onclick=()=>changeSlide(-1);$('next').onclick=()=>changeSlide(1);$('minus').onclick=()=>{selectedQty=Math.max(10,selectedQty-10);drawModalPrice();haptic('light')};$('plus').onclick=()=>{selectedQty+=10;drawModalPrice();haptic('light')};
 $('addModal').onclick=()=>{if(!current)return;cart[current.id]=selectedQty;closeModal();render();haptic('medium')};
 function updateDeliveryFields(){
