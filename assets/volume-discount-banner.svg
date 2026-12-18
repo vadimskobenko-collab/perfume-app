@@ -1,47 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="480" viewBox="0 0 1440 480">
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2172" height="724" viewBox="0 0 2172 724">
 <defs>
-  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#090807"/><stop offset=".48" stop-color="#17100b"/><stop offset="1" stop-color="#050505"/></linearGradient>
-  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0c8"/><stop offset=".24" stop-color="#e8b969"/><stop offset=".53" stop-color="#9b642d"/><stop offset=".77" stop-color="#f3d28e"/><stop offset="1" stop-color="#75451e"/></linearGradient>
-  <linearGradient id="glass" x1="0" y1="0" x2="1" y2=".8"><stop stop-color="#f9e4b7" stop-opacity=".86"/><stop offset=".18" stop-color="#b87a38" stop-opacity=".42"/><stop offset=".52" stop-color="#130e09" stop-opacity=".9"/><stop offset=".8" stop-color="#e9b65e" stop-opacity=".45"/><stop offset="1" stop-color="#fff1c8" stop-opacity=".8"/></linearGradient>
-  <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#6d3e18" stop-opacity="0"/><stop offset=".47" stop-color="#edbd6b" stop-opacity=".9"/><stop offset="1" stop-color="#8d561e" stop-opacity="0"/></linearGradient>
-  <radialGradient id="glow"><stop stop-color="#bf7a2c" stop-opacity=".38"/><stop offset="1" stop-color="#bf7a2c" stop-opacity="0"/></radialGradient>
-  <filter id="blur"><feGaussianBlur stdDeviation="17"/></filter>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#17130f"/><stop offset=".48" stop-color="#050505"/><stop offset="1" stop-color="#15100b"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0.9" y2="1"><stop stop-color="#fff0b7"/><stop offset=".22" stop-color="#d5a64b"/><stop offset=".48" stop-color="#fff0b0"/><stop offset=".72" stop-color="#9a6420"/><stop offset="1" stop-color="#f8d77e"/></linearGradient>
+ <linearGradient id="silk" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7d17a"/><stop offset=".28" stop-color="#6e4518"/><stop offset=".55" stop-color="#080808"/><stop offset=".8" stop-color="#25211d"/><stop offset="1" stop-color="#d49a3e"/></linearGradient>
+ <linearGradient id="line" x2="1"><stop stop-color="#6f491e" stop-opacity="0"/><stop offset=".5" stop-color="#f7d98d"/><stop offset="1" stop-color="#6f491e" stop-opacity="0"/></linearGradient>
+ <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/></filter>
 </defs>
-<rect width="1440" height="480" rx="34" fill="url(#bg)"/>
-<ellipse cx="125" cy="60" rx="480" ry="150" fill="url(#glow)" filter="url(#blur)"/>
-<ellipse cx="1230" cy="420" rx="430" ry="180" fill="url(#glow)" filter="url(#blur)"/>
-<path d="M-80 20 C180 -80 360 -35 525 -118 C410 14 255 115 30 180 C-40 200 -90 183 -130 154Z" fill="#8b4e1d" opacity=".26"/>
-<path d="M-70 16 C155 -78 345 -42 514 -120" fill="none" stroke="url(#gold)" stroke-width="5" opacity=".95"/>
-<path d="M830 520 C1030 370 1130 405 1490 250" fill="none" stroke="url(#gold)" stroke-width="8" opacity=".9"/>
-<path d="M900 510 C1130 405 1260 430 1510 348" fill="none" stroke="url(#shine)" stroke-width="36" opacity=".45" filter="url(#blur)"/>
-<path d="M-20 435 C180 510 300 465 450 520" fill="none" stroke="url(#shine)" stroke-width="24" opacity=".5" filter="url(#blur)"/>
-<g transform="translate(-25 66) rotate(-8 205 210)">
-  <ellipse cx="210" cy="376" rx="205" ry="29" fill="#b8762c" opacity=".24" filter="url(#blur)"/>
-  <rect x="113" y="0" width="165" height="78" rx="24" fill="url(#glass)" stroke="#e8c486" stroke-width="3"/>
-  <rect x="145" y="-30" width="105" height="42" rx="9" fill="url(#gold)" stroke="#f4d18e" stroke-width="2"/>
-  <rect x="171" y="-45" width="56" height="23" rx="5" fill="#19120c" stroke="#d7a45e" stroke-width="2"/>
-  <path d="M109 65 Q195 45 283 65 L322 111 L354 348 Q354 395 310 412 Q205 448 92 412 Q50 394 58 348 L79 112Z" fill="url(#glass)" stroke="#e8bf7b" stroke-width="4"/>
-  <path d="M86 117 Q205 143 330 116" fill="none" stroke="#fff0c7" stroke-width="5" opacity=".8"/>
-  <path d="M86 136 Q65 298 89 366" fill="none" stroke="#f5d69c" stroke-width="10" opacity=".45"/>
-  <path d="M317 136 Q345 286 315 370" fill="none" stroke="#f6ca7e" stroke-width="6" opacity=".42"/>
-  <path d="M90 350 Q205 390 323 350" fill="none" stroke="#ffd88d" stroke-width="3" opacity=".72"/>
-  <rect x="220" y="84" width="36" height="46" rx="15" fill="#0c0a08" stroke="#d8a65d" stroke-width="3"/>
-  <circle cx="238" cy="106" r="8" fill="url(#gold)"/>
-  <path d="M117 153 Q205 174 294 152" fill="none" stroke="#fff0c9" stroke-width="2" opacity=".3"/>
-</g>
-<text x="785" y="86" fill="#e9c98e" font-family="Arial, sans-serif" font-size="38" font-weight="500" letter-spacing="9" text-anchor="middle">ВЫГОДА ЗА ОБЪЁМ</text>
-<path d="M475 72 H590 M980 72 H1095" stroke="#b58549" stroke-width="2" opacity=".8"/>
-<text x="590" y="211" fill="#aaa39a" font-family="Arial, sans-serif" font-size="76" font-weight="500" text-anchor="middle">150 ₽</text>
-<text x="695" y="210" fill="#aaa39a" font-family="Arial, sans-serif" font-size="40" font-weight="500">/мл</text>
-<path d="M475 172 L710 136" stroke="#d6a461" stroke-width="5" stroke-linecap="round"/>
-<path d="M760 175 L788 199 L760 223" fill="none" stroke="#c18a45" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="930" y="218" fill="url(#gold)" font-family="Arial, sans-serif" font-size="112" font-weight="700" text-anchor="middle">100 ₽</text>
-<text x="1075" y="213" fill="#f2d69f" font-family="Arial, sans-serif" font-size="48" font-weight="500">/мл</text>
-<circle cx="1285" cy="144" r="74" fill="url(#gold)"/>
-<circle cx="1285" cy="144" r="64" fill="none" stroke="#fff0c7" stroke-width="1.5" opacity=".8"/>
-<text x="1285" y="160" fill="#21150b" font-family="Arial, sans-serif" font-size="47" font-weight="800" text-anchor="middle">−33%</text>
-<rect x="510" y="278" width="600" height="80" rx="40" fill="#1c130b" stroke="url(#gold)" stroke-width="3"/>
-<path d="M556 317 l20 -19 20 19 -20 20z M576 296 l20 19 M556 337 l20 18 20 -18" fill="none" stroke="#e9bf79" stroke-width="3" stroke-linejoin="round"/>
-<text x="832" y="331" fill="#f2d69f" font-family="Arial, sans-serif" font-size="39" font-weight="700" text-anchor="middle" letter-spacing="2">ОТ 100 МЛ В ЗАКАЗЕ</text>
-<text x="817" y="414" fill="#c9b18a" font-family="Arial, sans-serif" font-size="24" font-weight="500" letter-spacing="2" text-anchor="middle">ЛЮБЫЕ АРОМАТЫ  •  МОЖНО СОЧЕТАТЬ  •  ОБЪЁМ СУММИРУЕТСЯ</text>
+<rect width="2172" height="724" fill="url(#bg)"/>
+<path d="M0 0H330C240 95 205 165 0 275Z" fill="url(#silk)" opacity=".72"/>
+<path d="M0 0C135 65 100 170 0 276" fill="none" stroke="#f4ce79" stroke-width="5" opacity=".7"/>
+<path d="M0 580C160 510 185 430 330 410C210 545 140 630 0 660Z" fill="#25211d" opacity=".9"/>
+<path d="M2172 0H1870C1985 105 2025 160 2172 270Z" fill="#151515"/>
+<path d="M2172 450C2000 490 1960 585 1810 724H2172Z" fill="url(#silk)" opacity=".8"/>
+<path d="M2172 430C2020 490 1960 615 1810 724" fill="none" stroke="#e4b75e" stroke-width="5" opacity=".7"/>
+<path d="M0 0L260 0C185 95 110 190 0 252" fill="none" stroke="#f6d58a" stroke-width="2" opacity=".55"/>
+<path d="M0 650C140 600 210 530 330 465" fill="none" stroke="#c99b50" stroke-width="2" opacity=".4"/>
+<path d="M2172 80C2040 160 1990 260 1870 325" fill="none" stroke="#a77a36" stroke-width="2" opacity=".3"/>
+<path d="M1840 724C1940 620 2020 540 2172 490" fill="none" stroke="#f5d17b" stroke-width="2" opacity=".5"/>
+<rect x="320" y="72" width="1532" height="2" fill="url(#line)"/>
+<text x="1086" y="133" text-anchor="middle" fill="#f5edda" font-family="Georgia, 'Times New Roman', serif" font-size="68" letter-spacing="17">СКИДКА ЗА ОБЪЁМ</text>
+<text x="770" y="365" text-anchor="middle" fill="url(#gold)" stroke="#9e702e" stroke-width="1" paint-order="stroke" font-family="Georgia, 'Times New Roman', serif" font-size="276" letter-spacing="-8">100</text>
+<text x="1172" y="350" text-anchor="middle" fill="url(#gold)" font-family="Georgia, 'Times New Roman', serif" font-size="180">₽/мл</text>
+<rect x="1430" y="180" width="420" height="178" rx="8" fill="#0b0907" stroke="url(#gold)" stroke-width="5"/>
+<rect x="1442" y="192" width="396" height="154" rx="4" fill="none" stroke="#9b6a2a" stroke-width="1.5"/>
+<text x="1640" y="305" text-anchor="middle" fill="url(#gold)" font-family="Georgia, 'Times New Roman', serif" font-size="112">−33%</text>
+<text x="1086" y="430" text-anchor="middle" fill="#e9e1d3" font-family="Georgia, 'Times New Roman', serif" font-size="62" letter-spacing="5">150 ₽/мл</text>
+<path d="M900 410H1272" stroke="#b53a27" stroke-width="7"/>
+<rect x="455" y="472" width="1262" height="112" rx="3" fill="url(#gold)"/>
+<rect x="462" y="479" width="1248" height="98" fill="none" stroke="#fff0b7" stroke-width="1.5" opacity=".75"/>
+<text x="1086" y="550" text-anchor="middle" fill="#17110a" font-family="Georgia, 'Times New Roman', serif" font-size="69" font-weight="bold" letter-spacing="3">ОТ 100 МЛ В ЗАКАЗЕ</text>
+<path d="M230 644H440M1732 644H1942" stroke="url(#line)" stroke-width="3"/>
+<text x="1086" y="663" text-anchor="middle" fill="#eee5d3" font-family="Georgia, 'Times New Roman', serif" font-size="39" letter-spacing="9">ЛЮБЫЕ АРОМАТЫ  ✦  МОЖНО РАЗНЫЕ</text>
 </svg>
