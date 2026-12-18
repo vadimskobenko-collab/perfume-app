@@ -128,6 +128,9 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
           <input id="ozonPhone" name="ozonPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="18" placeholder="+7 (999) 123-45-67">
         </label>
       </div>
+      <label class="checkout-field">Комментарий к заказу
+        <textarea id="orderComment" name="orderComment" rows="3" placeholder="Напишите пожелания или важные детали заказа"></textarea>
+      </label>
       <div class="pickup-note" id="pickupNote">После оформления мы согласуем с вами детали самовывоза.</div>
       <div class="checkout-error" id="checkoutError" role="alert" hidden></div>
       <button class="checkout-submit" type="submit">Подтвердить заказ →</button>
@@ -144,7 +147,7 @@ const tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;
 if(tg){tg.ready();tg.expand()}
 const db=window.supabase.createClient(window.GAGARIN_SUPABASE_URL,window.GAGARIN_SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
-let products=[],activeCategory='Все',cart={},current=null,photos=[],slide=0,selectedQty=5;
+let products=[],activeCategory='Все',cart={},current=null,photos=[],slide=0,selectedQty=10;
 function haptic(kind){try{if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred(kind||'light')}catch(e){}}
 function imageUrl(path){return path.indexOf('http://')===0||path.indexOf('https://')===0?path:db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl}
 function state(message,error){$('catalog').replaceChildren();const d=document.createElement('div');d.className='state';d.textContent=message;if(error)d.style.color='#a83d35';$('catalog').append(d)}
@@ -196,7 +199,7 @@ function drawSlide(){
   photos.forEach((p,i)=>{const b=document.createElement('button');b.type='button';b.className='modal-thumb'+(i===slide?' active':'');b.setAttribute('aria-label','Фото '+(i+1));const im=document.createElement('img');im.src=p;im.alt='';b.append(im);b.onclick=()=>{slide=i;drawSlide()};$('thumbs').append(b)});
 }
 function changeSlide(n){slide=(slide+n+photos.length)%photos.length;drawSlide()}
-function drawModalPrice(){const totalWithSelection=totalMl()+selectedQty;const pricePerMl=totalWithSelection>=100?100:Number(current.price_per_ml)||0;$('qty').textContent=selectedQty+' мл';$('modalPrice').textContent=(pricePerMl*selectedQty).toLocaleString('ru-RU')+' ₽'}
+function drawModalPrice(){const existingQty=current?(cart[current.id]||0):0;const totalWithSelection=totalMl()-existingQty+selectedQty;const pricePerMl=totalWithSelection>=100?100:Number(current.price_per_ml)||0;$('qty').textContent=selectedQty+' мл';$('modalPrice').textContent=(pricePerMl*selectedQty).toLocaleString('ru-RU')+' ₽'}
 function updateCart(){const ml=totalMl(),price=totalPrice();$('cartbar').style.display=ml?'flex':'none';$('cartVolume').textContent='Общий объём: '+ml+' мл'+(ml>=100?' · оптовая цена':'');$('cartTotal').textContent=price.toLocaleString('ru-RU')+' ₽'}
 $('search').addEventListener('input',render);$('close').onclick=closeModal;$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});$('prev').onclick=()=>changeSlide(-1);$('next').onclick=()=>changeSlide(1);$('minus').onclick=()=>{selectedQty=Math.max(10,selectedQty-10);drawModalPrice();haptic('light')};$('plus').onclick=()=>{selectedQty+=10;drawModalPrice();haptic('light')};
 $('addModal').onclick=()=>{if(!current)return;cart[current.id]=selectedQty;closeModal();render();haptic('medium')};
@@ -263,6 +266,7 @@ $('checkoutForm').addEventListener('submit',e=>{
   const phoneInput=$('ozonPhone');
   phoneInput.value=formatRussianPhone(phoneInput.value);
   const phone=phoneInput.value.trim();
+  const comment=$('orderComment').value.trim();
   if(method==='ozon'&&(!city||!address||!phone)){
     $('checkoutError').textContent='Заполните город, адрес ПВЗ Ozon и номер телефона.';
     $('checkoutError').hidden=false;
@@ -290,6 +294,9 @@ $('checkoutForm').addEventListener('submit',e=>{
     message+='🏙 Город: '+city+'\n';
     message+='📍 Адрес ПВЗ Ozon: '+address+'\n';
     message+='☎️ Телефон: '+phone+'\n';
+  }
+  if(comment){
+    message+='\n💬 Комментарий к заказу:\n'+comment+'\n';
   }
   const link='https://t.me/'+ORDER_CHAT+'?text='+encodeURIComponent(message);
   closeCheckout();
