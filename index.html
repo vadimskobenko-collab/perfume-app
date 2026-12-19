@@ -58,8 +58,16 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 .add-modal{background:#1d1b18;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:10px;font-weight:800}
 .store-banner-wrap{width:min(1120px,100%);margin:0 auto 16px;padding:0}
 .store-banner{display:block;width:100%;height:auto;aspect-ratio:3/1;object-fit:contain}
-.volume-promo-wrap{width:min(1120px,100%);margin:-7px auto 16px;padding:0}
-.volume-promo{display:block;width:100%;height:auto;aspect-ratio:3/1;object-fit:contain}
+.volume-promo-wrap{width:min(1120px,100%);margin:-7px auto 16px;padding:0 12px}
+.volume-carousel{position:relative;width:100%;overflow:hidden;aspect-ratio:2.55/1;background:#1c1a17}
+.volume-carousel-track{position:absolute;inset:0;display:flex;transition:transform .65s cubic-bezier(.22,.7,.25,1);will-change:transform}
+.volume-carousel-slide{flex:0 0 100%;width:100%;height:100%;position:relative;background:#1c1a17;overflow:hidden}
+.volume-carousel-slide img{display:block;width:100%;height:100%;object-fit:cover;visibility:hidden}
+.volume-carousel-slide img.is-loaded{visibility:visible}
+.volume-carousel-dots{display:flex;justify-content:center;align-items:center;gap:8px;padding:9px 0 0}
+.volume-carousel-dot{width:7px;height:7px;border:0;border-radius:50%;padding:0;background:#c9c1b4;opacity:.65;transition:all .25s}
+.volume-carousel-dot.active{width:9px;height:9px;background:var(--gold-dark);opacity:1;box-shadow:0 0 0 3px #b3915820}
+@media(min-width:650px){.volume-promo-wrap{padding:0 20px}.volume-carousel{aspect-ratio:2.75/1}}
 
 @media(max-width:420px){.top{padding:8px 16px;min-height:88px}.brand-logo{width:82px;height:82px}.top-note{font-size:9px;letter-spacing:1px}}
 @media(min-width:650px){.catalog{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:0 20px 28px}.hero{margin:14px 20px 24px;padding:33px 34px;min-height:175px}.controls{padding-left:20px;padding-right:20px}.top{padding-left:24px;padding-right:24px}.card-body{padding:14px}.card-title{font-size:13px}.card-desc{font-size:10px}.price{font-size:12px}}
@@ -104,9 +112,22 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 <header class="store-banner-wrap">
   <img class="store-banner" src="./assets/gagarin-banner.webp?v=5" alt="GAGARIN PARFUM">
 </header>
-<div class="volume-promo-wrap">
-  <img class="volume-promo" src="./assets/volume-discount-banner.webp?v=3" alt="Скидка за объём: от 100 мл любых ароматов — 100 рублей за мл вместо 150 рублей. Объём суммируется." loading="lazy" decoding="async">
-</div>
+<section class="volume-promo-wrap" aria-label="Промоакции">
+  <div class="volume-carousel" id="volumeCarousel">
+    <div class="volume-carousel-track" id="volumeCarouselTrack">
+      <div class="volume-carousel-slide"><img id="volumePromoImage" alt="Скидка за объём: от 100 мл любых ароматов — 100 рублей за мл вместо 150 рублей. Объём суммируется." decoding="async"></div>
+      <div class="volume-carousel-slide" aria-label="Пустой баннер"></div>
+      <div class="volume-carousel-slide" aria-label="Пустой баннер"></div>
+      <div class="volume-carousel-slide" aria-label="Пустой баннер"></div>
+    </div>
+  </div>
+  <div class="volume-carousel-dots" id="volumeCarouselDots" aria-label="Выбор баннера">
+    <button class="volume-carousel-dot active" type="button" aria-label="Баннер 1" aria-current="true"></button>
+    <button class="volume-carousel-dot" type="button" aria-label="Баннер 2"></button>
+    <button class="volume-carousel-dot" type="button" aria-label="Баннер 3"></button>
+    <button class="volume-carousel-dot" type="button" aria-label="Баннер 4"></button>
+  </div>
+</section>
 <section class="controls"><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" placeholder="Поиск по названию аромата…" autocomplete="off"></div><div class="categories" id="categories"><button class="cat active">Все</button></div>
 <details class="filter-details" id="filterDetails"><summary>Подобрать аромат по параметрам</summary><div class="filter-grid">
 <div class="filter-field"><label for="filterGender">Пол</label><select id="filterGender"><option value="">Любой</option><option>Женский</option><option>Мужской</option><option>Унисекс</option></select></div>
