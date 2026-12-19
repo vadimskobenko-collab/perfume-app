@@ -128,7 +128,7 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
     <button class="volume-carousel-dot" type="button" aria-label="Баннер 4"></button>
   </div>
 </section>
-<section class="controls"><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" placeholder="Поиск по названию аромата…" autocomplete="off"></div><div class="categories" id="categories"><button class="cat active">Все</button></div>
+<section class="controls"><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" placeholder="Поиск по названию аромата…" autocomplete="off"></div><div class="categories" id="categories"><button class="cat active">ВСЕ</button></div>
 <details class="filter-details" id="filterDetails"><summary>Подобрать аромат по параметрам</summary><div class="filter-grid">
 <div class="filter-field"><label for="filterGender">Пол</label><select id="filterGender"><option value="">Любой</option><option>Женский</option><option>Мужской</option><option>Унисекс</option></select></div>
 <div class="filter-field"><label for="filterFamily">Группа ароматов</label><select id="filterFamily"><option value="">Все группы</option></select></div>
@@ -265,7 +265,7 @@ async function load(){
 function renderCategories(){
   const cats=['Все',...new Set([...products.map(p=>p.category).filter(Boolean),'Подарочная упаковка'])];
   $('categories').replaceChildren();
-  cats.forEach(cat=>{const b=document.createElement('button');b.className='cat'+(cat===activeCategory?' active':'');b.textContent=cat==='Подарочная упаковка'?'ПОДАРОЧНАЯ УПАКОВКА':cat;b.onclick=()=>{activeCategory=cat;haptic('light');renderCategories();render()};$('categories').append(b)});
+  cats.forEach(cat=>{const b=document.createElement('button');b.className='cat'+(cat===activeCategory?' active':'');b.textContent=cat==='Все'?'ВСЕ':cat==='Подарочная упаковка'?'ПОДАРОЧНАЯ УПАКОВКА':cat;b.onclick=()=>{activeCategory=cat;haptic('light');renderCategories();render()};$('categories').append(b)});
 }
 function isGiftPackaging(product){return !!product&&product.category==='Подарочная упаковка'}
 function totalMl(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?0:(cart[p.id]||0)),0)}
