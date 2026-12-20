@@ -213,6 +213,14 @@ body:has(#guideDialog[open]){overflow:hidden}
 #guideNext{flex:1;background:var(--ink);color:white;border:0;padding:14px 10px;border-radius:12px;font-size:14px;font-weight:700}
 #guideEdit{border:1px solid #d5c6ae;border-radius:10px;padding:0 14px;margin-bottom:14px}
 #guideCards{padding:0 0 12px}
+#guideModes{display:flex;gap:4px;padding:4px;border-radius:13px;background:#ebe6de;margin-bottom:10px}
+#guideModes button,#guideUp,#guideCatalog{min-height:40px;font-size:13px;font-weight:700;border-radius:10px;border:none;color:#685232;background:transparent}
+#guideModes button{flex:1}
+#guideModes button[aria-pressed=true]{background:var(--ink);color:#fff}
+#guideFamily{display:block;width:100%;margin-bottom:14px;padding:10px 12px;min-height:42px;border-radius:10px;border:1px solid #d5c6ae;background:var(--card);color:var(--ink);font:inherit;font-size:13px}
+#guideUp{width:100%;background:#ebe6de;margin-bottom:10px}
+#guideCatalog{margin-bottom:14px}
+#guideIntro{overflow-wrap:anywhere}
 #guideCards .card-desc,#guideCards .card-notes{display:none}
 .guideReason{font-size:11px;line-height:1.45;color:#6b512b;margin:8px 0 12px;overflow-wrap:anywhere}
 @media(max-width:370px){#guideDialog{padding:12px}}
@@ -314,9 +322,12 @@ body:has(#noteDialog[open]){overflow:hidden}
   </button>
   <div id="guideResults" hidden>
     <div class="guideRow"><h2 tabindex="-1" id="guideHeading">Ваша подборка</h2><button type="button" id="guideReset">Сбросить</button></div>
-    <p id="guideIntro"></p>
-    <button type="button" id="guideEdit">Изменить ответы</button>
+    <p id="guideIntro" aria-live="polite"></p>
+    <div class="guideRow"><button type="button" id="guideEdit">Изменить ответы</button><button type="button" id="guideCatalog">К каталогу ↓</button></div>
+    <div id="guideModes" role="group" aria-label="Совпадения" hidden><button type="button" id="guideMain"></button><button type="button" id="guideExtra"></button></div>
+    <select id="guideFamily" aria-label="Группа ароматов в подборке" hidden></select>
     <div class="catalog" id="guideCards"></div>
+    <button type="button" id="guideUp" hidden>К началу подборки ↑</button>
   </div>
   <dialog id="guideDialog" aria-labelledby="guideQuestion" aria-describedby="guideHint">
     <div class="guideRow"><span id="guideStep"></span><button type="button" id="guideClose" aria-label="Закрыть подбор">×</button></div>
@@ -848,79 +859,90 @@ function guideNote(note){
   if(n==='ambroxan')return 'амброксан';
   if(n==='олибанум')return 'ладан';
   if(n==='жасмин самбак')return 'жасмин';
-  const base=n.match(/(?:^| )(мускус|амбра|жасмин|роза|уд|кедр|мандарин|бергамот|табак|апельсин|лимон|сандал|ветивер|пачули)$/);
+  if(/^пачули из /.test(n))return 'пачули';
+  if(n.startsWith('петалия ('))return 'петалия';
+  if(n==='гвоздика (пряность)')return 'гвоздика';
+  if(n.startsWith('перец тимур'))return 'перец';
+  const base=n.match(/(?:^| )(мускус|амбра|жасмин|роза|уд|кедр|мандарин|бергамот|табак|апельсин|лимон|сандал|ветивер|пачули|перец|имбирь|корица|яблоко|груша|мята|нероли|османтус|вишня|шоколад)$/);
   return base?base[1]:n;
 }
 const guideStyles=[
-  ['Цитрусовые',/цитрусов/,/бергамот|мандарин|лимон|апельсин|грейпфрут|лайм|юзу/],
-  ['Цветочные',/цветоч/,/жасмин|роза|пион|ирис|тубероза|фиалка|цветок апельсина|ландыш|османтус/],
-  ['Фруктовые',/фруктов/,/груша|яблоко|персик|малина|ананас|смородина|маракуйя|вишня|ягод|фрукт/],
-  ['Древесные',/древес/,/кедр|сандал|древес|ветивер|дерево|^уд$|гваяк/],
-  ['Сладкие',/гурман|сладк/,/ваниль|карамель|мед$|пралине|шоколад|сахар|бобы тонка/],
-  ['Пряные',/прян/,/перец|имбирь|кардамон|корица|шафран|мускатный орех/],
-  ['Свежие',/водян|фужер/,/мята|морск|водн|озон|лаванда|зеленый чай|базилик/],
-  ['Кожаные',/кожан/,/кожа|замша/]
+  ['Цитрусовые',/цитрусов/,/бергамот|мандарин|лимон|апельсин|грейпфрут|лайм|юзу|танжерин|цитрон/],
+  ['Цветочные',/цветоч/,/жасмин|роза|пион|ирис|тубероза|фиалка|цветок|ландыш|османтус|лилия|магнолия|гардения|фрезия|орхидея|нероли|цветы|цветоч|иланг/],
+  ['Фруктовые',/фруктов/,/груша|яблоко|персик|малина|ананас|смородина|маракуйя|вишн|ягод|фрукт|слива|инжир|манго|клубника|абрикос|личи|арбуз|айва|киви/],
+  ['Древесные',/древес/,/кедр|сандал|древес|ветивер|дерево|^уд$|гваяк|палисандр|махагони|^дуб$|кипарис|береза|вуд$|wood$|кашмеран|иглы сосны/],
+  ['Сладкие',/гурман|сладк/,/ваниль|карамель|мед$|пралине|шоколад|сахар|бобы тонка|маршмеллоу|мороженое|какао/],
+  ['Пряные',/прян/,/перец|имбирь|кардамон|корица|шафран|мускатный орех|специи|пряности|анис|гвоздика|кориандр|паприка/],
+  ['Свежие',/водян|фужер|свеж/,/мята|морск|водн|озон|лаванда|зеленый чай|базилик|калон|горный воздух/],
+  ['Кожаные',/кожан/,/кожа|замша/],
+  ['Восточные',/восточ|амбров/,/амбра|ладан|лабданум|мирра|бензоин/],
+  ['Шипровые',/шипр/,/дубовый мох|лабданум/],
+  ['Фужерные',/фужер/,/лаванда|кумарин|дубовый мох/],
+  ['Водяные',/водян|акват/,/морск|водн|калон/]
 ];
 function guideProfile(p){
   const meta=p.filterMeta||{};
   const notes=new Map();
   for(const name of meta.notes||[])notes.set(guideNote(name),name);
-  return {p,gender:meta.gender,notes,family:guideKey(meta.family)};
+  const family=guideKey(meta.family);
+  const keys=[...notes.keys()];
+  const groups=[],accents=new Map();
+  for(const [style,test,pattern] of guideStyles){
+    if(test.test(family))groups.push(style);
+    const matches=keys.filter(k=>pattern.test(k));
+    if(matches.length)accents.set(style,matches);
+  }
+  return {p,gender:meta.gender,notes,family,groups,accents};
 }
 function guideRank(pool,a){
   const favorite=pool.find(x=>x.p.id===a.favorite);
-  const wantsMatch=a.styles.length||a.likes.length||favorite;
+  const frequency=new Map();
+  if(favorite)for(const x of pool)for(const k of x.notes.keys())frequency.set(k,1+(frequency.get(k)||0));
+  const weight=k=>1+Math.log((pool.length+1)/(1+(frequency.get(k)||0)));
+  const mass=x=>[...x.notes.keys()].reduce((sum,k)=>sum+weight(k),0);
+  const referenceMass=favorite?mass(favorite):0;
   const rows=[];
   for(const x of pool){
     if(x===favorite||(a.gender&&x.gender!==a.gender)||a.avoid.some(k=>x.notes.has(k)))continue;
-    const keys=[...x.notes.keys()];
-    if(!keys.length&&a.avoid.length)continue;
+    if(!x.notes.size&&a.avoid.length)continue;
+    const groups=a.styles.filter(s=>x.groups.includes(s));
+    const accents=[...new Set(a.styles.flatMap(s=>x.accents.get(s)||[]))];
+    if(a.styles.length&&!groups.length&&!accents.length)continue;
     const loved=a.likes.filter(k=>x.notes.has(k));
-    const common=favorite?keys.filter(k=>favorite.notes.has(k)):[];
+    const common=favorite?[...x.notes.keys()].filter(k=>favorite.notes.has(k)).sort((l,r)=>weight(r)-weight(l)):[];
     const sameFamily=!!(favorite&&x.family&&x.family===favorite.family);
+    const overlap=favorite?x.groups.filter(s=>favorite.groups.includes(s)).length:0;
+    const similar=sameFamily||common.length>=2||(common.length===1&&(overlap||frequency.get(common[0])<=5));
+    if(!a.styles.length&&(a.likes.length||favorite)&&!loved.length&&!similar)continue;
+    // Weighted Dice similarity penalizes long note lists with little overlap.
+    const dice=common.length?2*common.reduce((sum,k)=>sum+weight(k),0)/(mass(x)+referenceMass):0;
+    const score=groups.length*9+Math.min(5,accents.length)+36*dice+(sameFamily?7:Math.min(4,overlap*2));
+    const names=keys=>keys.slice(0,3).map(k=>x.notes.get(k)).join(', ');
     const reasons=[];
-    let score=loved.length*12;
-    if(loved.length)reasons.push('Любимые ноты · '+loved.map(k=>x.notes.get(k)).join(', '));
-    for(const [style,family,pattern] of guideStyles){
-      if(!a.styles.includes(style))continue;
-      if(family.test(x.family)){
-        score+=7;reasons.push('Группа · '+style);
-      }else{
-        const match=keys.filter(k=>pattern.test(k));
-        if(match.length){
-          score+=Math.min(4,match.length*2);
-          const extra=match.filter(k=>!loved.includes(k));
-          if(extra.length)reasons.push('Ноты · '+extra.slice(0,2).map(k=>x.notes.get(k)).join(', '));
-        }
-      }
-    }
-    if(common.length){
-      score+=18*common.length/(keys.length+favorite.notes.size);
-      reasons.push('Как в '+favorite.p.name+' · '+common.slice(0,3).map(k=>x.notes.get(k)).join(', '));
-    }
-    if(sameFamily){
-      score+=4;
-      if(!common.length)reasons.push('Та же группа, что у '+favorite.p.name);
-    }
-    if(!score&&wantsMatch)continue;
-    if(!reasons.length)reasons.push('Ноты · '+[...x.notes.values()].slice(0,3).join(', '));
-    rows.push({p:x.p,score,reason:[...new Set(reasons)].slice(0,2).join(' • ')});
+    if(loved.length)reasons.push('Любимые ноты · '+names(loved));
+    if(common.length&&similar)reasons.push('Как в '+favorite.p.name+' · '+common.slice(0,3).map(k=>guideKey(x.notes.get(k))===guideKey(favorite.notes.get(k))?x.notes.get(k):k).join(', '));
+    else if(sameFamily)reasons.push('Та же группа, что у '+favorite.p.name);
+    if(groups.length)reasons.push('Группа · '+x.p.filterMeta.family);
+    const extra=accents.filter(k=>!loved.includes(k));
+    if(extra.length&&!groups.length)reasons.unshift('Ноты · '+names(extra));
+    if(!reasons.length)reasons.push('Ноты · '+names([...x.notes.keys()]));
+    rows.push({p:x.p,score,hits:loved.length,groups:groups.length,related:!!a.styles.length&&!groups.length,reason:reasons.slice(0,2).join(' • ')});
   }
-  return rows.sort((a,b)=>b.score-a.score).slice(0,4);
+  return rows.sort((a,b)=>a.related-b.related||b.hits-a.hits||b.groups-a.groups||b.score-a.score||a.p.name.localeCompare(b.p.name,'ru'));
 }
 const scentGuide=(()=>{
   const dialog=$('guideDialog'),choices=$('guideChoices'),find=$('guideFind');
   const blank=()=>({gender:'',styles:[],likes:[],avoid:[],favorite:null});
   const steps=[
     ['gender','Какие ароматы показать?','Выберите категорию или пропустите этот вопрос, чтобы смотреть все ароматы.'],
-    ['styles','Что вам ближе?','Можно выбрать несколько направлений.'],
-    ['likes','Какие ноты вы любите?','Чем больше совпадений, тем выше аромат в подборке.'],
+    ['styles','Что вам ближе?','Можно выбрать несколько. Сначала покажем ароматы на пересечении групп.'],
+    ['likes','Какие ноты вы любите?','Сначала покажем ароматы, где больше ваших любимых нот.'],
     ['avoid','Какие ноты исключить?','Уберём ароматы, у которых эти ноты указаны в карточке.'],
     ['favorite','Есть любимый аромат?','Выберите один из каталога. Поищем похожие по нотам и группе.']
   ];
-  let pool=[],notes=[],answers=null,draft=blank(),step=0;
+  let pool=[],notes=[],answers=null,draft=blank(),step=0,mode='main',family='',showMore=false;
   function refresh(){
-    pool=products.filter(isScent).map(guideProfile).filter(x=>x.notes.size);
+    pool=products.filter(isScent).map(guideProfile).filter(x=>x.notes.size||x.family);
     const counts=new Map();
     for(const x of pool)for(const key of x.notes.keys()){
       if(!key||/[()]/.test(key))continue;
@@ -935,16 +957,34 @@ const scentGuide=(()=>{
     const q=guideKey(find.value);
     let list;
     if(key==='gender')list=[['Женский','Для неё'],['Мужской','Для него'],['Унисекс','Унисекс']];
-    else if(key==='styles')list=guideStyles.map(([style])=>[style,style]);
+    else if(key==='styles'){
+      const eligible=pool.filter(x=>!draft.gender||x.gender===draft.gender);
+      list=guideStyles.filter(([s])=>selected(s)||eligible.some(x=>x.groups.includes(s)||x.accents.has(s))).map(([s])=>[s,s]);
+    }
     else if(key==='favorite')list=pool.map(({p})=>[p.id,[p.name,p.filterMeta.brand].filter(Boolean).join(' · ')]).sort((a,b)=>a[1].localeCompare(b[1],'ru'));
-    else list=notes.filter(([v])=>key!=='avoid'||!draft.likes.includes(v));
+    else{
+      const eligible=pool.filter(x=>(!draft.gender||x.gender===draft.gender)&&
+        (!draft.styles.length||draft.styles.some(s=>x.groups.includes(s)||x.accents.has(s))));
+      const counts=new Map();
+      for(const x of eligible){
+        const direct=draft.styles.some(s=>x.groups.includes(s));
+        for(const k of x.notes.keys())counts.set(k,(counts.get(k)||0)+(direct?4:1));
+      }
+      list=notes.filter(([v])=>(selected(v)||counts.has(v))&&(key!=='avoid'||!draft.likes.includes(v)))
+        .sort(([l],[r])=>Number(selected(r))-Number(selected(l))||(counts.get(r)||0)-(counts.get(l)||0));
+    }
+    const limit=multi&&key!=='styles'&&!q&&!showMore?Math.max(14,draft[key].length):list.length;
     const updateNext=()=>{
       const has=multi?draft[key].length:draft[key]!=null&&draft[key]!=='';
-      $('guideNext').textContent=step===4?'Показать подборку':has?'Далее →':'Пропустить';
+      if(step===4){
+        const matches=guideRank(pool,draft);
+        const count=matches.filter(r=>!r.related).length||matches.length;
+        $('guideNext').textContent=count?'Показать подборку · '+count:'Посмотреть результат';
+      }else $('guideNext').textContent=has?'Далее →':'Пропустить';
     };
     choices.replaceChildren();
     choices.classList.toggle('list',key==='favorite'||key==='gender');
-    for(const [v,label] of list){
+    for(const [v,label] of list.slice(0,limit)){
       if(q&&!guideKey(label).includes(q)&&!selected(v))continue;
       const b=document.createElement('button');
       b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(selected(v)));
@@ -961,6 +1001,12 @@ const scentGuide=(()=>{
       };
       choices.append(b);
     }
+    if(limit<list.length){
+      const more=document.createElement('button');
+      more.type='button';more.textContent='Все ноты · '+list.length;
+      more.onclick=()=>{showMore=true;drawChoices()};
+      choices.append(more);
+    }
     if(!choices.childElementCount)choices.textContent='Совпадений нет. Попробуйте другое название.';
     updateNext();
   }
@@ -971,6 +1017,7 @@ const scentGuide=(()=>{
     $('guideStep').textContent='ВОПРОС '+(step+1)+' ИЗ '+steps.length;
     $('guideTrack').firstElementChild.style.width=(step+1)*100/steps.length+'%';
     $('guidePrev').hidden=step===0;
+    showMore=false;
     find.hidden=step<2;find.value='';
     find.placeholder=key==='favorite'?'Название или бренд':'Найти ноту';
     find.setAttribute('aria-label',find.placeholder);
@@ -984,26 +1031,66 @@ const scentGuide=(()=>{
   function draw(){
     if(!answers)return;
     const rows=guideRank(pool,answers);
+    const direct=rows.filter(r=>!r.related),related=rows.filter(r=>r.related);
+    if(!direct.length)mode='notes';
+    else if(!related.length)mode='main';
+    const inNotes=mode==='notes';
+    const current=inNotes?related:direct;
+    const groups=new Map();
+    for(const {p} of current){
+      const name=p.filterMeta.family||'Без указанной группы';
+      groups.set(name,(groups.get(name)||0)+1);
+    }
+    const select=$('guideFamily');
+    select.replaceChildren();
+    function option(value,title){
+      const opt=document.createElement('option');
+      opt.value=value;opt.textContent=title;select.append(opt);
+    }
+    option('','Все группы · '+current.length);
+    for(const [name,count] of [...groups].sort(([l],[r])=>l.localeCompare(r,'ru')))option(name,name+' · '+count);
+    if(!groups.has(family))family='';
+    select.value=family;
+    select.hidden=groups.size<2;
+    $('guideModes').hidden=!direct.length||!related.length;
+    $('guideMain').textContent='По группе · '+direct.length;
+    $('guideExtra').textContent='По нотам · '+related.length;
+    $('guideMain').setAttribute('aria-pressed',String(!inNotes));
+    $('guideExtra').setAttribute('aria-pressed',String(inNotes));
+    const visible=current.filter(r=>!family||(r.p.filterMeta.family||'Без указанной группы')===family);
+    const focus=answers.styles.join(', ');
+    const liked=answers.likes.length?visible.filter(r=>r.hits).length:0;
+    let summary=!visible.length?'Совпадений нет. Измените категорию или исключения.':
+      inNotes?'Совпадения по нотам из других групп':
+      focus?focus:answers.favorite!=null?'Похожие на любимый аромат':answers.gender||answers.likes.length||answers.avoid.length?'По вашим ответам':'Вся коллекция';
+    if(visible.length){
+      summary+=' · '+visible.length;
+      if(answers.likes.length)summary+=liked?' · С любимыми нотами: '+liked:' · Любимые ноты не встречаются в этой группе';
+    }
+    if(!inNotes&&related.length&&answers.likes.length&&!liked&&related.some(r=>r.hits))summary+='. Загляните в раздел «По нотам».';
+    $('guideIntro').textContent=summary;
     const cards=$('guideCards');
     cards.replaceChildren();
-    const positive=answers.likes.length||answers.styles.length||answers.favorite!=null;
-    $('guideIntro').textContent=!rows.length?'Совпадений нет. Измените категорию или уберите часть исключений.':
-      positive?'Сначала ароматы с наиболее близкими нотами и характером.':
-      answers.gender||answers.avoid.length?'Ароматы по вашим условиям.':'Для знакомства с коллекцией. Уточните предпочтения для более точного подбора.';
-    for(const {p,reason} of rows){
+    for(const {p,reason} of visible){
       const card=productCard(p);
       const why=document.createElement('p');why.className='guideReason';why.textContent=reason;
       card.querySelector('.card-bottom').before(why);
       cards.append(card);
     }
+    $('guideUp').hidden=visible.length<=4;
   }
+  $('guideMain').onclick=()=>{mode='main';family='';draw()};
+  $('guideExtra').onclick=()=>{mode='notes';family='';draw()};
+  $('guideFamily').onchange=e=>{family=e.target.value;draw()};
+  $('guideUp').onclick=()=>$('scentGuide').scrollIntoView({block:'start'});
+  $('guideCatalog').onclick=()=>document.querySelector('.controls').scrollIntoView({block:'start'});
   $('guideStart').onclick=$('guideEdit').onclick=open;
   $('guideClose').onclick=()=>dialog.close();
   $('guidePrev').onclick=()=>{if(step>0){step--;page()}};
   find.oninput=()=>{drawChoices();choices.scrollTop=0};
   $('guideNext').onclick=()=>{
     if(step<steps.length-1){step++;page();return}
-    answers=draft;
+    answers=draft;mode='main';family='';
     dialog.close();
     $('guideStart').hidden=true;$('guideResults').hidden=false;
     draw();
