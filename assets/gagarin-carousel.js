@@ -1,8 +1,5 @@
 (() => {
   "use strict";
-  const discount = document.getElementById("volumePromoImage");
-  const delivery = document.getElementById("volumeDeliveryImage");
-
   function revealWhenLoaded(image) {
     if (!image) return;
     image.addEventListener("load", () => image.classList.add("is-loaded"), { once: true });
@@ -10,9 +7,7 @@
     if (image.complete && image.naturalWidth > 0) image.classList.add("is-loaded");
   }
 
-  revealWhenLoaded(discount);
-
-  revealWhenLoaded(delivery);
+  document.querySelectorAll(".volume-carousel-slide img").forEach(revealWhenLoaded);
 
   const track = document.getElementById("volumeCarouselTrack");
   const dots = Array.from(document.querySelectorAll(".volume-carousel-dot"));
