@@ -597,7 +597,7 @@ function updateCart(){
   $('cartProgressTrack').setAttribute('aria-valuenow',String(progress));
   $('cartProgressLabel').textContent=!eligibleMl?'':ml>=volumeThreshold
     ?'✓ Скидка за объём · Вы сэкономили '+((150-volumeRate)*eligibleMl).toLocaleString('ru-RU')+' ₽'
-    :'Ещё '+(volumeThreshold-ml)+' мл любых ароматов · 150 → '+volumeRate+' ₽/мл';
+    :'Ещё '+(volumeThreshold-ml)+' мл любых ароматов до скидки 33% за объём';
   const details=[];
   if(ml)details.push('Общий объём: '+ml+' мл');
   if(giftQty)details.push('Упаковка: '+giftQty+' шт.');
