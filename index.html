@@ -48,6 +48,7 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 .counter{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;overflow:hidden}.counter button{border:0;background:#f7f5f1;width:25px;height:28px;font-size:14px;color:#24211d}.counter span{min-width:32px;text-align:center;font-size:9px;font-weight:800}
 .state{grid-column:1/-1;text-align:center;padding:45px 20px;color:var(--muted);font-size:12px;line-height:1.6}.spinner{width:22px;height:22px;border:2px solid #ded8ce;border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}@keyframes spin{to{transform:rotate(360deg)}}
 .cartbar{position:fixed;z-index:40;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,700px);padding:11px 16px calc(11px + env(safe-area-inset-bottom));display:none;align-items:center;justify-content:space-between;gap:12px;background:#1d1b18;color:#fff;border-radius:16px 16px 0 0;box-shadow:0 -8px 30px #0002}
+.cartbar{grid-template-columns:minmax(0,1fr) auto;row-gap:9px}.cart-progress{grid-column:1/-1;display:grid;gap:5px}.cart-progress[hidden]{display:none}.cart-progress-label{font-size:11px;line-height:1.35;color:#e8d4af;font-weight:700}.cart-progress-track{height:5px;background:#51483b;border-radius:8px;overflow:hidden}.cart-progress-fill{height:100%;width:0;background:#d5b77e;border-radius:8px;transition:width .2s ease}body.cart-progress-visible{padding-bottom:calc(146px + env(safe-area-inset-bottom))}
 .cart-meta{min-width:0}.cart-volume{font-size:9px;color:#c8c0b5}.cart-total{font-size:16px;font-weight:800;margin-top:2px}.cart-submit{background:var(--gold);color:#171614;border:0;border-radius:9px;padding:12px 17px;font-size:10px;font-weight:800;white-space:nowrap}
 .overlay{display:none;position:fixed;inset:0;z-index:60;background:#13110fe0;align-items:center;justify-content:center;padding:14px}.overlay.open{display:flex}
 .modal{position:relative;width:min(470px,100%);max-height:92dvh;background:#fff;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 24px 70px #0004}
@@ -261,7 +262,7 @@ body:has(#setDialog[open]){overflow:hidden}
 <div class="section-head"><div class="section-title">Коллекция</div><div class="section-count" id="count"></div></div>
 <main class="catalog" id="catalog"><div class="state"><div class="spinner"></div>Загружаем ароматы…</div></main>
 </div>
-<div class="cartbar" id="cartbar"><div class="cart-meta"><div class="cart-volume" id="cartVolume">0 мл</div><div class="cart-total" id="cartTotal">0 ₽</div></div><button class="cart-submit" id="checkout">Перейти к заказу →</button></div>
+<div class="cartbar" id="cartbar"><div class="cart-progress" id="cartProgress" hidden><div class="cart-progress-label" id="cartProgressLabel" aria-live="polite"></div><div class="cart-progress-track" id="cartProgressTrack" role="progressbar" aria-label="Объём до скидки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="cart-progress-fill" id="cartProgressFill"></div></div></div><div class="cart-meta"><div class="cart-volume" id="cartVolume">0 мл</div><div class="cart-total" id="cartTotal">0 ₽</div></div><button class="cart-submit" id="checkout">Перейти к заказу →</button></div>
 <div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close" id="close" aria-label="Закрыть">×</button><div class="product-scroll"><div class="modal-gallery"><img id="modalImg" alt=""><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle"></h2><div class="modal-meta" id="modalMeta" hidden></div><p class="modal-desc" id="modalDesc"></p><div class="modal-notes" id="modalNotes" hidden></div><div class="qty-line"><span class="qty-label" id="qtyLabel">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">10 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div></div></div></section></div>
 
 <div class="checkout-overlay" id="checkoutOverlay" aria-hidden="true">
@@ -444,12 +445,23 @@ function renderCategories(){
   $('categories').replaceChildren();
   cats.forEach(cat=>{const b=document.createElement('button');b.className='cat'+(!saleOnly&&cat===activeCategory?' active':'');b.textContent=cat===favoriteCategory?'♡ ИЗБРАННОЕ ('+products.filter(p=>!isGiftPackaging(p)&&favorites.has(String(p.id))).length+')':cat==='Все'?'ВСЕ':cat==='Подарочная упаковка'?'ПОДАРОЧНАЯ УПАКОВКА':cat;b.onclick=()=>{saleOnly=false;activeCategory=cat;haptic('light');renderCategories();render()};$('categories').append(b)});
 }
-function isGiftPackaging(product){return !!product&&product.category==='Подарочная упаковка'}
+function isGiftPackaging(product){return /^подарочная упаковка$/i.test((product?.category||'').trim())}
 function totalMl(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?0:(cart[p.id]||0)),0)}
 function totalGiftQty(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?(cart[p.id]||0):0),0)}
 function onSale(p){return p?.filterMeta?.sale===true&&!isGiftPackaging(p)}
-function unitPrice(product,volume=totalMl()){if(isGiftPackaging(product))return Number(product.price_per_ml)||0;return onSale(product)||volume>=100?100:Number(product.price_per_ml)||0}
-function totalPrice(){return products.reduce((sum,p)=>sum+(cart[p.id]||0)*unitPrice(p),0)}
+const volumeThreshold=100, volumeRate=100;
+function eligibleForVolume(p){
+  return !isGiftPackaging(p)&&!onSale(p)&&Number(p.price_per_ml)===150;
+}
+function unitPrice(product,volume=totalMl()){
+  if(onSale(product))return 100;
+  if(volume>=volumeThreshold&&eligibleForVolume(product))return volumeRate;
+  return Number(product.price_per_ml)||0;
+}
+function totalPrice(){
+  const ml=totalMl();
+  return products.reduce((sum,p)=>sum+(cart[p.id]||0)*unitPrice(p,ml),0);
+}
 let weekIds=[],weekVisitor='',weekLastRead=0;
 const weekRow=$('weekCards');
 function weekNav(){
@@ -565,15 +577,33 @@ function drawSlide(){
   photos.forEach((p,i)=>{const b=document.createElement('button');b.type='button';b.className='modal-thumb'+(i===slide?' active':'');b.setAttribute('aria-label','Фото '+(i+1));const im=document.createElement('img');im.src=p;im.alt='';b.append(im);b.onclick=()=>{slide=i;drawSlide()};$('thumbs').append(b)});
 }
 function changeSlide(n){slide=(slide+n+photos.length)%photos.length;drawSlide()}
-function showSalePrice(node,p,qty){
-  node.classList.toggle('sale-price',onSale(p));
-  if(!onSale(p)||Number(p.price_per_ml)<=100)return;
+function showSalePrice(node,p,qty,volume=totalMl()){
+  const reduced=onSale(p)||(volume>=volumeThreshold&&eligibleForVolume(p));
+  node.classList.toggle('sale-price',reduced);
+  if(!reduced||Number(p.price_per_ml)<=100)return;
   const old=document.createElement('del');
   old.textContent=(Number(p.price_per_ml)*qty).toLocaleString('ru-RU')+' ₽';
   node.prepend(old);
 }
-function drawModalPrice(){const gift=isGiftPackaging(current),existingQty=current?(cart[current.id]||0):0;const volumeAfterSelection=totalMl()-(gift?0:existingQty)+(gift?0:selectedQty);const pricePerUnit=unitPrice(current,volumeAfterSelection);$('qty').textContent=selectedQty+(gift?' шт.':' мл');$('modalPrice').textContent=(pricePerUnit*selectedQty).toLocaleString('ru-RU')+' ₽';showSalePrice($('modalPrice'),current,selectedQty)}
-function updateCart(){const ml=totalMl(),giftQty=totalGiftQty(),price=totalPrice(),hasItems=products.some(p=>(cart[p.id]||0)>0);$('cartbar').style.display=hasItems?'flex':'none';const details=[];if(ml)details.push('Общий объём: '+ml+' мл'+(ml>=100?' · Применена скидка за объём':''));if(giftQty)details.push('ПОДАРОЧНАЯ УПАКОВКА: '+giftQty+' шт.');$('cartVolume').textContent=details.join(' · ');$('cartTotal').textContent=price.toLocaleString('ru-RU')+' ₽'}
+function drawModalPrice(){const gift=isGiftPackaging(current),existingQty=current?(cart[current.id]||0):0;const volumeAfterSelection=totalMl()-(gift?0:existingQty)+(gift?0:selectedQty);const pricePerUnit=unitPrice(current,volumeAfterSelection);$('qty').textContent=selectedQty+(gift?' шт.':' мл');$('modalPrice').textContent=(pricePerUnit*selectedQty).toLocaleString('ru-RU')+' ₽';showSalePrice($('modalPrice'),current,selectedQty,volumeAfterSelection)}
+function updateCart(){
+  const ml=totalMl(),giftQty=totalGiftQty();
+  const eligibleMl=products.reduce((sum,p)=>sum+(eligibleForVolume(p)?cart[p.id]||0:0),0);
+  $('cartbar').style.display=ml||giftQty?'grid':'none';
+  $('cartProgress').hidden=!eligibleMl;
+  document.body.classList.toggle('cart-progress-visible',eligibleMl>0);
+  const progress=Math.min(ml,volumeThreshold);
+  $('cartProgressFill').style.width=progress*100/volumeThreshold+'%';
+  $('cartProgressTrack').setAttribute('aria-valuenow',String(progress));
+  $('cartProgressLabel').textContent=!eligibleMl?'':ml>=volumeThreshold
+    ?'✓ Скидка за объём · Вы сэкономили '+((150-volumeRate)*eligibleMl).toLocaleString('ru-RU')+' ₽'
+    :'Ещё '+(volumeThreshold-ml)+' мл любых ароматов · 150 → '+volumeRate+' ₽/мл';
+  const details=[];
+  if(ml)details.push('Общий объём: '+ml+' мл');
+  if(giftQty)details.push('Упаковка: '+giftQty+' шт.');
+  $('cartVolume').textContent=details.join(' · ');
+  $('cartTotal').textContent=totalPrice().toLocaleString('ru-RU')+' ₽';
+}
 $('search').addEventListener('input',render);$('filterGender').addEventListener('change',render);$('filterFamily').addEventListener('change',render);$('filterBrand').addEventListener('change',render);$('filterNotes').addEventListener('input',render);$('resetFilters').addEventListener('click',resetAttributeFilters);$('close').onclick=closeModal;$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});$('prev').onclick=()=>changeSlide(-1);$('next').onclick=()=>changeSlide(1);$('minus').onclick=()=>{const step=isGiftPackaging(current)?1:10;selectedQty=Math.max(step,selectedQty-step);drawModalPrice();haptic('light')};$('plus').onclick=()=>{selectedQty+=isGiftPackaging(current)?1:10;drawModalPrice();haptic('light')};
 $('addModal').onclick=()=>{if(!current)return;if(!cart[current.id]&&selectedQty>0)logWeek('add',[current]);countBasket();cart[current.id]=selectedQty;closeModal();render();haptic('medium')};
 const setPrice=4900;
