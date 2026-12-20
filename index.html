@@ -183,7 +183,41 @@ body:has(#setDialog[open]){overflow:hidden}
 /* Consistent banner gutters and corner radius across both storefronts */
 .store-banner-wrap,.volume-promo-wrap{width:auto;margin-left:14px;margin-right:14px;padding:0;box-sizing:border-box}
 .store-banner,.volume-carousel,#saleButton{border-radius:12px;overflow:hidden}
-</style></head>
+</style><style>
+#scentGuide{margin:16px 16px 10px;scroll-margin-top:12px}
+#scentGuide [hidden]{display:none!important}
+#guideStart{width:100%;display:flex;align-items:center;text-align:left;gap:14px;padding:16px 18px;border:1px solid #ffffff20;border-radius:15px;background:linear-gradient(112deg,#1d1b18,#393025);color:#fff;font:21px/1.2 Georgia,serif;box-shadow:var(--shadow)}
+#guideStart svg,#guideStart>span:last-child{color:#e8c98d;flex:none}
+#guideStart>span:last-child{margin-left:auto;font-size:25px}
+#guideStart small{display:block;color:#e3d8c6;font:11px/1.4 Manrope,Arial,sans-serif;margin-top:4px}
+#guideDialog{border:none;border-radius:22px;width:min(462px,94vw);padding:18px 20px;background:var(--paper);color:var(--ink);max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+#guideDialog[open]{display:flex;flex-direction:column}
+#guideDialog::backdrop{background:#171512bc}
+body:has(#guideDialog[open]){overflow:hidden}
+.guideRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+#scentGuide h2{font:normal 25px/1.15 Georgia,serif;margin:0;outline:none}
+#guideDialog h2{margin-top:20px}
+#guideStep{font-size:10px;font-weight:800;letter-spacing:1.6px;color:var(--gold-dark)}
+#guideTrack{height:3px;background:var(--line);margin-top:8px;flex:none}
+#guideTrack div{height:100%;background:var(--gold)}
+#guideHint,#guideIntro{margin:8px 0 14px;color:#686056;font-size:13px;line-height:1.45}
+#guideClose,#guideReset,#guidePrev,#guideEdit{background:transparent;border:0;color:#685232;font-size:13px;font-weight:700;min-height:40px;padding:0 6px}
+#guideClose{font:25px/1 Arial;width:40px;margin-right:-8px}
+#guideChoices{display:flex;flex-wrap:wrap;gap:8px;overflow:auto;min-height:90px;align-content:flex-start;padding:2px;overscroll-behavior:contain}
+#guideChoices button,#guideFind{font-size:14px;color:var(--ink);background:white;min-height:44px;padding:10px 14px;border:1px solid #dfd7c9;border-radius:24px;overflow-wrap:anywhere;max-width:100%}
+#guideChoices button[aria-pressed=true]{background:#30281e;border-color:#30281e;color:white}
+#guideChoices button[aria-pressed=true]::before{content:'✓ ';color:#eccd93}
+#guideChoices.list button,#guideFind{width:100%;text-align:left;border-radius:11px}
+#guideFind{font-size:16px;margin-bottom:10px}
+#guideActions{margin-top:16px;gap:14px}
+#guideNext{flex:1;background:var(--ink);color:white;border:0;padding:14px 10px;border-radius:12px;font-size:14px;font-weight:700}
+#guideEdit{border:1px solid #d5c6ae;border-radius:10px;padding:0 14px;margin-bottom:14px}
+#guideCards{padding:0 0 12px}
+#guideCards .card-desc,#guideCards .card-notes{display:none}
+.guideReason{font-size:11px;line-height:1.45;color:#6b512b;margin:8px 0 12px;overflow-wrap:anywhere}
+@media(max-width:370px){#guideStart{gap:9px;padding:14px 11px;font-size:19px}#guideStart small{font-size:10px}#scentGuide{margin-inline:10px}#guideDialog{padding:12px}}
+</style>
+</head>
 <body>
 <div class="app">
 <header class="store-banner-wrap">
@@ -250,6 +284,27 @@ body:has(#setDialog[open]){overflow:hidden}
     <div class="week-nav"><button type="button" id="weekPrev" aria-label="Предыдущий аромат">‹</button><button type="button" id="weekNext" aria-label="Следующий аромат">›</button></div>
   </div>
   <div class="catalog" id="weekCards"></div>
+</section>
+<section id="scentGuide" aria-label="Персональный подбор ароматов" hidden>
+  <button type="button" id="guideStart" aria-haspopup="dialog">
+    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><path d="M13 3Q14 15 25 16Q14 17 13 29Q12 17 1 16Q12 15 13 3Z"/><path d="M25 1Q25 7 31 7Q25 8 25 14Q24 8 19 7Q24 7 25 1Z"/></svg>
+    <span>Подобрать аромат<small>5 вопросов о ваших предпочтениях</small></span><span aria-hidden="true">→</span>
+  </button>
+  <div id="guideResults" hidden>
+    <div class="guideRow"><h2 tabindex="-1" id="guideHeading">Ваша подборка</h2><button type="button" id="guideReset">Сбросить</button></div>
+    <p id="guideIntro"></p>
+    <button type="button" id="guideEdit">Изменить ответы</button>
+    <div class="catalog" id="guideCards"></div>
+  </div>
+  <dialog id="guideDialog" aria-labelledby="guideQuestion" aria-describedby="guideHint">
+    <div class="guideRow"><span id="guideStep"></span><button type="button" id="guideClose" aria-label="Закрыть подбор">×</button></div>
+    <div id="guideTrack"><div></div></div>
+    <h2 tabindex="-1" id="guideQuestion"></h2>
+    <p id="guideHint"></p>
+    <input id="guideFind" type="search" placeholder="Название или бренд" aria-label="Название или бренд" autocomplete="off" hidden>
+    <div id="guideChoices"></div>
+    <div class="guideRow" id="guideActions"><button type="button" id="guidePrev">Назад</button><button type="button" id="guideNext">Далее</button></div>
+  </dialog>
 </section>
 <section class="controls"><button type="button" id="saleExit" hidden>SALE % · Весь каталог ×</button><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" placeholder="Поиск по названию аромата…" autocomplete="off"></div><div class="categories" id="categories"><button class="cat active">ВСЕ</button></div>
 <details class="filter-details" id="filterDetails"><summary>ПОДОБРАТЬ АРОМАТ ПО ПАРАМЕТРАМ</summary><div class="filter-grid">
@@ -404,7 +459,7 @@ async function load(){
   const r=await db.from('products').select('id,name,category,description,price_per_ml,is_active,sort_order,product_images(id,storage_path,alt_text,sort_order)').eq('is_active',true).order('sort_order').order('name');
   if(r.error){state('Не удалось загрузить каталог. Попробуй обновить страницу. ('+r.error.message+')',true);return}
   products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return {...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)}});
-  renderCategories();renderAttributeFilters();render();loadWeek();if(builder.open)displaySet();
+  renderCategories();renderAttributeFilters();scentGuide.refresh();render();loadWeek();if(builder.open)displaySet();
 }
 function toggleSale(enabled){
   saleOnly=enabled;
@@ -516,6 +571,7 @@ async function logWeek(kind,items){
   }catch{}
 }
 function render(){
+  scentGuide.draw();
   $('saleButton').setAttribute('aria-pressed',String(saleOnly));
   $('saleExit').hidden=!saleOnly;
   document.querySelector('.section-title').textContent=saleOnly?'Ароматы со скидкой':activeCategory===favoriteCategory?'Избранное':'Коллекция';
@@ -686,6 +742,187 @@ for(const [key,[title,...options]] of Object.entries(colors)){
   $('setColors').append(row);
 }
 const isScent=p=>p&&p.is_active!==false&&!isGiftPackaging(p)&&!/^подарочная упаковка$/i.test((p.category||'').trim());
+// Fragrance guide. Only use published catalog metadata.
+function guideKey(value){
+  return String(value||'').toLowerCase().replace(/ё/g,'е').replace(/[a-zÀ-ž]+/gi,s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'')).trim();
+}
+function guideNote(note){
+  const n=guideKey(note);
+  if(/(^| )ванил(ь|и|ьная)( |$)/.test(n))return 'ваниль';
+  if(n==='лист табака'||n==='цветок табака')return 'табак';
+  if(n==='корень ириса')return 'ирис';
+  if(n==='ambroxan')return 'амброксан';
+  if(n==='олибанум')return 'ладан';
+  if(n==='жасмин самбак')return 'жасмин';
+  const base=n.match(/(?:^| )(мускус|амбра|жасмин|роза|уд|кедр|мандарин|бергамот|табак|апельсин|лимон|сандал|ветивер|пачули)$/);
+  return base?base[1]:n;
+}
+const guideStyles=[
+  ['Цитрусовые',/цитрусов/,/бергамот|мандарин|лимон|апельсин|грейпфрут|лайм|юзу/],
+  ['Цветочные',/цветоч/,/жасмин|роза|пион|ирис|тубероза|фиалка|цветок апельсина|ландыш|османтус/],
+  ['Фруктовые',/фруктов/,/груша|яблоко|персик|малина|ананас|смородина|маракуйя|вишня|ягод|фрукт/],
+  ['Древесные',/древес/,/кедр|сандал|древес|ветивер|дерево|^уд$|гваяк/],
+  ['Сладкие',/гурман|сладк/,/ваниль|карамель|мед$|пралине|шоколад|сахар|бобы тонка/],
+  ['Пряные',/прян/,/перец|имбирь|кардамон|корица|шафран|мускатный орех/],
+  ['Свежие',/водян|фужер/,/мята|морск|водн|озон|лаванда|зеленый чай|базилик/],
+  ['Кожаные',/кожан/,/кожа|замша/]
+];
+function guideProfile(p){
+  const meta=p.filterMeta||{};
+  const notes=new Map();
+  for(const name of meta.notes||[])notes.set(guideNote(name),name);
+  return {p,gender:meta.gender,notes,family:guideKey(meta.family)};
+}
+function guideRank(pool,a){
+  const favorite=pool.find(x=>x.p.id===a.favorite);
+  const wantsMatch=a.styles.length||a.likes.length||favorite;
+  const rows=[];
+  for(const x of pool){
+    if(x===favorite||(a.gender&&x.gender!==a.gender)||a.avoid.some(k=>x.notes.has(k)))continue;
+    const keys=[...x.notes.keys()];
+    if(!keys.length&&a.avoid.length)continue;
+    const loved=a.likes.filter(k=>x.notes.has(k));
+    const common=favorite?keys.filter(k=>favorite.notes.has(k)):[];
+    const sameFamily=!!(favorite&&x.family&&x.family===favorite.family);
+    const reasons=[];
+    let score=loved.length*12;
+    if(loved.length)reasons.push('Любимые ноты · '+loved.map(k=>x.notes.get(k)).join(', '));
+    for(const [style,family,pattern] of guideStyles){
+      if(!a.styles.includes(style))continue;
+      if(family.test(x.family)){
+        score+=7;reasons.push('Группа · '+style);
+      }else{
+        const match=keys.filter(k=>pattern.test(k));
+        if(match.length){
+          score+=Math.min(4,match.length*2);
+          const extra=match.filter(k=>!loved.includes(k));
+          if(extra.length)reasons.push('Ноты · '+extra.slice(0,2).map(k=>x.notes.get(k)).join(', '));
+        }
+      }
+    }
+    if(common.length){
+      score+=18*common.length/(keys.length+favorite.notes.size);
+      reasons.push('Как в '+favorite.p.name+' · '+common.slice(0,3).map(k=>x.notes.get(k)).join(', '));
+    }
+    if(sameFamily){
+      score+=4;
+      if(!common.length)reasons.push('Та же группа, что у '+favorite.p.name);
+    }
+    if(!score&&wantsMatch)continue;
+    if(!reasons.length)reasons.push('Ноты · '+[...x.notes.values()].slice(0,3).join(', '));
+    rows.push({p:x.p,score,reason:[...new Set(reasons)].slice(0,2).join(' • ')});
+  }
+  return rows.sort((a,b)=>b.score-a.score).slice(0,4);
+}
+const scentGuide=(()=>{
+  const dialog=$('guideDialog'),choices=$('guideChoices'),find=$('guideFind');
+  const blank=()=>({gender:'',styles:[],likes:[],avoid:[],favorite:null});
+  const steps=[
+    ['gender','Какие ароматы показать?','Выберите категорию или пропустите этот вопрос, чтобы смотреть все ароматы.'],
+    ['styles','Что вам ближе?','Можно выбрать несколько направлений.'],
+    ['likes','Какие ноты вы любите?','Чем больше совпадений, тем выше аромат в подборке.'],
+    ['avoid','Какие ноты исключить?','Уберём ароматы, у которых эти ноты указаны в карточке.'],
+    ['favorite','Есть любимый аромат?','Выберите один из каталога. Поищем похожие по нотам и группе.']
+  ];
+  let pool=[],notes=[],answers=null,draft=blank(),step=0;
+  function refresh(){
+    pool=products.filter(isScent).map(guideProfile).filter(x=>x.notes.size);
+    const counts=new Map();
+    for(const x of pool)for(const key of x.notes.keys()){
+      if(!key||/[()]/.test(key))continue;
+      counts.set(key,(counts.get(key)||0)+1);
+    }
+    notes=[...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ru')).map(([k])=>[k,k[0].toUpperCase()+k.slice(1)]);
+    $('scentGuide').hidden=!pool.length;
+  }
+  function drawChoices(){
+    const key=steps[step][0],multi=Array.isArray(draft[key]);
+    const selected=v=>multi?draft[key].includes(v):draft[key]===v;
+    const q=guideKey(find.value);
+    let list;
+    if(key==='gender')list=[['Женский','Для неё'],['Мужской','Для него'],['Унисекс','Унисекс']];
+    else if(key==='styles')list=guideStyles.map(([style])=>[style,style]);
+    else if(key==='favorite')list=pool.map(({p})=>[p.id,[p.name,p.filterMeta.brand].filter(Boolean).join(' · ')]).sort((a,b)=>a[1].localeCompare(b[1],'ru'));
+    else list=notes.filter(([v])=>key!=='avoid'||!draft.likes.includes(v));
+    const updateNext=()=>{
+      const has=multi?draft[key].length:draft[key]!=null&&draft[key]!=='';
+      $('guideNext').textContent=step===4?'Показать подборку':has?'Далее →':'Пропустить';
+    };
+    choices.replaceChildren();
+    choices.classList.toggle('list',key==='favorite'||key==='gender');
+    for(const [v,label] of list){
+      if(q&&!guideKey(label).includes(q)&&!selected(v))continue;
+      const b=document.createElement('button');
+      b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(selected(v)));
+      b.onclick=()=>{
+        if(multi){
+          draft[key]=selected(v)?draft[key].filter(x=>x!==v):[...draft[key],v];
+          if(key==='likes')draft.avoid=draft.avoid.filter(k=>!draft.likes.includes(k));
+        }else{
+          draft[key]=selected(v)?blank()[key]:v;
+          for(const other of choices.children)other.setAttribute('aria-pressed','false');
+        }
+        b.setAttribute('aria-pressed',String(selected(v)));
+        updateNext();
+      };
+      choices.append(b);
+    }
+    if(!choices.childElementCount)choices.textContent='Совпадений нет. Попробуйте другое название.';
+    updateNext();
+  }
+  function page(){
+    const [key,title,hint]=steps[step];
+    $('guideQuestion').textContent=title;
+    $('guideHint').textContent=hint;
+    $('guideStep').textContent='ВОПРОС '+(step+1)+' ИЗ '+steps.length;
+    $('guideTrack').firstElementChild.style.width=(step+1)*100/steps.length+'%';
+    $('guidePrev').hidden=step===0;
+    find.hidden=step<2;find.value='';
+    find.placeholder=key==='favorite'?'Название или бренд':'Найти ноту';
+    find.setAttribute('aria-label',find.placeholder);
+    drawChoices();choices.scrollTop=0;dialog.scrollTop=0;
+    $('guideQuestion').focus({preventScroll:true});
+  }
+  function open(){
+    draft=answers?JSON.parse(JSON.stringify(answers)):blank();
+    step=0;dialog.showModal();page();
+  }
+  function draw(){
+    if(!answers)return;
+    const rows=guideRank(pool,answers);
+    const cards=$('guideCards');
+    cards.replaceChildren();
+    const positive=answers.likes.length||answers.styles.length||answers.favorite!=null;
+    $('guideIntro').textContent=!rows.length?'Совпадений нет. Измените категорию или уберите часть исключений.':
+      positive?'Сначала ароматы с наиболее близкими нотами и характером.':
+      answers.gender||answers.avoid.length?'Ароматы по вашим условиям.':'Для знакомства с коллекцией. Уточните предпочтения для более точного подбора.';
+    for(const {p,reason} of rows){
+      const card=productCard(p);
+      const why=document.createElement('p');why.className='guideReason';why.textContent=reason;
+      card.querySelector('.card-bottom').before(why);
+      cards.append(card);
+    }
+  }
+  $('guideStart').onclick=$('guideEdit').onclick=open;
+  $('guideClose').onclick=()=>dialog.close();
+  $('guidePrev').onclick=()=>{if(step>0){step--;page()}};
+  find.oninput=()=>{drawChoices();choices.scrollTop=0};
+  $('guideNext').onclick=()=>{
+    if(step<steps.length-1){step++;page();return}
+    answers=draft;
+    dialog.close();
+    $('guideStart').hidden=true;$('guideResults').hidden=false;
+    draw();
+    $('guideHeading').focus({preventScroll:true});
+    $('scentGuide').scrollIntoView({block:'start'});
+  };
+  $('guideReset').onclick=()=>{
+    answers=null;draft=blank();
+    $('guideCards').replaceChildren();$('guideResults').hidden=true;$('guideStart').hidden=false;
+    $('guideStart').focus();
+  };
+  return {refresh,draw};
+})();
 const setName=p=>[p.name,p.filterMeta.brand].filter(Boolean).join(' · ');
 function displaySet(){
   const eligible=products.some(isScent);
@@ -878,7 +1115,7 @@ $('checkoutForm').addEventListener('submit',e=>{
   haptic('heavy');
 });
 
-document.addEventListener('keydown',e=>{if(builder.open)return;if(e.key==='Escape'){if($('checkoutOverlay').classList.contains('open'))closeCheckout();else closeModal()}if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
+document.addEventListener('keydown',e=>{if(builder.open||$('guideDialog').open)return;if(e.key==='Escape'){if($('checkoutOverlay').classList.contains('open'))closeCheckout();else closeModal()}if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
 const crmShop='gagarin',crmBase='CRM_ENDPOINT';
 const crmConfigured=crmBase.startsWith('https://');
 let crmInfo=null,crmCart=false,crmOrdered=false,crmLast='',crmLastAt=0,crmId='';
