@@ -131,11 +131,18 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 @media(min-width:980px){#weekCards{grid-template-columns:repeat(3,calc((100% - 48px)/4));justify-content:center}.week-head{justify-content:center}}
 </style>
 <style>
-#saleButton{display:flex;align-items:center;justify-content:center;gap:clamp(8px,3vw,20px);padding:13px 8px;margin:0 0 11px;width:100%;border:none;border-radius:12px;background:linear-gradient(112deg,#9f041f,#d30930 55%,#af031e);color:white;box-shadow:0 5px 13px #ab001e30;cursor:pointer;font-size:clamp(13px,4vw,18px);font-weight:800}
-#saleButton:hover{filter:brightness(1.07)}
+#saleButton{position:relative;display:flex;align-items:center;justify-content:center;isolation:isolate;overflow:hidden;padding:0 4% 0 0;width:100%;margin:0 0 12px;border:0;border-radius:15px;color:#fff9f3;background:radial-gradient(ellipse 52% 180% at 87% -45%,#ff65774d,transparent 71%),linear-gradient(116deg,#3b0316 0%,#910626 23%,#ae092e 53%,#830522 77%,#49051b 100%);box-shadow:inset 0 1px 0 #ffffff35,0 5px 12px #55021221;transition:filter .2s,transform .2s}
+#saleButton:before{content:'';position:absolute;z-index:-1;inset:0;background:linear-gradient(128deg,transparent 55%,#49031a40 67%,#ffbbbb12 67.4%,transparent 81%),linear-gradient(128deg,transparent 76%,#ffb2b812 87%,#34011026 87.3%)}
+.sale-art{width:26%;max-width:146px;flex:none;display:block}
+.sale-label{font-size:clamp(14px,4.35vw,23px);font-weight:700;letter-spacing:-.03em;text-align:left;line-height:1.25;flex:1}
+.sale-offer{display:flex;align-items:baseline;margin-top:3px;gap:.55em;letter-spacing:0;font-size:clamp(11px,3vw,15px);font-weight:500;color:#ffe1dd}
+.sale-offer b{font-size:1.42em;letter-spacing:-.03em;color:#ffe1b4}
+.sale-open{width:clamp(30px,8.5vw,44px);aspect-ratio:1;border:1px solid #ffe3c584;border-radius:50%;display:grid;place-items:center;background:#ffefe511;flex:none}
+.sale-open svg{width:54%;transition:transform .2s}
+#saleButton:hover .sale-open svg{transform:translateX(2px)}
 #saleButton:active{transform:scale(.99)}
-#saleButton span:last-child{font-size:23px}
-.sale-label small{display:block;font-weight:600;font-size:12px;margin-top:3px;letter-spacing:.03em}
+@media(min-width:650px){#saleButton{gap:26px;padding-right:3%}.sale-label{flex:none}.sale-offer{margin-top:5px}}
+@media(max-width:349px){.sale-label{font-size:13px}.sale-offer{font-size:10px}}
 .sale-tag{display:inline-flex;align-items:center;gap:5px;font:bold 12px/1.1 Arial,sans-serif;white-space:nowrap;clip-path:polygon(0 50%,16% 0,100% 0,100% 100%,16% 100%);background:white;color:#bd0021;padding:7px 8px 7px 10px;transform:rotate(-7deg);border-radius:4px}
 .sale-tag:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
 .photo .sale-tag{position:absolute;bottom:10px;left:8px;color:white;background:#cc0426;font-size:10px;padding:6px 7px 6px 9px}
@@ -208,10 +215,29 @@ body:has(#setDialog[open]){overflow:hidden}
   </div>
 </section>
 <div class="set-entry">
-  <button type="button" id="saleButton" aria-pressed="false" aria-controls="catalog">
-    <span class="sale-tag">SALE %</span>
-    <span class="sale-label">Ароматы со скидкой<small>100 ₽/мл от 10 мл</small></span>
-    <span aria-hidden="true">→</span>
+  <button type="button" id="saleButton" aria-label="SALE % Ароматы со скидкой 100 ₽/мл от 10 мл" aria-pressed="false" aria-controls="catalog">
+    <svg class="sale-art" viewBox="0 0 136 111" aria-hidden="true">
+      <defs>
+        <linearGradient id="redSilk" x1="0" y1="0" x2=".95" y2="1"><stop stop-color="#ff7472"/><stop offset=".34" stop-color="#f42a42"/><stop offset=".7" stop-color="#c30728"/><stop offset="1" stop-color="#8f021d"/></linearGradient>
+        <linearGradient id="goldTrim"><stop stop-color="#d69761"/><stop offset=".45" stop-color="#fff5ce"/><stop offset="1" stop-color="#d99869"/></linearGradient>
+        <filter id="tagDepth" x="-60%" y="-50%" width="220%" height="230%"><feDropShadow dx="3" dy="6" stdDeviation="5" flood-color="#36000c" flood-opacity=".5"/></filter>
+      </defs>
+      <path d="M92 -7Q78 2 87 30" stroke="url(#goldTrim)" stroke-width="1.7" fill="none"/>
+      <g transform="rotate(19 87 52)" filter="url(#tagDepth)">
+        <path d="M63 37L74 21H102L113 37V88Q113 92 109 92H67Q63 92 63 88Z" fill="#92031d" stroke="#fd8a83"/>
+        <circle cx="88" cy="31" r="4" fill="#63071c" stroke="url(#goldTrim)" stroke-width="2"/>
+        <text x="88" y="74" text-anchor="middle" fill="#ffdfb6" font-family="Georgia,serif" font-size="35">%</text>
+      </g>
+      <g transform="rotate(-16 50 58)" filter="url(#tagDepth)">
+        <path d="M18 40L33 18H69L84 40V94Q84 98 80 98H22Q18 98 18 94Z" fill="url(#redSilk)" stroke="#ff9891" stroke-width="1.2"/>
+        <path d="M22 41L35 22H67L80 41V94H22Z" fill="none" stroke="#ffdfba" stroke-opacity=".53"/>
+        <circle cx="51" cy="31" r="5" fill="#6a0417" stroke="url(#goldTrim)" stroke-width="2.7"/>
+        <path d="M51 31Q39 16 54 -14" fill="none" stroke="url(#goldTrim)" stroke-width="1.8"/>
+        <text x="51" y="72" text-anchor="middle" fill="#fff7eb" font-family="Arial,sans-serif" font-weight="bold" font-size="19" letter-spacing=".4">SALE</text>
+      </g>
+    </svg>
+    <span class="sale-label">Ароматы со скидкой<span class="sale-offer"><b>100 ₽/мл</b> от 10 мл</span></span>
+    <span class="sale-open" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12H21M14 5L21 12L14 19"/></svg></span>
   </button>
   <button type="button" id="buildSet" aria-haspopup="dialog">
     <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C1 8 5-3 12 8c7-11 11 0 0 0Z"/></svg>
