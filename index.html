@@ -130,7 +130,20 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 @media(min-width:650px){.week-nav{display:none}.week-head{margin:22px 20px 14px}}
 @media(min-width:980px){#weekCards{grid-template-columns:repeat(3,calc((100% - 48px)/4));justify-content:center}.week-head{justify-content:center}}
 </style>
-<style>.set-entry{margin:0 14px 20px}
+<style>
+#saleButton{display:flex;align-items:center;justify-content:center;gap:clamp(8px,3vw,20px);padding:13px 8px;margin:0 0 11px;width:100%;border:none;border-radius:12px;background:linear-gradient(112deg,#9f041f,#d30930 55%,#af031e);color:white;box-shadow:0 5px 13px #ab001e30;cursor:pointer;font-size:clamp(13px,4vw,18px);font-weight:800}
+#saleButton:hover{filter:brightness(1.07)}
+#saleButton:active{transform:scale(.99)}
+#saleButton span:last-child{font-size:23px}
+.sale-label small{display:block;font-weight:600;font-size:12px;margin-top:3px;letter-spacing:.03em}
+.sale-tag{display:inline-flex;align-items:center;gap:5px;font:bold 12px/1.1 Arial,sans-serif;white-space:nowrap;clip-path:polygon(0 50%,16% 0,100% 0,100% 100%,16% 100%);background:white;color:#bd0021;padding:7px 8px 7px 10px;transform:rotate(-7deg);border-radius:4px}
+.sale-tag:before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+.photo .sale-tag{position:absolute;bottom:10px;left:8px;color:white;background:#cc0426;font-size:10px;padding:6px 7px 6px 9px}
+.sale-price{color:#bd0827}
+.sale-price del{display:block;color:#716964;font-size:.9em;font-weight:500;line-height:1.35}
+#saleExit{border:1px solid #c20b29;background:#fff3f4;color:#a30520;border-radius:24px;padding:7px 13px;font-size:12px;font-weight:700;margin:0 0 8px}
+#saleExit[hidden]{display:none}
+.set-entry{margin:0 14px 20px}
 #buildSet{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:14px 8px;border:0;border-radius:12px;background:linear-gradient(115deg,#171615,#382e24);color:#fff8eb;font-size:clamp(12px,3.55vw,15px);font-weight:700}
 #buildSet svg,#buildSet span:last-child{color:#ebc991;flex:none;font-size:20px}
 #buildSet:active,.set-slot:active{opacity:.82}
@@ -195,6 +208,11 @@ body:has(#setDialog[open]){overflow:hidden}
   </div>
 </section>
 <div class="set-entry">
+  <button type="button" id="saleButton" aria-pressed="false" aria-controls="catalog">
+    <span class="sale-tag">SALE %</span>
+    <span class="sale-label">Ароматы со скидкой<small>100 ₽/мл от 10 мл</small></span>
+    <span aria-hidden="true">→</span>
+  </button>
   <button type="button" id="buildSet" aria-haspopup="dialog">
     <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C1 8 5-3 12 8c7-11 11 0 0 0Z"/></svg>
     <span>Собрать подарочный сет 30 мл</span><span aria-hidden="true">→</span>
@@ -226,7 +244,7 @@ body:has(#setDialog[open]){overflow:hidden}
   </div>
   <div class="catalog" id="weekCards"></div>
 </section>
-<section class="controls"><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" placeholder="Поиск по названию аромата…" autocomplete="off"></div><div class="categories" id="categories"><button class="cat active">ВСЕ</button></div>
+<section class="controls"><button type="button" id="saleExit" hidden>SALE % · Весь каталог ×</button><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" placeholder="Поиск по названию аромата…" autocomplete="off"></div><div class="categories" id="categories"><button class="cat active">ВСЕ</button></div>
 <details class="filter-details" id="filterDetails"><summary>ПОДОБРАТЬ АРОМАТ ПО ПАРАМЕТРАМ</summary><div class="filter-grid">
 <div class="filter-field"><label for="filterGender">Пол</label><select id="filterGender"><option value="">Любой</option><option>Женский</option><option>Мужской</option><option>Унисекс</option></select></div>
 <div class="filter-field"><label for="filterFamily">Группа ароматов</label><select id="filterFamily"><option value="">Все группы</option></select></div>
@@ -302,6 +320,7 @@ const tg=(window.Telegram&&window.Telegram.WebApp)?window.Telegram.WebApp:null;
 if(tg){tg.ready();tg.expand()}
 const db=window.supabase.createClient(window.GAGARIN_SUPABASE_URL,window.GAGARIN_SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id);
+let saleOnly=false;
 let products=[],activeCategory='Все',cart={},current=null,photos=[],slide=0,selectedQty=10;
 
 function normalizeFilterMeta(meta){
@@ -317,7 +336,7 @@ function normalizeFilterMeta(meta){
     brand:String(source.brand||'').trim().slice(0,100),
     gender:['Женский','Мужской','Унисекс'].includes(String(source.gender||''))?String(source.gender):'',
     family:String(source.family||'').trim().slice(0,100),
-    notes:notes.slice(0,30)
+    sale:source.sale===true,notes:notes.slice(0,30)
   };
 }
 function unpackProductDescription(value){
@@ -365,15 +384,50 @@ async function load(){
   products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return {...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)}});
   renderCategories();renderAttributeFilters();render();loadWeek();if(builder.open)displaySet();
 }
+function toggleSale(enabled){
+  saleOnly=enabled;
+  activeCategory='Все';
+  $('search').value='';
+  $('filterDetails').open=false;
+  renderCategories();resetAttributeFilters();
+  document.querySelector('.controls').scrollIntoView({block:'start'});
+  haptic('light');
+  refreshSales();
+}
+$('saleButton').onclick=()=>toggleSale(!saleOnly);
+$('saleExit').onclick=()=>toggleSale(false);
+let refreshing=false;
+async function refreshSales(){
+  if(!db||!products.length||refreshing||$('checkoutOverlay').classList.contains('open'))return;
+  refreshing=true;
+  try{
+    const {data,error}=await db.from('products').select('id,description,price_per_ml').eq('is_active',true);
+    if(error||!data||$('checkoutOverlay').classList.contains('open'))return;
+    const rows=new Map(data.map(r=>[r.id,r]));
+    let changed=false;
+    for(const p of products){
+      const row=rows.get(p.id);
+      if(!row)continue;
+      const sale=unpackProductDescription(row.description).meta.sale;
+      if(p.filterMeta.sale!==sale||p.price_per_ml!==row.price_per_ml){
+        p.filterMeta.sale=sale;p.price_per_ml=row.price_per_ml;changed=true;
+      }
+    }
+    if(changed){render();if(current)drawModalPrice()}
+  }finally{refreshing=false}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSales()});
+window.addEventListener('pageshow',e=>{if(e.persisted)refreshSales()});
 function renderCategories(){
   const cats=['Все',...new Set([...products.map(p=>p.category).filter(Boolean),'Подарочная упаковка'])];
   $('categories').replaceChildren();
-  cats.forEach(cat=>{const b=document.createElement('button');b.className='cat'+(cat===activeCategory?' active':'');b.textContent=cat==='Все'?'ВСЕ':cat==='Подарочная упаковка'?'ПОДАРОЧНАЯ УПАКОВКА':cat;b.onclick=()=>{activeCategory=cat;haptic('light');renderCategories();render()};$('categories').append(b)});
+  cats.forEach(cat=>{const b=document.createElement('button');b.className='cat'+(!saleOnly&&cat===activeCategory?' active':'');b.textContent=cat==='Все'?'ВСЕ':cat==='Подарочная упаковка'?'ПОДАРОЧНАЯ УПАКОВКА':cat;b.onclick=()=>{saleOnly=false;activeCategory=cat;haptic('light');renderCategories();render()};$('categories').append(b)});
 }
 function isGiftPackaging(product){return !!product&&product.category==='Подарочная упаковка'}
 function totalMl(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?0:(cart[p.id]||0)),0)}
 function totalGiftQty(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?(cart[p.id]||0):0),0)}
-function unitPrice(product,volume=totalMl()){if(isGiftPackaging(product))return Number(product.price_per_ml)||0;return volume>=100?100:Number(product.price_per_ml)||0}
+function onSale(p){return p?.filterMeta?.sale===true&&!isGiftPackaging(p)}
+function unitPrice(product,volume=totalMl()){if(isGiftPackaging(product))return Number(product.price_per_ml)||0;return onSale(product)||volume>=100?100:Number(product.price_per_ml)||0}
 function totalPrice(){return products.reduce((sum,p)=>sum+(cart[p.id]||0)*unitPrice(p),0)}
 let weekIds=[],weekVisitor='',weekLastRead=0;
 const weekRow=$('weekCards');
@@ -390,7 +444,7 @@ $('weekPrev').onclick=()=>weekMove(-1);
 $('weekNext').onclick=()=>weekMove(1);
 function drawWeek(){
   const list=weekIds.map(id=>products.find(p=>String(p.id)===id&&!isGiftPackaging(p))).filter(Boolean);
-  $('week').hidden=list.length!==3;
+  $('week').hidden=saleOnly||list.length!==3;
   if(list.length!==3){weekRow.replaceChildren();return}
   const x=weekRow.scrollLeft;
   weekRow.replaceChildren(...list.map((p,i)=>productCard(p,i+1)));
@@ -429,11 +483,15 @@ async function logWeek(kind,items){
   }catch{}
 }
 function render(){
+  $('saleButton').setAttribute('aria-pressed',String(saleOnly));
+  $('saleExit').hidden=!saleOnly;
+  document.querySelector('.section-title').textContent=saleOnly?'Ароматы со скидкой':'Коллекция';
   drawWeek();
   const query=$('search').value.trim().toLocaleLowerCase('ru');
   const gender=$('filterGender').value,family=$('filterFamily').value,brand=$('filterBrand').value;
   const noteTerms=$('filterNotes').value.trim().toLocaleLowerCase('ru').split(/[,;]+/).map(x=>x.trim()).filter(Boolean);
   const filtered=products.filter(p=>{
+    if(saleOnly&&!onSale(p))return false;
     const meta=p.filterMeta||normalizeFilterMeta({});
     const searchable=(p.name+' '+p.category+' '+(p.description||'')+' '+meta.brand+' '+meta.gender+' '+meta.family+' '+(meta.notes||[]).join(' ')).toLocaleLowerCase('ru');
     const textMatch=!query||searchable.includes(query);
@@ -442,7 +500,7 @@ function render(){
   });
   $('count').textContent=filtered.length+' из '+products.length;
   $('catalog').replaceChildren();
-  if(!filtered.length){state(products.length?'По вашему запросу ничего не найдено.':'Каталог пока наполняется. Скоро здесь появятся ароматы.');updateCart();return}
+  if(!filtered.length){state(saleOnly&&!products.some(onSale)?'Сейчас нет ароматов со скидкой. Загляни позже.':products.length?'По вашему запросу ничего не найдено.':'Каталог пока наполняется. Скоро здесь появятся ароматы.');updateCart();return}
   filtered.forEach(p=>$('catalog').append(productCard(p)));
   updateCart();
 }
@@ -450,6 +508,7 @@ function productCard(p,rank){
     const card=document.createElement('article');card.className='card';
     const photo=document.createElement('div');photo.className='photo';photo.onclick=()=>openModal(p);
     const img=document.createElement('img');img.loading='lazy';img.alt=p.name;img.src=p.product_images[0]?imageUrl(p.product_images[0].storage_path):'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="300" height="400"%3E%3Crect width="100%25" height="100%25" fill="%23eeece7"/%3E%3C/svg%3E';photo.append(img);
+    if(onSale(p)){const tag=document.createElement('span');tag.className='sale-tag';tag.textContent='SALE %';photo.append(tag)}
     if(p.product_images.length>1){const badge=document.createElement('span');badge.className='photo-count';badge.textContent='Фото '+p.product_images.length;photo.append(badge)}
     const body=document.createElement('div');body.className='card-body';
     const cat=document.createElement('div');cat.className='card-category';cat.textContent=p.category;
@@ -463,7 +522,7 @@ function productCard(p,rank){
     const desc=document.createElement('p');desc.className='card-desc';desc.textContent=p.description||' ';
     const bottom=document.createElement('div');bottom.className='card-bottom';
     const gift=isGiftPackaging(p),step=gift?1:10,unit=gift?'шт.':'мл';
-    const price=document.createElement('div');price.className='price';price.textContent=unitPrice(p).toLocaleString('ru-RU')+' ₽';const per=document.createElement('small');per.textContent=gift?' / шт.':' / мл';price.append(per);
+    const price=document.createElement('div');price.className='price';price.textContent=unitPrice(p).toLocaleString('ru-RU')+' ₽';const per=document.createElement('small');per.textContent=gift?' / шт.':' / мл';price.append(per);showSalePrice(price,p,1);
     if(cart[p.id]){const cnt=document.createElement('div');cnt.className='counter';const dec=document.createElement('button');dec.textContent='−';dec.onclick=()=>changeQty(p,-step);const val=document.createElement('span');val.textContent=cart[p.id]+' '+unit;const inc=document.createElement('button');inc.textContent='+';inc.onclick=()=>changeQty(p,step);cnt.append(dec,val,inc);bottom.append(price,cnt)}
     else{const add=document.createElement('button');add.className='add-btn';add.textContent=gift?'+ 1 шт.':'+ 10 мл';add.onclick=()=>changeQty(p,step);bottom.append(price,add)}
     body.append(cat,name);if(attributeNode)body.append(attributeNode);if(notesNode)body.append(notesNode);body.append(desc,bottom);card.append(photo,body);
@@ -482,7 +541,14 @@ function drawSlide(){
   photos.forEach((p,i)=>{const b=document.createElement('button');b.type='button';b.className='modal-thumb'+(i===slide?' active':'');b.setAttribute('aria-label','Фото '+(i+1));const im=document.createElement('img');im.src=p;im.alt='';b.append(im);b.onclick=()=>{slide=i;drawSlide()};$('thumbs').append(b)});
 }
 function changeSlide(n){slide=(slide+n+photos.length)%photos.length;drawSlide()}
-function drawModalPrice(){const gift=isGiftPackaging(current),existingQty=current?(cart[current.id]||0):0;const volumeAfterSelection=totalMl()-(gift?0:existingQty)+(gift?0:selectedQty);const pricePerUnit=unitPrice(current,volumeAfterSelection);$('qty').textContent=selectedQty+(gift?' шт.':' мл');$('modalPrice').textContent=(pricePerUnit*selectedQty).toLocaleString('ru-RU')+' ₽'}
+function showSalePrice(node,p,qty){
+  node.classList.toggle('sale-price',onSale(p));
+  if(!onSale(p)||Number(p.price_per_ml)<=100)return;
+  const old=document.createElement('del');
+  old.textContent=(Number(p.price_per_ml)*qty).toLocaleString('ru-RU')+' ₽';
+  node.prepend(old);
+}
+function drawModalPrice(){const gift=isGiftPackaging(current),existingQty=current?(cart[current.id]||0):0;const volumeAfterSelection=totalMl()-(gift?0:existingQty)+(gift?0:selectedQty);const pricePerUnit=unitPrice(current,volumeAfterSelection);$('qty').textContent=selectedQty+(gift?' шт.':' мл');$('modalPrice').textContent=(pricePerUnit*selectedQty).toLocaleString('ru-RU')+' ₽';showSalePrice($('modalPrice'),current,selectedQty)}
 function updateCart(){const ml=totalMl(),giftQty=totalGiftQty(),price=totalPrice(),hasItems=products.some(p=>(cart[p.id]||0)>0);$('cartbar').style.display=hasItems?'flex':'none';const details=[];if(ml)details.push('Общий объём: '+ml+' мл'+(ml>=100?' · Применена скидка за объём':''));if(giftQty)details.push('ПОДАРОЧНАЯ УПАКОВКА: '+giftQty+' шт.');$('cartVolume').textContent=details.join(' · ');$('cartTotal').textContent=price.toLocaleString('ru-RU')+' ₽'}
 $('search').addEventListener('input',render);$('filterGender').addEventListener('change',render);$('filterFamily').addEventListener('change',render);$('filterBrand').addEventListener('change',render);$('filterNotes').addEventListener('input',render);$('resetFilters').addEventListener('click',resetAttributeFilters);$('close').onclick=closeModal;$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});$('prev').onclick=()=>changeSlide(-1);$('next').onclick=()=>changeSlide(1);$('minus').onclick=()=>{const step=isGiftPackaging(current)?1:10;selectedQty=Math.max(step,selectedQty-step);drawModalPrice();haptic('light')};$('plus').onclick=()=>{selectedQty+=isGiftPackaging(current)?1:10;drawModalPrice();haptic('light')};
 $('addModal').onclick=()=>{if(!current)return;if(!cart[current.id]&&selectedQty>0)logWeek('add',[current]);cart[current.id]=selectedQty;closeModal();render();haptic('medium')};
