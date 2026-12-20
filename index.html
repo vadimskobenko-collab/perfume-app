@@ -122,7 +122,48 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 @media(min-width:650px){.week-nav{display:none}.week-head{margin:22px 20px 14px}}
 @media(min-width:980px){#weekCards{grid-template-columns:repeat(3,calc((100% - 48px)/4));justify-content:center}.week-head{justify-content:center}}
 </style>
-</head>
+<style>.set-entry{margin:0 14px 20px}
+#buildSet{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:14px 8px;border:0;border-radius:12px;background:linear-gradient(115deg,#171615,#382e24);color:#fff8eb;font-size:clamp(12px,3.55vw,15px);font-weight:700}
+#buildSet svg,#buildSet span:last-child{color:#ebc991;flex:none;font-size:20px}
+#buildSet:active,.set-slot:active{opacity:.82}
+#setDialog{border:0;border-radius:20px;background:white;color:var(--ink);padding:18px;width:min(456px,calc(100% - 20px));max-height:94vh;max-height:94dvh;overscroll-behavior:contain;box-shadow:0 20px 70px #0004}
+#setDialog::backdrop{background:#171512be}
+body:has(#setDialog[open]){overflow:hidden}
+#setDialog h3,.set-color strong{font-size:14px;margin:12px 0 8px}
+.set-scene{margin:12px 0 4px;display:grid;place-items:center;height:clamp(118px,22vh,184px);border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 56% 30%,#fffcf6,#e4ddd1);container-type:size}
+.set-box{position:relative;width:65cqh;height:85cqh;filter:drop-shadow(3px 6px 5px #34261638)}
+.set-lid,.set-tray{position:absolute;background:var(--box);border-radius:3px;box-shadow:inset 0 1px 2px #ffffff77,inset 0 -3px 4px #0003}
+.set-lid{inset:0 3% 60%;background:linear-gradient(165deg,#fff1,transparent 65%,#0004),var(--box);transform:perspective(350px) rotateX(-15deg);transform-origin:bottom}
+.set-lid:before{content:"";display:block;height:22%;box-shadow:0 2px 3px #0005;border-top:1px solid #fff4}
+.set-tray{inset:40% 3% 5%;transform:perspective(400px) rotateX(23deg);transform-origin:top;display:flex;justify-content:space-evenly;align-items:center;background:linear-gradient(#111,#201e1c);border:3px solid var(--box);box-shadow:0 7cqh 0 -1px var(--box),0 8cqh 2px -1px #0003,inset 0 4px 8px #000}
+.set-tray i{width:18%;height:90%;position:relative;border-radius:48% / 6%;background:var(--bottle);box-shadow:3px 2px 5px #000b,inset 0 1px 1px #fff5,inset 0 -2px 1px #0003}
+.set-tray i:after{content:"";position:absolute;top:32%;width:100%;height:4%;left:0;background:linear-gradient(90deg,#777,#fff,#555,#fff,#888)}
+.set-color,.set-total,.set-slot,#setBack,#setSummary>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.set-color{border-bottom:1px solid var(--line);padding:5px 0}
+.set-color small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.set-swatches{display:flex}
+.set-swatches label{display:grid;place-items:center;width:42px;height:44px;cursor:pointer}
+.set-swatches input{appearance:none;-webkit-appearance:none;margin:0;width:30px;height:30px;border-radius:50%;border:1px solid #0002;background:var(--swatch);cursor:pointer}
+.set-swatches input:checked{box-shadow:0 0 0 3px white,0 0 0 5px var(--gold)}
+.set-swatches input:focus-visible{outline:2px solid #444;outline-offset:6px}
+.set-slot,#setResults button{width:100%;text-align:left;background:#faf9f6;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;margin:5px 0;min-height:44px}
+.set-slot span:first-child{min-width:0;overflow-wrap:anywhere;font-weight:700}
+.set-slot span:last-child{white-space:nowrap;color:#795b2b;font-size:12px}
+.set-slot small,#setResults small{display:block;font-weight:400;color:#746d61;margin-bottom:3px}
+#setHint{color:var(--muted);font-size:12px;margin:6px 0}
+.set-total{font-size:14px;padding-top:6px}
+.set-total strong{font-size:20px}
+#setNext:disabled{background:#e8e4de;color:#716b61;cursor:default}
+#setBack,#setEdit{padding:10px 0;background:none;color:#795b2b;border:0;font-size:13px;font-weight:700}
+#setQuery{width:100%;font-size:16px;border:1px solid #baaa90;padding:12px;border-radius:10px;background:white;color:#1d1b18}
+#setResults{margin-top:8px;max-height:52vh;max-height:52dvh;overflow:auto;overscroll-behavior:contain;font-size:14px}
+#setResults button{margin:0 0 5px}
+#setResults button:hover,#setResults button[aria-pressed=true]{background:#efe5d3}
+#setSummary{background:#f8f5ef;border-radius:12px;padding:6px 12px 12px;font-size:13px;line-height:1.55;margin-bottom:14px;overflow-wrap:anywhere}
+#setDetails{white-space:pre-line}
+#setSummary .set-total{border-top:1px solid var(--line);margin-top:8px}
+@media(max-width:360px){#setDialog{padding:12px}.set-color strong{font-size:12px}.set-swatches label{width:38px}#buildSet{gap:7px}}
+</style></head>
 <body>
 <div class="app">
 <header class="store-banner-wrap">
@@ -152,6 +193,34 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
     <button class="volume-carousel-dot" type="button" aria-label="Баннер 4"></button>
   </div>
 </section>
+<div class="set-entry">
+  <button type="button" id="buildSet" aria-haspopup="dialog">
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C1 8 5-3 12 8c7-11 11 0 0 0Z"/></svg>
+    <span>Собрать подарочный сет 30 мл</span><span aria-hidden="true">→</span>
+  </button>
+</div>
+<dialog id="setDialog" aria-labelledby="setTitle">
+  <div class="checkout-heading">
+    <div><div class="checkout-kicker">3 × 10 МЛ</div><h2 id="setTitle">Подарочный сет</h2></div>
+    <button class="checkout-close" type="button" id="setClose" aria-label="Закрыть конструктор">×</button>
+  </div>
+  <div id="setMain">
+    <div class="set-scene" aria-hidden="true">
+      <div class="set-box"><div class="set-lid"></div><div class="set-tray"><i></i><i></i><i></i></div></div>
+    </div>
+    <div id="setColors"></div>
+    <h3>Выбери 3 аромата</h3>
+    <div id="setSlots"></div>
+    <p id="setHint" role="status"></p>
+    <div class="set-total"><span>Итого за 30 мл</span><strong>4 900 ₽</strong></div>
+    <button type="button" class="checkout-submit" id="setNext" disabled>Выбрать способ получения →</button>
+  </div>
+  <div id="setPicker" hidden>
+    <button type="button" id="setBack">← Вернуться к сету</button>
+    <input id="setQuery" type="search" autocomplete="off" placeholder="Название или бренд" aria-label="Поиск по названию или бренду">
+    <div id="setResults"></div>
+  </div>
+</dialog>
 <section id="week" aria-labelledby="weekTitle" hidden>
   <div class="week-head"><h2 id="weekTitle">Ароматы недели</h2>
     <div class="week-nav"><button type="button" id="weekPrev" aria-label="Предыдущий аромат">‹</button><button type="button" id="weekNext" aria-label="Следующий аромат">›</button></div>
@@ -182,6 +251,11 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
       <button class="checkout-close" id="checkoutClose" type="button" aria-label="Закрыть">×</button>
     </div>
     <p class="checkout-intro">Выберите удобный способ получения ароматов.</p>
+    <section id="setSummary" hidden>
+      <div><strong>Подарочный сет · 3 × 10 мл</strong><button type="button" id="setEdit">Изменить</button></div>
+      <div id="setDetails"></div>
+      <div class="set-total"><span>Итого за 30 мл</span><strong>4 900 ₽</strong></div>
+    </section>
     <form id="checkoutForm">
       <fieldset class="delivery-options">
         <legend class="checkout-label">Способ получения</legend>
@@ -290,7 +364,7 @@ async function load(){
   const r=await db.from('products').select('id,name,category,description,price_per_ml,is_active,sort_order,product_images(id,storage_path,alt_text,sort_order)').eq('is_active',true).order('sort_order').order('name');
   if(r.error){state('Не удалось загрузить каталог. Попробуй обновить страницу. ('+r.error.message+')',true);return}
   products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return {...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)}});
-  renderCategories();renderAttributeFilters();render();loadWeek();
+  renderCategories();renderAttributeFilters();render();loadWeek();if(builder.open)displaySet();
 }
 function renderCategories(){
   const cats=['Все',...new Set([...products.map(p=>p.category).filter(Boolean),'Подарочная упаковка'])];
@@ -413,6 +487,107 @@ function drawModalPrice(){const gift=isGiftPackaging(current),existingQty=curren
 function updateCart(){const ml=totalMl(),giftQty=totalGiftQty(),price=totalPrice(),hasItems=products.some(p=>(cart[p.id]||0)>0);$('cartbar').style.display=hasItems?'flex':'none';const details=[];if(ml)details.push('Общий объём: '+ml+' мл'+(ml>=100?' · Применена скидка за объём':''));if(giftQty)details.push('ПОДАРОЧНАЯ УПАКОВКА: '+giftQty+' шт.');$('cartVolume').textContent=details.join(' · ');$('cartTotal').textContent=price.toLocaleString('ru-RU')+' ₽'}
 $('search').addEventListener('input',render);$('filterGender').addEventListener('change',render);$('filterFamily').addEventListener('change',render);$('filterBrand').addEventListener('change',render);$('filterNotes').addEventListener('input',render);$('resetFilters').addEventListener('click',resetAttributeFilters);$('close').onclick=closeModal;$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});$('prev').onclick=()=>changeSlide(-1);$('next').onclick=()=>changeSlide(1);$('minus').onclick=()=>{const step=isGiftPackaging(current)?1:10;selectedQty=Math.max(step,selectedQty-step);drawModalPrice();haptic('light')};$('plus').onclick=()=>{selectedQty+=isGiftPackaging(current)?1:10;drawModalPrice();haptic('light')};
 $('addModal').onclick=()=>{if(!current)return;if(!cart[current.id]&&selectedQty>0)logWeek('add',[current]);cart[current.id]=selectedQty;closeModal();render();haptic('medium')};
+const setPrice=4900;
+const builder=$('setDialog'), slots=[null,null,null];
+let setOrder=null;
+let picking=-1;
+const colors={
+  box:['Выбери цвет бокса',['Красный','#a31c26'],['Чёрный','#242323'],['Болотный','#626138']],
+  bottle:['Выбери цвет флакона',['Белый','linear-gradient(90deg,#d9d4cd,#fff 40%,#eeeae8 80%,#c9c4c0)'],['Чёрный','linear-gradient(90deg,#090909,#454545 30%,#171717 70%,#060606)'],['Серебро','linear-gradient(90deg,#727780,#f6fbff 25%,#acb6c1 60%,#e0e5e9 85%,#80868a)']]
+};
+const choices={};
+for(const [key,[title,...options]] of Object.entries(colors)){
+  const row=document.createElement('div');
+  row.className='set-color';
+  row.innerHTML='<div><strong></strong><small aria-live="polite"></small></div><div class="set-swatches" role="radiogroup"></div>';
+  row.querySelector('strong').textContent=title;
+  const group=row.lastElementChild;
+  group.setAttribute('aria-label',title);
+  options.forEach(([name,paint],i)=>{
+    const label=document.createElement('label'),radio=document.createElement('input');
+    label.title=name;
+    radio.type='radio';radio.name='set-'+key;radio.value=name;
+    radio.setAttribute('aria-label',name);
+    radio.style.setProperty('--swatch',paint);
+    const apply=()=>{
+      choices[key]=name;
+      row.querySelector('small').textContent=name;
+      builder.style.setProperty('--'+key,paint);
+    };
+    radio.onchange=apply;
+    if(i===0){radio.checked=true;apply()}
+    label.append(radio);group.append(label);
+  });
+  $('setColors').append(row);
+}
+const isScent=p=>p&&p.is_active!==false&&!isGiftPackaging(p)&&!/^подарочная упаковка$/i.test((p.category||'').trim());
+const setName=p=>[p.name,p.filterMeta.brand].filter(Boolean).join(' · ');
+function displaySet(){
+  const eligible=products.some(isScent);
+  $('setSlots').replaceChildren();
+  slots.forEach((p,i)=>{
+    const button=document.createElement('button');
+    button.type='button';button.className='set-slot';button.disabled=!eligible;
+    const label=document.createElement('span'),size=document.createElement('span');
+    const title='Аромат '+(i+1);
+    if(p){
+      const caption=document.createElement('small');caption.textContent=title;
+      label.append(caption,setName(p));
+    }else label.textContent=title;
+    size.textContent='10 мл  ›';
+    button.append(label,size);button.onclick=()=>openPicker(i);
+    $('setSlots').append(button);
+  });
+  const count=slots.filter(Boolean).length;
+  $('setNext').disabled=count!==3||!eligible;
+  $('setHint').textContent=eligible?'Выбрано '+count+' из 3'+(totalPrice()?' · Сет оформляется отдельно от корзины':''):'Дождись загрузки каталога или обнови страницу.';
+}
+function openBuilder(){
+  displaySet();
+  builder.showModal();builder.scrollTop=0;haptic('light');
+}
+function closePicker(){
+  $('setPicker').hidden=true;$('setMain').hidden=false;
+  $('setTitle').textContent='Подарочный сет';
+  if(picking>=0)$('setSlots').children[picking].focus();
+  picking=-1;
+}
+function renderPicker(){
+  const list=$('setResults');
+  list.replaceChildren();
+  const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+  const words=normalize($('setQuery').value).split(/\s+/);
+  const items=products.filter(isScent).filter(p=>words.every(w=>normalize(setName(p)).includes(w))).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  for(const p of items){
+    const option=document.createElement('button');
+    option.type='button';option.setAttribute('aria-pressed',String(slots[picking]===p));
+    const brand=document.createElement('small');brand.textContent=p.filterMeta.brand;
+    option.append(brand,p.name);
+    option.onclick=()=>{slots[picking]=p;displaySet();closePicker();haptic('light')};
+    list.append(option);
+  }
+  if(!items.length)list.textContent='Ничего не найдено. Попробуй другое название.';
+  list.scrollTop=0;
+}
+function openPicker(i){
+  picking=i;
+  $('setMain').hidden=true;$('setPicker').hidden=false;
+  $('setTitle').textContent='Аромат '+(i+1)+' · 10 мл';
+  $('setQuery').value='';renderPicker();builder.scrollTop=0;$('setQuery').focus();
+}
+$('buildSet').onclick=openBuilder;
+$('setQuery').oninput=renderPicker;
+$('setBack').onclick=closePicker;
+$('setClose').onclick=()=>{closePicker();builder.close()};
+builder.oncancel=e=>{if(picking>=0){e.preventDefault();closePicker()}};
+$('setNext').onclick=()=>{
+  if(!slots.every(p=>isScent(p)&&products.includes(p)))return;
+  const lines=['Цвет бокса — '+choices.box,'Цвет флаконов — '+choices.bottle,
+    ...slots.map((p,i)=>(i+1)+'. '+setName(p)+' — 10 мл')];
+  builder.close();
+  openCheckout({details:lines.join('\n'),items:slots.slice()});
+};
+$('setEdit').onclick=()=>{closeCheckout();openBuilder()};
 function updateDeliveryFields(){
   const method=document.querySelector('input[name="deliveryMethod"]:checked')?.value||'';
   const isOzon=method==='ozon';
@@ -444,22 +619,28 @@ $('ozonPhone').addEventListener('input',()=>{
   input.setCustomValidity('');
 });
 
-function openCheckout(){
-  if(!products.some(p=>(cart[p.id]||0)>0))return;
+function openCheckout(order=null){
+  if(!order&&!products.some(p=>(cart[p.id]||0)>0))return;
   if(!ORDER_CHAT){alert('Не указан Telegram для приёма заказов.');return}
+  setOrder=order;
+  $('setSummary').hidden=!order;
+  $('setDetails').textContent=order?order.details:'';
   $('checkoutForm').reset();
   updateDeliveryFields();
   $('checkoutOverlay').classList.add('open');
   $('checkoutOverlay').setAttribute('aria-hidden','false');
   document.body.style.overflow='hidden';
+  document.querySelector('.checkout-modal').scrollTop=0;
+  $('checkoutClose').focus({preventScroll:true});
   haptic('light');
 }
 function closeCheckout(){
+  setOrder=null;
   $('checkoutOverlay').classList.remove('open');
   $('checkoutOverlay').setAttribute('aria-hidden','true');
   document.body.style.overflow='';
 }
-$('checkout').onclick=openCheckout;
+$('checkout').onclick=()=>openCheckout();
 $('checkoutClose').onclick=closeCheckout;
 $('checkoutOverlay').addEventListener('click',e=>{if(e.target===$('checkoutOverlay'))closeCheckout()});
 document.querySelectorAll('input[name="deliveryMethod"]').forEach(r=>r.addEventListener('change',updateDeliveryFields));
@@ -469,8 +650,8 @@ $('checkoutForm').addEventListener('submit',e=>{
   const method=new FormData(form).get('deliveryMethod');
   if(!method){$('checkoutError').textContent='Выберите способ получения заказа.';$('checkoutError').hidden=false;return}
   if(!form.reportValidity())return;
-  const ml=totalMl();
-  const hasItems=products.some(p=>(cart[p.id]||0)>0);
+  const ml=setOrder?30:totalMl();
+  const hasItems=setOrder||products.some(p=>(cart[p.id]||0)>0);
   if(!hasItems)return;
   const city=$('ozonCity').value.trim();
   const address=$('ozonAddress').value.trim();
@@ -490,7 +671,10 @@ $('checkoutForm').addEventListener('submit',e=>{
     return;
   }
   let message='🛍 Новый заказ из каталога Gagarin Parfum:\n\n',sum=0;
-  products.forEach(p=>{
+  if(setOrder){
+    sum=setPrice;
+    message+='🎁 Подарочный сет 30 мл (3 × 10 мл)\n'+setOrder.details+'\n';
+  }else products.forEach(p=>{
     const qty=cart[p.id]||0;
     if(!qty)return;
     const unit=unitPrice(p),item=unit*qty;
@@ -500,7 +684,7 @@ $('checkoutForm').addEventListener('submit',e=>{
   });
   message+='\n';
   if(ml)message+='Общий объём: '+ml+' мл\n';
-  const giftQty=totalGiftQty();
+  const giftQty=setOrder?0:totalGiftQty();
   if(giftQty)message+='ПОДАРОЧНАЯ УПАКОВКА: '+giftQty+' шт.\n';
   message+='Итого к оплате: '+sum.toLocaleString('ru-RU')+' ₽\n\n';
   if(method==='pickup'){
@@ -515,14 +699,14 @@ $('checkoutForm').addEventListener('submit',e=>{
     message+='\n💬 Комментарий к заказу:\n'+comment+'\n';
   }
   const link='https://t.me/'+ORDER_CHAT+'?text='+encodeURIComponent(message);
-  logWeek('checkout',products.filter(p=>cart[p.id]>0));
+  logWeek('checkout',setOrder?Array.from(new Set(setOrder.items)):products.filter(p=>cart[p.id]>0));
   closeCheckout();
   if(tg&&typeof tg.openTelegramLink==='function')tg.openTelegramLink(link);
   else window.open(link,'_blank');
   haptic('heavy');
 });
 
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
+document.addEventListener('keydown',e=>{if(builder.open)return;if(e.key==='Escape'){if($('checkoutOverlay').classList.contains('open'))closeCheckout();else closeModal()}if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
 load();
 })();
 </script>
