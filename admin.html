@@ -36,6 +36,7 @@ input:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px #b39158
 <section class="panel login" id="loginPanel"><h1>Вход в админку</h1><p class="muted">Управление ароматами и фотографиями каталога.</p>
 <form id="loginForm"><div class="field"><label for="mail">Электронная почта</label><input id="mail" type="email" autocomplete="username" required></div><div class="field"><label for="pass">Пароль</label><input id="pass" type="password" autocomplete="current-password" required></div><button class="btn primary" id="loginBtn" style="width:100%">Войти</button></form><div class="notice" id="loginNotice"></div></section>
 <section id="dashboard" class="hidden">
+<details style="margin:12px 0;padding:16px;border:1px solid #d6c9b3;border-radius:12px"><summary style="cursor:pointer;font-weight:700">Управление ботами · BY MININA</summary><p>Проверка подключения и текущих настроек Telegram. Без изменения бота.</p><button class="btn" id="mininaBotInspect" type="button">Проверить подключение</button><pre id="mininaBotResult" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
 <style>
 #insights{margin:18px 0;background:white;border:1px solid #e6dfd6;border-radius:17px;font-size:13px;color:#29241f;overflow:hidden}
 #insights summary{cursor:pointer;background:linear-gradient(110deg,#211f1c,#493828);color:#fff3dc;padding:19px;font-size:17px;font-weight:700}
@@ -385,6 +386,8 @@ $('sendCRM').onclick=async()=>{
 db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN){root.open=false;wipe()}});
 })();
 
+el('mininaBotInspect').onclick=async()=>{const b=el('mininaBotInspect'),o=el('mininaBotResult');b.disabled=true;o.textContent='Проверяем…';try{const {data,error}=await db.functions.invoke('minina-bot-admin',{body:{action:'inspect'}});if(error)throw error;if(data.error)throw Error(data.error);o.textContent='Подключён: @'+data.bot.username+'\nWebhook: '+(data.webhook.configured?data.webhook.host:'не настроен')+'\nОписание: '+(data.description.description||'—')+'\nКраткое описание: '+(data.shortDescription.short_description||'—')+'\nКнопка: '+JSON.stringify(data.menu)+'\nКоманды: '+JSON.stringify(data.commands);}catch(e){o.textContent='Ошибка подключения: '+e.message;}finally{b.disabled=false;}};
+db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN)el('mininaBotResult').textContent='';});
 el('importBtn').onclick=importOldCatalog;
 el('newBtn').onclick=()=>open(null);el('cancel').onclick=()=>{el('editor').classList.add('hidden');reset()};el('search').addEventListener('input',render);
 (async()=>{if(!window.GAGARIN_SUPABASE_URL||!window.GAGARIN_SUPABASE_PUBLISHABLE_KEY){notice('loginNotice','Проверь supabase-config.js: не найдена конфигурация.','error');return}const r=await db.auth.getSession();if(r.error){notice('loginNotice',r.error.message,'error');return}await check(r.data.session)})();
