@@ -217,6 +217,29 @@ body:has(#guideDialog[open]){overflow:hidden}
 .guideReason{font-size:11px;line-height:1.45;color:#6b512b;margin:8px 0 12px;overflow-wrap:anywhere}
 @media(max-width:370px){#guideStart{gap:9px;padding:14px 11px;font-size:19px}#guideStart small{font-size:10px}#scentGuide{margin-inline:10px}#guideDialog{padding:12px}}
 </style>
+<style>
+#filterNotes{width:100%;height:36px;font-size:11px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:#fbfaf8;border:1px solid var(--line);border-radius:8px;color:var(--ink);gap:8px}
+#filterNotes:after{content:'⌄';font-size:16px;flex:none;margin-bottom:5px}
+#filterNotesText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#noteDialog{border:0;border-radius:20px;background:#fff;color:var(--ink);padding:16px;width:min(490px,94vw);height:min(680px,88vh);height:min(680px,88dvh);max-height:92vh;overflow:auto;overscroll-behavior:contain}
+#noteDialog[open]{display:flex;flex-direction:column}
+#noteDialog::backdrop{background:#171512bc}
+body:has(#noteDialog[open]){overflow:hidden}
+#noteTitle{font:24px/1.2 Georgia,serif;margin:0}
+#noteClose,#noteClear{border:none;background:none;min-height:40px;color:#685232;font-size:13px;font-weight:700}
+#noteClose{width:40px;font:26px/1 Arial}
+#noteHelp{font-size:12px;line-height:1.4;margin:3px 4px 10px 0;color:#685f54}
+#noteIndex{display:flex;flex:none;gap:4px;overflow-x:auto;padding-bottom:8px}
+#noteIndex button{border:0;background:var(--paper);color:#654a22;border-radius:9px;min-width:34px;height:36px;font-size:13px;font-weight:700}
+#noteList{flex:1;min-height:85px;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--line);position:relative}
+#noteList h3{margin:0;padding:7px 8px;background:var(--paper);font-size:12px;color:#664c28;z-index:1}
+#noteList label{display:flex;align-items:center;min-height:44px;gap:10px;font-size:14px;padding:7px;cursor:pointer;border-bottom:1px solid #f4f1ed;overflow-wrap:anywhere}
+#noteList input{flex:none;accent-color:#866533;width:19px;height:19px;margin:0}
+#noteList label:has(input:checked){background:#fbf5ea;font-weight:700}
+#noteList small{margin-left:auto;color:var(--muted)}
+#noteFooter{padding-top:12px;gap:12px}
+#noteApply{flex:1;background:var(--ink);color:white;border:none;border-radius:12px;min-height:45px;font-size:14px;font-weight:700}
+</style>
 </head>
 <body>
 <div class="app">
@@ -306,12 +329,19 @@ body:has(#guideDialog[open]){overflow:hidden}
     <div class="guideRow" id="guideActions"><button type="button" id="guidePrev">Назад</button><button type="button" id="guideNext">Далее</button></div>
   </dialog>
 </section>
+<dialog id="noteDialog" aria-labelledby="noteTitle" aria-describedby="noteHelp">
+  <div class="guideRow"><h2 id="noteTitle">Ноты аромата</h2><button type="button" id="noteClose" aria-label="Закрыть без изменений">×</button></div>
+  <p id="noteHelp">Покажем ароматы хотя бы с одной из выбранных нот.</p>
+  <div id="noteIndex" aria-label="Перейти к букве"></div>
+  <div id="noteList"></div>
+  <div class="guideRow" id="noteFooter"><button type="button" id="noteClear">Сбросить</button><button type="button" id="noteApply">Применить</button></div>
+</dialog>
 <section class="controls"><button type="button" id="saleExit" hidden>SALE % · Весь каталог ×</button><div class="search-wrap"><span>⌕</span><input id="search" class="search" type="search" placeholder="Поиск по названию аромата…" autocomplete="off"></div><div class="categories" id="categories"><button class="cat active">ВСЕ</button></div>
 <details class="filter-details" id="filterDetails"><summary>ПОДОБРАТЬ АРОМАТ ПО ПАРАМЕТРАМ</summary><div class="filter-grid">
 <div class="filter-field"><label for="filterGender">Пол</label><select id="filterGender"><option value="">Любой</option><option>Женский</option><option>Мужской</option><option>Унисекс</option></select></div>
 <div class="filter-field"><label for="filterFamily">Группа ароматов</label><select id="filterFamily"><option value="">Все группы</option></select></div>
 <div class="filter-field"><label for="filterBrand">Бренд</label><select id="filterBrand"><option value="">Все бренды</option></select></div>
-<div class="filter-field filter-notes"><label for="filterNotes">Ноты</label><input id="filterNotes" type="search" list="filterNotesOptions" placeholder="Например, ваниль или жасмин" autocomplete="off"><datalist id="filterNotesOptions"></datalist></div>
+<div class="filter-field filter-notes"><label for="filterNotes">Ноты</label><button id="filterNotes" type="button" aria-haspopup="dialog" aria-controls="noteDialog" disabled><span id="filterNotesText">Выберите ноты</span></button></div>
 <div class="filter-actions"><button class="filter-reset" id="resetFilters" type="button">Сбросить фильтры</button></div>
 </div></details></section>
 <div class="section-head"><div class="section-title">Коллекция</div><div class="section-count" id="count"></div></div>
@@ -403,8 +433,11 @@ let products=[],activeCategory='Все',cart={},current=null,photos=[],slide=0,s
 function normalizeFilterMeta(meta){
   const source=meta&&typeof meta==='object'?meta:{};
   const rawNotes=Array.isArray(source.notes)?source.notes:String(source.notes||'').split(/[,;\n]+/);
+  // Some stored notes contain a comma inside the description of Petalia.
   const seen=new Set(),notes=[];
-  rawNotes.forEach(value=>{
+  rawNotes.forEach((value,i)=>{
+    if(value==='розы)'&&rawNotes[i-1]==='Петалия (аромат пиона')return;
+    if(value==='Петалия (аромат пиона'&&rawNotes[i+1]==='розы)')value='Петалия (аромат пиона, розы)';
     const note=String(value||'').trim().replace(/\s+/g,' ').slice(0,60);
     const key=note.toLocaleLowerCase('ru');
     if(note&&!seen.has(key)){seen.add(key);notes.push(note)}
@@ -439,16 +472,79 @@ function fillFilterSelect(id,values,placeholder){
   values.forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=value;select.append(option)});
   if(values.includes(current))select.value=current;
 }
+const notePicker=(()=>{
+  const dialog=$('noteDialog'),list=$('noteList'),index=$('noteIndex');
+  const key=name=>name.trim().toLocaleLowerCase('ru').replace(/ё/g,'е');
+  let selected=new Set(),pending=new Set(),options=new Map();
+  function label(){
+    const names=[...selected].map(k=>options.get(k).name);
+    $('filterNotesText').textContent=names.length?names.join(', '):'Выберите ноты';
+    $('filterNotes').title=names.join(', ');
+  }
+  function count(){
+    $('noteApply').textContent=pending.size?'Применить · '+pending.size:'Применить';
+  }
+  function refresh(){
+    options=new Map();
+    for(const p of products){
+      if(!isScent(p))continue;
+      const seen=new Set();
+      for(const name of p.filterMeta?.notes||[]){
+        const k=key(name);
+        if(!k||seen.has(k))continue;
+        seen.add(k);
+        if(!options.has(k))options.set(k,{name:name[0].toLocaleUpperCase('ru')+name.slice(1),count:0});
+        options.get(k).count++;
+      }
+    }
+    selected=new Set([...selected].filter(k=>options.has(k)));
+    $('filterNotes').disabled=!options.size;
+    label();
+  }
+  function open(){
+    pending=new Set(selected);
+    list.replaceChildren();index.replaceChildren();
+    const sorted=[...options].sort((a,b)=>a[0].localeCompare(b[0],'ru'));
+    let last='';
+    for(const [k,item] of sorted){
+      const letter=item.name[0];
+      if(letter!==last){
+        const header=document.createElement('h3');
+        header.textContent=letter;list.append(header);
+        const jump=document.createElement('button');
+        jump.type='button';jump.textContent=letter;
+        jump.onclick=()=>{list.scrollTop=header.offsetTop};
+        index.append(jump);last=letter;
+      }
+      const row=document.createElement('label'),box=document.createElement('input'),qty=document.createElement('small');
+      box.type='checkbox';box.checked=pending.has(k);
+      box.onchange=()=>{if(box.checked)pending.add(k);else pending.delete(k);count()};
+      qty.textContent=item.count;qty.setAttribute('aria-label','Ароматов: '+item.count);
+      row.append(box,item.name,qty);list.append(row);
+    }
+    count();dialog.showModal();list.scrollTop=0;index.scrollLeft=0;
+  }
+  $('filterNotes').onclick=open;
+  $('noteClose').onclick=()=>dialog.close();
+  $('noteClear').onclick=()=>{
+    pending.clear();
+    for(const box of list.querySelectorAll('input'))box.checked=false;
+    count();
+  };
+  $('noteApply').onclick=()=>{
+    selected=new Set(pending);label();dialog.close();render();
+  };
+  return {refresh,reset(){selected.clear();label()},matches(notes){return !selected.size||notes.some(n=>selected.has(key(n)))}};
+})();
 function renderAttributeFilters(){
   const metas=products.map(p=>p.filterMeta||normalizeFilterMeta({}));
   const unique=values=>[...new Set(values.map(v=>String(v||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
   fillFilterSelect('filterFamily',unique(metas.map(m=>m.family)),'Все группы');
   fillFilterSelect('filterBrand',unique(metas.map(m=>m.brand)),'Все бренды');
-  const notes=unique(metas.flatMap(m=>m.notes||[]));
-  $('filterNotesOptions').replaceChildren(...notes.map(value=>{const option=document.createElement('option');option.value=value;return option}));
+  notePicker.refresh();
 }
 function resetAttributeFilters(){
-  $('filterGender').value='';$('filterFamily').value='';$('filterBrand').value='';$('filterNotes').value='';render();
+  $('filterGender').value='';$('filterFamily').value='';$('filterBrand').value='';notePicker.reset();render();
 }
 
 function haptic(kind){try{if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred(kind||'light')}catch(e){}}
@@ -578,14 +674,13 @@ function render(){
   drawWeek();
   const query=$('search').value.trim().toLocaleLowerCase('ru');
   const gender=$('filterGender').value,family=$('filterFamily').value,brand=$('filterBrand').value;
-  const noteTerms=$('filterNotes').value.trim().toLocaleLowerCase('ru').split(/[,;]+/).map(x=>x.trim()).filter(Boolean);
   const filtered=products.filter(p=>{
     if(saleOnly&&!onSale(p))return false;
     if(activeCategory===favoriteCategory&&(isGiftPackaging(p)||!favorites.has(String(p.id))))return false;
     const meta=p.filterMeta||normalizeFilterMeta({});
     const searchable=(p.name+' '+p.category+' '+(p.description||'')+' '+meta.brand+' '+meta.gender+' '+meta.family+' '+(meta.notes||[]).join(' ')).toLocaleLowerCase('ru');
     const textMatch=!query||searchable.includes(query);
-    const notesMatch=!noteTerms.length||noteTerms.some(term=>(meta.notes||[]).some(note=>note.toLocaleLowerCase('ru').includes(term)));
+    const notesMatch=notePicker.matches(meta.notes||[]);
     return (activeCategory==='Все'||activeCategory===favoriteCategory||p.category===activeCategory)&&textMatch&&(!gender||meta.gender===gender)&&(!family||meta.family===family)&&(!brand||meta.brand===brand)&&notesMatch;
   });
   $('count').textContent=filtered.length+' из '+products.length;
@@ -660,7 +755,7 @@ function updateCart(){
   $('cartVolume').textContent=details.join(' · ');
   $('cartTotal').textContent=totalPrice().toLocaleString('ru-RU')+' ₽';
 }
-$('search').addEventListener('input',render);$('filterGender').addEventListener('change',render);$('filterFamily').addEventListener('change',render);$('filterBrand').addEventListener('change',render);$('filterNotes').addEventListener('input',render);$('resetFilters').addEventListener('click',resetAttributeFilters);$('close').onclick=closeModal;$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});$('prev').onclick=()=>changeSlide(-1);$('next').onclick=()=>changeSlide(1);$('minus').onclick=()=>{const step=isGiftPackaging(current)?1:10;selectedQty=Math.max(step,selectedQty-step);drawModalPrice();haptic('light')};$('plus').onclick=()=>{selectedQty+=isGiftPackaging(current)?1:10;drawModalPrice();haptic('light')};
+$('search').addEventListener('input',render);$('filterGender').addEventListener('change',render);$('filterFamily').addEventListener('change',render);$('filterBrand').addEventListener('change',render);$('resetFilters').addEventListener('click',resetAttributeFilters);$('close').onclick=closeModal;$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});$('prev').onclick=()=>changeSlide(-1);$('next').onclick=()=>changeSlide(1);$('minus').onclick=()=>{const step=isGiftPackaging(current)?1:10;selectedQty=Math.max(step,selectedQty-step);drawModalPrice();haptic('light')};$('plus').onclick=()=>{selectedQty+=isGiftPackaging(current)?1:10;drawModalPrice();haptic('light')};
 $('addModal').onclick=()=>{if(!current)return;if(!cart[current.id]&&selectedQty>0)logWeek('add',[current]);countBasket();cart[current.id]=selectedQty;closeModal();render();haptic('medium')};
 const setPrice=4900;
 const builder=$('setDialog'), slots=[null,null,null];
@@ -1115,7 +1210,7 @@ $('checkoutForm').addEventListener('submit',e=>{
   haptic('heavy');
 });
 
-document.addEventListener('keydown',e=>{if(builder.open||$('guideDialog').open)return;if(e.key==='Escape'){if($('checkoutOverlay').classList.contains('open'))closeCheckout();else closeModal()}if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
+document.addEventListener('keydown',e=>{if(builder.open||$('guideDialog').open||$('noteDialog').open)return;if(e.key==='Escape'){if($('checkoutOverlay').classList.contains('open'))closeCheckout();else closeModal()}if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
 const crmShop='gagarin',crmBase='CRM_ENDPOINT';
 const crmConfigured=crmBase.startsWith('https://');
 let crmInfo=null,crmCart=false,crmOrdered=false,crmLast='',crmLastAt=0,crmId='';
