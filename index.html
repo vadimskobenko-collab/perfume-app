@@ -891,14 +891,16 @@ async function loadWeek(){
     const r=await db.rpc('fragrance_week_top');
     if(seq!==weekRequest)return;
     if(r.error||!Array.isArray(r.data))return;
-    weekIds=[...new Set(r.data.map(row=>String(row.product_key)))].slice(0,3);
+    const selected=[...new Set(r.data.map(row=>String(row.product_key)))].slice(0,3);
+    if(selected.length===weekIds.length&&selected.every((id,i)=>weekIds[i]===id))return;
+    weekIds=selected;
     drawWeek();
   }catch{}
 }
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&Date.now()-weekLastRead>15000)loadWeek();
+  if(!document.hidden&&Date.now()-weekLastRead>3000)loadWeek();
 });
-setInterval(()=>{if(!document.hidden&&Date.now()-weekLastRead>55000)loadWeek()},60000);
+setInterval(()=>{if(!document.hidden&&Date.now()-weekLastRead>25000)loadWeek()},30000);
 async function logWeek(kind,items){
   try{
     const ids=items.filter(p=>!isGiftPackaging(p)).map(p=>String(p.id));
@@ -912,8 +914,8 @@ async function logWeek(kind,items){
         else localStorage.setItem(key,JSON.stringify({id:weekVisitor,expires:Date.now()+7*86400000}));
       }catch{}
     }
-    const r=await db.rpc('fragrance_week_record',{p_shop:'gagarin',p_visitor:weekVisitor,p_kind:kind,p_products:ids});
-    if(!r.error&&(!weekIds.length||Date.now()-weekLastRead>60000))loadWeek();
+    await db.rpc('fragrance_week_record',{p_shop:'gagarin',p_visitor:weekVisitor,p_kind:kind,p_products:ids});
+
   }catch{}
 }
 $('collectionSort').addEventListener('change',render);
