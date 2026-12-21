@@ -357,6 +357,31 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 */
 </style>
+<style id="similar-styles">
+#overlay .modal{--scent-accent:#81602e;--scent-line:#e7e0d4;--scent-wash:#faf7f1}
+#scentBack[hidden],#similarScents[hidden]{display:none}
+#scentBack{display:flex;align-items:center;gap:10px;flex:none;min-width:0;height:56px;padding:0 56px 0 20px;border:0;border-bottom:1px solid var(--scent-line);background:#fff;text-align:left;color:var(--ink);font-size:13px;font-weight:700}
+#scentPrevious{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:.04em;font-size:10px;font-weight:600;color:var(--scent-accent);padding-left:11px;border-left:1px solid var(--scent-line)}
+#scentBack:before,.similar-item:after{content:"";flex:none;width:8px;height:8px;border:solid var(--scent-accent);border-width:0 1.5px 1.5px 0;transform:rotate(135deg)}
+#similarScents{margin-top:24px}
+#similarTitle{display:flex;align-items:center;gap:13px;margin:0 0 6px;font:normal 22px/1.2 Georgia,serif;letter-spacing:-.4px;color:var(--ink)}
+#similarTitle:after{content:"";height:1px;flex:1;background:var(--scent-line)}
+.similar-item{display:flex;align-items:center;text-align:left;width:100%;gap:13px;border:0;border-bottom:1px solid var(--scent-line);background:transparent;padding:12px 6px 12px 0;color:var(--ink);transition:background .16s}
+.similar-item:last-child{border-bottom:0;padding-bottom:3px}
+.similar-item:after{transform:rotate(-45deg);margin-right:1px}
+.similar-photo{display:grid;place-items:center;position:relative;flex:0 0 58px;width:58px;aspect-ratio:3/4;border-radius:9px;overflow:hidden;background:var(--scent-wash)}
+.similar-photo:empty:after{content:"✧";font:24px Georgia,serif;color:var(--scent-accent)}
+.similar-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
+.similar-details{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+.similar-brand{font-size:10px;line-height:1.35;letter-spacing:.075em;text-transform:uppercase;font-weight:700;color:var(--scent-accent)}
+.similar-name{font-size:13px;letter-spacing:.01em;line-height:1.28;font-weight:800}
+.similar-reason{font-size:12px;line-height:1.45;color:#615b54}
+#scentBack:focus-visible,.similar-item:focus-visible{outline:2px solid var(--scent-accent);outline-offset:-2px;border-radius:8px}
+@media (hover:hover){.similar-item:hover,#scentBack:hover{background:var(--scent-wash)}}
+.similar-item:active,#scentBack:active{background:var(--scent-wash)}
+@media(max-width:365px){.similar-photo{width:48px;flex-basis:48px}.similar-item{gap:9px}.similar-name{font-size:12px}.similar-reason{font-size:11px}}
+.similar-family{color:var(--scent-accent);font-size:11px;line-height:1.35}
+</style>
 </head>
 <body>
 <header class="store-banner-wrap">
@@ -541,7 +566,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <main class="catalog" id="catalog"><div class="state"><div class="spinner"></div>Загружаем ароматы…</div></main>
 </div>
 <div class="cartbar" id="cartbar"><div class="cart-progress" id="cartProgress" hidden><div class="cart-progress-label" id="cartProgressLabel" aria-live="polite"></div><div class="cart-progress-track" id="cartProgressTrack" role="progressbar" aria-label="Объём до скидки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="cart-progress-fill" id="cartProgressFill"></div></div></div><div class="cart-meta"><div class="cart-volume" id="cartVolume">0 мл</div><div class="cart-total" id="cartTotal">0 ₽</div></div><button class="cart-submit" id="checkout">Перейти к заказу →</button></div>
-<div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close" id="close" aria-label="Закрыть">×</button><div class="product-scroll"><div class="modal-gallery"><img id="modalImg" alt=""><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle"></h2><div class="modal-meta" id="modalMeta" hidden></div><p class="modal-desc" id="modalDesc"></p><div class="modal-notes" id="modalNotes" hidden></div><div class="qty-line"><span class="qty-label" id="qtyLabel">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">10 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div></div></div></section></div>
+<div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close" id="close" aria-label="Закрыть">×</button><button type="button" id="scentBack" hidden>Назад<span id="scentPrevious"></span></button><div class="product-scroll"><div class="modal-gallery"><img id="modalImg" alt=""><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle" aria-live="polite"></h2><div class="modal-meta" id="modalMeta" hidden></div><p class="modal-desc" id="modalDesc"></p><div class="modal-notes" id="modalNotes" hidden></div><div class="qty-line"><span class="qty-label" id="qtyLabel">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">10 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div><section id="similarScents" aria-labelledby="similarTitle" hidden><h3 id="similarTitle">Похожие ароматы</h3><div id="similarItems"></div></section></div></div></section></div>
 
 <div class="checkout-overlay" id="checkoutOverlay" aria-hidden="true">
   <section class="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
@@ -915,8 +940,99 @@ function productCard(p,rank){
     return card;
 }
 function changeQty(p,delta){if(delta>0)countBasket();if(delta>0&&!cart[p.id])logWeek('add',[p]);haptic('light');const n=(cart[p.id]||0)+delta;if(n<=0)delete cart[p.id];else cart[p.id]=n;render()}
-function openModal(p){document.querySelector('.product-scroll').scrollTop=0;current=p;photos=p.product_images.map(x=>imageUrl(x.storage_path));if(!photos.length)photos=['data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="600" height="750"%3E%3Crect width="100%25" height="100%25" fill="%23eeece7"/%3E%3C/svg%3E'];slide=0;selectedQty=cart[p.id]||(isGiftPackaging(p)?1:10);const meta=p.filterMeta||normalizeFilterMeta({});$('modalCategory').textContent=p.category;$('modalTitle').textContent=p.name;const metaText=[meta.brand?'Бренд: '+meta.brand:'',meta.gender?'Пол: '+meta.gender:'',meta.family?'Группа: '+meta.family:''].filter(Boolean).join(' · ');$('modalMeta').textContent=metaText;$('modalMeta').hidden=!metaText;$('modalDesc').textContent=p.description||'Описание аромата скоро появится.';const notesText=(meta.notes||[]).length?'Ноты: '+meta.notes.join(', '):'';$('modalNotes').textContent=notesText;$('modalNotes').hidden=!notesText;$('qtyLabel').textContent=isGiftPackaging(p)?'Количество упаковок':'Выберите объём';drawSlide();drawModalPrice();$('overlay').classList.add('open');$('overlay').setAttribute('aria-hidden','false');document.body.style.overflow='hidden';haptic('light')}
-function closeModal(){$('overlay').classList.remove('open');$('overlay').setAttribute('aria-hidden','true');document.body.style.overflow=''}
+const scentTrail=[];
+function openModal(p){
+  scentTrail.length=0;
+  showProductModal(p);
+}
+function showProductModal(p,restore){
+  const scroll=document.querySelector('.product-scroll');
+  const previous=scentTrail[scentTrail.length-1];
+  $('scentBack').hidden=!previous;
+  $('scentPrevious').textContent=previous?previous.p.name:'';
+  $('scentBack').setAttribute('aria-label',previous?'Назад к '+previous.p.name:'Назад');
+  current=p;
+  photos=p.product_images.map(x=>imageUrl(x.storage_path));
+  if(!photos.length)photos=['data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="600" height="750"%3E%3Crect width="100%25" height="100%25" fill="%23eeece7"/%3E%3C/svg%3E'];
+  slide=restore?Math.min(restore.photo,photos.length-1):0;
+  selectedQty=restore?restore.qty:(cart[p.id]||(isGiftPackaging(p)?1:10));
+  const meta=p.filterMeta||normalizeFilterMeta({});
+  $('modalCategory').textContent=p.category;
+  $('modalTitle').textContent=p.name;
+  const metaText=[meta.brand?'Бренд: '+meta.brand:'',meta.gender?'Пол: '+meta.gender:'',meta.family?'Группа: '+meta.family:''].filter(Boolean).join(' · ');
+  $('modalMeta').textContent=metaText;
+  $('modalMeta').hidden=!metaText;
+  $('modalDesc').textContent=p.description||'Описание аромата скоро появится.';
+  const notesText=(meta.notes||[]).length?'Ноты: '+meta.notes.join(', '):'';
+  $('modalNotes').textContent=notesText;
+  $('modalNotes').hidden=!notesText;
+  $('qtyLabel').textContent=isGiftPackaging(p)?'Количество упаковок':'Выберите объём';
+  drawSlide();
+  drawModalPrice();
+  renderSimilar(p);
+  $('overlay').classList.add('open');
+  $('overlay').setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+  const restored=restore&&$('similarItems').children[restore.index];
+  (restored||$(previous?'scentBack':'close')).focus({preventScroll:true});
+  $('thumbs').scrollLeft=restore?restore.thumb:0;
+  scroll.scrollTop=restore?restore.top:0;
+  haptic('light');
+}
+function renderSimilar(p){
+  const items=$('similarItems');
+  items.replaceChildren();
+  const matches=scentGuide.similar(p);
+  $('similarScents').hidden=!matches.length;
+  for(const [index,{p:next,reason,family}] of matches.entries()){
+    const item=document.createElement('button');
+    item.type='button';
+    item.className='similar-item';
+    const preview=document.createElement('span');
+    preview.className='similar-photo';
+    const first=next.product_images[0]?.storage_path;
+    if(first){
+      const image=document.createElement('img');
+      image.loading='lazy';
+      image.decoding='async';
+      image.alt='';
+      image.onerror=()=>image.remove();
+      image.src=imageUrl(first);
+      preview.append(image);
+    }
+    const details=document.createElement('span');
+    details.className='similar-details';
+    function line(tag,css,value){
+      const el=document.createElement(tag);
+      el.className=css;
+      el.textContent=value;
+      details.append(el);
+    }
+    if(next.filterMeta.brand)line('span','similar-brand',next.filterMeta.brand);
+    line('strong','similar-name',next.name);
+    line('span','similar-reason',reason);
+    if(family)line('span','similar-family',family);
+    item.append(preview,details);
+    item.onclick=()=>{
+      scentTrail.push({p,index,photo:slide,qty:selectedQty,thumb:$('thumbs').scrollLeft,top:document.querySelector('.product-scroll').scrollTop});
+      showProductModal(next);
+    };
+    items.append(item);
+  }
+}
+$('scentBack').onclick=()=>{
+  const state=scentTrail.pop();
+  if(state)showProductModal(state.p,state);
+};
+function closeModal(){
+  scentTrail.length=0;
+  $('similarItems').replaceChildren();
+  $('similarScents').hidden=true;
+  $('scentBack').hidden=true;
+  $('overlay').classList.remove('open');
+  $('overlay').setAttribute('aria-hidden','true');
+  document.body.style.overflow='';
+}
 function drawSlide(){
   $('modalImg').src=photos[slide];$('prev').style.display=photos.length>1?'block':'none';$('next').style.display=photos.length>1?'block':'none';
   $('dots').replaceChildren();photos.forEach((p,i)=>{const d=document.createElement('span');d.className='dot'+(i===slide?' active':'');$('dots').append(d)});
@@ -1116,6 +1232,51 @@ function guideRank(pool,a){
   }
   return rows.sort((a,b)=>a.related-b.related||b.hits-a.hits||b.groups-a.groups||b.score-a.score||a.p.name.localeCompare(b.p.name,'ru'));
 }
+// The quiz and the product page share the same normalized notes and active catalog.
+function similarList(pool,product){
+  if(!isScent(product))return [];
+  const ref=pool.find(x=>x.p.id===product.id);
+  if(!ref)return [];
+  const frequency=new Map();
+  for(const x of pool)for(const k of x.notes.keys())if(k)frequency.set(k,1+(frequency.get(k)||0));
+  // Distinctive notes matter more than ubiquitous bases. Normalization keeps long lists in balance.
+  const weight=k=>Math.pow(Math.log((pool.length+1)/(frequency.get(k)||1))+.45,1.35);
+  const mass=x=>[...x.notes.keys()].reduce((sum,k)=>sum+(k?weight(k):0),0);
+  const base=mass(ref);
+  const groups=x=>new Set(x.family.split(/[\s,./–—-]+/).filter(Boolean).map(g=>g==='древесно'?'древесные':g));
+  const family=groups(ref);
+  const seen=new Set([String(product.id)]),rows=[];
+  for(const x of pool){
+    const p=x.p;
+    if(!isScent(p)||seen.has(String(p.id)))continue;
+    const common=[...x.notes.keys()].filter(k=>k&&ref.notes.has(k));
+    const same=!!ref.family&&ref.family===x.family;
+    const other=groups(x),shared=[...other].filter(g=>family.has(g));
+    const linked=ref.groups.filter(g=>x.accents.has(g)&&ref.accents.has(g));
+    if(!common.length&&!same)continue;
+    if(common.length===1&&!shared.length&&frequency.get(common[0])>5)continue;
+    seen.add(String(p.id));
+    const exact=k=>guideKey(ref.notes.get(k))===guideKey(x.notes.get(k));
+    const strength=k=>weight(k)*(exact(k)?1:.78);
+    common.sort((a,b)=>strength(b)-strength(a)||a.localeCompare(b,'ru'));
+    const matches=common.reduce((sum,k)=>sum+strength(k),0);
+    const notes=matches?2*matches/(base+mass(x)):0;
+    const grouping=shared.length?2*shared.length/(family.size+other.size):0;
+    const accents=[...ref.accents.keys()].filter(g=>x.accents.has(g));
+    const balance=accents.length?2*accents.length/(ref.accents.size+x.accents.size):0;
+    const score=40*notes+Math.min(matches,14)*.25+grouping*7+(same&&common.length?1:0)+balance*2.5+Math.min(linked.length,2)*1.5;
+    const keys=common.slice(0,3);
+    const terms=keys.map(k=>{
+      const original=String(x.notes.get(k)).split(' (')[0].trim();
+      return !exact(k)?k:/^[А-ЯЁ]/.test(original)?original.toLocaleLowerCase('ru'):original;
+    });
+    const label=keys.every(exact)?(keys.length===1?'Общая нота':'Общие ноты'):(keys.length===1?'Близкая нота':'Близкие ноты');
+    const group=same?'Та же группа · '+p.filterMeta.family.toLocaleLowerCase('ru'):'';
+    const reason=terms.length?label+' · '+terms.join(', '):group;
+    rows.push({p,score,reason,family:terms.length?group:''});
+  }
+  return rows.sort((a,b)=>b.score-a.score||a.p.name.localeCompare(b.p.name,'ru')||String(a.p.id).localeCompare(String(b.p.id))).slice(0,4);
+}
 const scentGuide=(()=>{
   const dialog=$('guideDialog'),choices=$('guideChoices'),find=$('guideFind');
   const blank=()=>({gender:'',styles:[],likes:[],avoid:[],favorite:null});
@@ -1288,7 +1449,7 @@ const scentGuide=(()=>{
     $('guideCards').replaceChildren();$('guideResults').hidden=true;$('guideStart').hidden=false;
     $('guideStart').focus();
   };
-  return {refresh,draw};
+  return {refresh,draw,similar:p=>similarList(pool,p)};
 })();
 const setName=p=>[p.name,p.filterMeta.brand].filter(Boolean).join(' · ');
 function displaySet(){
