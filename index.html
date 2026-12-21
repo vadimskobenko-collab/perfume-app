@@ -115,6 +115,8 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 @media(max-width:420px){.checkout-modal{padding:18px;border-radius:16px}.checkout-heading h2{font-size:20px}}
 
 .favorite-toggle{position:absolute;top:8px;right:8px;z-index:3;width:36px;height:36px;border:1px solid #e7e1d7;border-radius:50%;background:#fffffff2;color:#8c6b37;display:grid;place-items:center;padding:0}.favorite-toggle svg{width:20px;height:20px}.favorite-toggle[aria-pressed=true] svg{fill:#b39158;stroke:#8c6b37}.favorite-toggle:focus-visible{outline:2px solid #8c6b37;outline-offset:2px}
+.week-place{position:absolute;top:8px;left:8px;z-index:3;width:36px;height:36px;border:1px solid #e7e1d7;border-radius:50%;background:#fffffff2;color:#8c6b37;display:grid;place-items:center;padding:0}
+.week-place{display:flex;align-items:center;justify-content:center;pointer-events:none;box-shadow:none}.week-place svg{width:20px;height:20px}
 </style>
 <style>
 .week-head{display:flex;align-items:center;justify-content:space-between;margin:18px 14px 12px}
@@ -958,7 +960,7 @@ function productCard(p,rank){
     else{const add=document.createElement('button');add.className='add-btn';add.textContent=gift?'+ 1 шт.':'+ 10 мл';add.onclick=()=>changeQty(p,step);bottom.append(price,add)}
     body.append(cat,name);if(attributeNode)body.append(attributeNode);if(notesNode)body.append(notesNode);body.append(desc,bottom);card.append(photo,body);
     if(rank){
-      const place=document.createElement('span');place.className='week-place';place.setAttribute('aria-label','Аромат недели');place.innerHTML='<svg width="20" height="16" viewBox="0 0 24 20" fill="currentColor"><path d="M2 5l6 5 4-8 4 8 6-5-3 12H5zM5 18h14v2H5z"/></svg>';photo.append(place);
+      const place=document.createElement('span');place.className='week-place';place.setAttribute('aria-label','Аромат недели');place.innerHTML='<svg width="20" height="16" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 5l5 5 4-7 4 7 5-5-3 12H6z"/><path d="M6 19h12"/></svg>';photo.append(place);
     }
     return card;
 }
