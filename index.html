@@ -114,9 +114,11 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 .checkout-footnote{font-size:9px;line-height:1.5;color:#8f887e;text-align:center;margin:10px 5px 0}
 @media(max-width:420px){.checkout-modal{padding:18px;border-radius:16px}.checkout-heading h2{font-size:20px}}
 
-.favorite-toggle{position:absolute;top:8px;right:8px;z-index:3;width:36px;height:36px;border:1px solid #e7e1d7;border-radius:50%;background:#fffffff2;color:#8c6b37;display:grid;place-items:center;padding:0}.favorite-toggle svg{width:20px;height:20px}.favorite-toggle[aria-pressed=true] svg{fill:#b39158;stroke:#8c6b37}.favorite-toggle:focus-visible{outline:2px solid #8c6b37;outline-offset:2px}
-.week-place{position:absolute;top:8px;left:8px;z-index:3;width:36px;height:36px;border:1px solid #e7e1d7;border-radius:50%;background:#fffffff2;color:#8c6b37;display:grid;place-items:center;padding:0}
-.week-place{display:flex;align-items:center;justify-content:center;pointer-events:none;box-shadow:none}.week-place svg{width:20px;height:20px}
+.favorite-toggle{position:absolute;top:8px;right:8px;z-index:3;width:36px;height:36px;border:1px solid #e7e1d7;border-radius:50%;background:#fffffff2;color:#8c6b37;display:grid;place-items:center;padding:0}
+.week-place{position:absolute;top:8px;left:8px;z-index:3;width:36px;height:36px;border:1px solid #e7e1d7;border-radius:50%;background:#fffffff2;color:#8c6b37;display:grid;place-items:center;padding:0;pointer-events:none;box-shadow:none}
+.week-place svg{width:20px;height:20px}.favorite-toggle svg{width:20px;height:20px}.favorite-toggle[aria-pressed=true] svg{fill:#b39158;stroke:#8c6b37}.favorite-toggle:focus-visible{outline:2px solid #8c6b37;outline-offset:2px}
+
+
 </style>
 <style>
 .week-head{display:flex;align-items:center;justify-content:space-between;margin:18px 14px 12px}
@@ -125,7 +127,7 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 .week-nav button{background:var(--card);border:1px solid var(--line);border-radius:50%;width:34px;height:34px;font:24px/1 Georgia,serif;color:var(--gold-dark);padding:0 0 4px;cursor:pointer}
 .week-nav button:disabled{opacity:.35}
 #weekCards{padding-bottom:14px}
-.week-place{position:absolute;top:9px;left:9px;border-radius:20px;padding:5px 10px;font:600 13px/1.2 Georgia,serif;letter-spacing:.5px;background:linear-gradient(120deg,#f9e9bd,#cfaa65);color:#32220c;box-shadow:0 2px 6px #0001}
+
 @media(max-width:649.98px){
  #weekCards{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc((100% - 11px)/2);overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:14px;scrollbar-width:none}
  #weekCards::-webkit-scrollbar{display:none}
@@ -960,7 +962,7 @@ function productCard(p,rank){
     else{const add=document.createElement('button');add.className='add-btn';add.textContent=gift?'+ 1 шт.':'+ 10 мл';add.onclick=()=>changeQty(p,step);bottom.append(price,add)}
     body.append(cat,name);if(attributeNode)body.append(attributeNode);if(notesNode)body.append(notesNode);body.append(desc,bottom);card.append(photo,body);
     if(rank){
-      const place=document.createElement('span');place.className='week-place';place.setAttribute('aria-label','Аромат недели');place.innerHTML='<svg width="20" height="16" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 5l5 5 4-7 4 7 5-5-3 12H6z"/><path d="M6 19h12"/></svg>';photo.append(place);
+      const place=document.createElement('span');place.className='week-place';place.setAttribute('aria-label','Аромат недели');place.innerHTML='<svg width="20" height="16" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l5 5 4-7 4 7 5-5-3 12H6z"/><path d="M6 19h12"/></svg>';photo.append(place);
     }
     return card;
 }
