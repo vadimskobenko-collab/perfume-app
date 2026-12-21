@@ -562,7 +562,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div class="filter-field filter-notes"><label for="filterNotes">Ноты</label><button id="filterNotes" type="button" aria-haspopup="dialog" aria-controls="noteDialog" disabled><span id="filterNotesText">Выберите ноты</span></button></div>
 <div class="filter-actions"><button class="filter-reset" id="resetFilters" type="button">Сбросить фильтры</button></div>
 </div></details></section>
-<div class="section-head"><div class="section-title">Коллекция</div><div class="section-count" id="count"></div></div>
+<div class="section-head"><div class="section-title">Коллекция</div><div class="section-count" id="count"></div></div><div style="display:flex;justify-content:flex-end;margin:0 0 12px"><select id="collectionSort" aria-label="Сортировка коллекции" style="max-width:100%;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid currentColor;border-radius:8px;padding:8px"><option value="">Сортировка</option><option value="name">По алфавиту</option><option value="brand">По брендам</option><option value="family">По группам ароматов</option><option value="notes">По нотам</option></select></div>
 <main class="catalog" id="catalog"><div class="state"><div class="spinner"></div>Загружаем ароматы…</div></main>
 </div>
 <div class="cartbar" id="cartbar"><div class="cart-progress" id="cartProgress" hidden><div class="cart-progress-label" id="cartProgressLabel" aria-live="polite"></div><div class="cart-progress-track" id="cartProgressTrack" role="progressbar" aria-label="Объём до скидки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="cart-progress-fill" id="cartProgressFill"></div></div></div><div class="cart-meta"><div class="cart-volume" id="cartVolume">0 мл</div><div class="cart-total" id="cartTotal">0 ₽</div></div><button class="cart-submit" id="checkout">Перейти к заказу →</button></div>
@@ -887,6 +887,7 @@ async function logWeek(kind,items){
     if(!r.error&&weekIds.length<3)loadWeek();
   }catch{}
 }
+$('collectionSort').addEventListener('change',render);
 function render(){
   scentGuide.draw();
   $('saleButton').setAttribute('aria-pressed',String(saleOnly));
@@ -907,7 +908,29 @@ function render(){
   $('count').textContent=filtered.length+' из '+products.length;
   $('catalog').replaceChildren();
   if(!filtered.length){state(activeCategory===favoriteCategory&&!products.some(p=>!isGiftPackaging(p)&&favorites.has(String(p.id)))?'Пока нет избранных ароматов. Нажмите на сердечко, чтобы сохранить аромат.':saleOnly&&!products.some(onSale)?'Сейчас нет ароматов со скидкой. Загляни позже.':products.length?'По вашему запросу ничего не найдено.':'Каталог пока наполняется. Скоро здесь появятся ароматы.');updateCart();return}
-  filtered.forEach(p=>$('catalog').append(productCard(p)));
+  const mode=$('collectionSort').value;
+  const cmp=(a,b)=>String(a).localeCompare(String(b),'ru',{sensitivity:'base',numeric:true});
+  if(!mode)filtered.forEach(p=>$('catalog').append(productCard(p)));
+  else if(mode==='name')filtered.sort((a,b)=>cmp(a.name,b.name)).forEach(p=>$('catalog').append(productCard(p)));
+  else {
+    const groups=new Map();
+    for(const p of filtered){
+      const m=p.filterMeta||{};
+      const keys=isGiftPackaging(p)?['Подарочная упаковка']:mode==='notes'?(m.notes||[]):[m[mode]];
+      const labels=[...new Set(keys.map(k=>String(k||'').trim()).filter(Boolean))];
+      for(const key of labels.length?labels:['Не указано']){
+        if(!groups.has(key))groups.set(key,[]);
+        groups.get(key).push(p);
+      }
+    }
+    for(const [key,items] of [...groups].sort((a,b)=>cmp(a[0],b[0]))){
+      const heading=document.createElement('h3');
+      heading.textContent=key+' · '+items.length;
+      heading.style.cssText='grid-column:1/-1;font-size:15px;margin:12px 0 2px;color:inherit';
+      $('catalog').append(heading);
+      items.sort((a,b)=>cmp(a.name,b.name)).forEach(p=>$('catalog').append(productCard(p)));
+    }
+  }
   updateCart();
 }
 function productCard(p,rank){
