@@ -958,7 +958,7 @@ function productCard(p,rank){
     else{const add=document.createElement('button');add.className='add-btn';add.textContent=gift?'+ 1 шт.':'+ 10 мл';add.onclick=()=>changeQty(p,step);bottom.append(price,add)}
     body.append(cat,name);if(attributeNode)body.append(attributeNode);if(notesNode)body.append(notesNode);body.append(desc,bottom);card.append(photo,body);
     if(rank){
-      const place=document.createElement('span');place.className='week-place';place.textContent='№ '+rank;photo.append(place);
+      const place=document.createElement('span');place.className='week-place';place.setAttribute('aria-label','Аромат недели');place.innerHTML='<svg width="20" height="16" viewBox="0 0 24 20" fill="currentColor"><path d="M2 5l6 5 4-8 4 8 6-5-3 12H5zM5 18h14v2H5z"/></svg>';photo.append(place);
     }
     return card;
 }
