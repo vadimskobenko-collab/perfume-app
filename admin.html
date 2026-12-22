@@ -328,6 +328,52 @@ body:has(#bnDialog[open]){overflow:hidden}
 </div>
 <div class="scroll" id="crmData"></div>
 </div></details>
+<style id="customer-card-v1">
+#insights .crm-client-link{border:0;background:transparent;color:#81602e;font-weight:750;padding:3px 0;text-align:left;text-decoration:underline;text-decoration-color:#cdbb9c;text-underline-offset:3px;white-space:normal;min-width:100px}
+#crmCustomerDialog{position:fixed;inset:0 0 0 auto;margin:0;width:min(560px,100%);height:100%;height:100dvh;max-width:100%;max-height:100%;padding:0;border:0;border-left:1px solid var(--line);background:var(--paper);color:var(--ink);box-shadow:-16px 0 65px #17141128;overflow:auto;overscroll-behavior:contain}
+#crmCustomerDialog::backdrop{background:#19151180;backdrop-filter:blur(2px)}
+body:has(#crmCustomerDialog[open]){overflow:hidden}
+.cc-header{position:sticky;top:0;z-index:2;background:var(--paper);padding:20px 24px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.cc-eyebrow{font-size:10px;font-weight:750;letter-spacing:1.5px;color:#8c6b37;text-transform:uppercase}
+.cc-header h2{margin:6px 0 0;font:700 25px/1.2 Manrope,Arial,sans-serif;overflow-wrap:anywhere}
+.cc-close{width:40px;height:40px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font:26px/1 Arial}
+.cc-body{padding:18px 24px 30px;display:grid;gap:18px}
+.cc-status{padding:0 24px;font-size:12px;color:var(--muted)}
+.cc-status:empty{display:none}
+.cc-status[data-error=true]{color:var(--red)}
+.cc-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cc-kpi,.cc-section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0}
+.cc-kpi span{display:block;color:var(--muted);font-size:11px;margin-bottom:7px}
+.cc-kpi strong{display:block;font-size:21px;font-weight:750;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cc-section h3{margin:0 0 12px;font-size:14px;font-weight:800}
+.cc-section dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;margin:0;font-size:12px}
+.cc-section dt{color:var(--muted)}
+.cc-section dd{margin:0;text-align:right;font-weight:650;overflow-wrap:anywhere}
+.cc-section a{color:#81602e;text-decoration:underline}
+.cc-caption{font-size:11px;color:var(--muted);line-height:1.5;margin:8px 0}
+.cc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+.cc-tag{background:#f5f0e7;border:1px solid #e8dfd1;border-radius:20px;padding:5px 9px;font-size:11px;color:#795d33}
+.cc-order{border-top:1px solid var(--line);padding:11px 0}
+.cc-order summary{cursor:pointer;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;font-size:12px;list-style:none}
+.cc-order summary::-webkit-details-marker{display:none}
+.cc-order summary:after{content:'›';color:var(--muted);font-size:18px}
+.cc-order[open] summary:after{transform:rotate(90deg)}
+.cc-order-info{flex:1;display:grid;gap:4px}
+.cc-order-info small{color:var(--muted)}
+.cc-order p{font-size:12px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap;margin:8px 0 0}
+.cc-order-state{font-size:11px;color:#81602e;font-weight:650;display:block;margin-top:4px;text-align:right}
+.cc-note-input{width:100%;resize:vertical;min-height:110px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:13px;background:var(--paper);color:var(--ink)}
+.cc-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.cc-btn{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:9px 12px;color:var(--ink);font-size:12px;font-weight:700}
+.cc-btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.cc-btn:disabled{opacity:.5;cursor:default}
+.cc-note-state{font-size:11px;color:var(--muted)}
+@media(max-width:600px){.cc-header{padding:16px}.cc-body{padding:14px 14px 24px}.cc-status{padding:0 16px}.cc-header h2{font-size:21px}.cc-kpi strong{font-size:18px}}
+</style>
+<dialog id="crmCustomerDialog" aria-labelledby="ccTitle">
+ <header class="cc-header"><div><div class="cc-eyebrow" id="ccShop"></div><h2 id="ccTitle">Карточка клиента</h2></div><button id="ccClose" class="cc-close" type="button" aria-label="Закрыть карточку">×</button></header>
+ <p class="cc-status" id="ccStatus" role="status"></p><div class="cc-body" id="ccBody"></div>
+</dialog>
 <section class="wk-strip" aria-labelledby="wkTitle" id="weekAdmin" hidden>
   <div class="wk-top"><strong id="wkTitle">Топ 3 аромата недели</strong><b id="wkCount" aria-live="polite"></b></div>
   <div id="wkSelection"></div>
@@ -636,6 +682,78 @@ async function api(action,extra={},source=shop){
  const res=await fetch(base+'/api',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action,shop:source,...extra})});
  const result=await res.json();if(!res.ok)throw Error(result.error||'Ошибка сервера');return result;
 }
+const ccDialog=$('crmCustomerDialog'),ccBody=$('ccBody'),ccStatus=$('ccStatus');
+let ccSeq=0,ccCurrent=null,ccSaving=false,ccPaging=false,ccDraft=null,ccBaseline='';
+function ccText(tag,text,cls){const node=el(tag,text);if(cls)node.className=cls;return node}
+function ccSection(title){const n=ccText('section',null,'cc-section');n.append(el('h3',title));return n}
+function ccButton(title,fn,primary=false){const b=ccText('button',title,'cc-btn'+(primary?' primary':''));b.type='button';b.onclick=fn;return b}
+function ccMessage(msg,error=false){ccStatus.textContent=msg;ccStatus.dataset.error=String(error)}
+function ccClear(){ccSeq++;ccCurrent=null;ccDraft=null;ccBaseline='';ccSaving=false;ccPaging=false;ccBody.replaceChildren();ccMessage('');$('ccTitle').textContent='Карточка клиента';$('ccShop').textContent=''}
+function ccClose(force=false){if(!force&&(ccSaving||(ccDraft&&ccDraft.value!==ccBaseline&&!confirm('Закрыть карточку без сохранения заметки?'))))return;if(ccDialog.open)ccDialog.close();ccClear()}
+$('ccClose').onclick=()=>ccClose();
+ccDialog.addEventListener('cancel',e=>{e.preventDefault();ccClose()});
+function ccLink(person,label){if(!person||!crm?.customerCard)return label||'—';const b=ccText('button',label||person.name||'Карточка клиента','crm-client-link');b.type='button';b.onclick=()=>ccOpen(person.id,shop);b.setAttribute('aria-label','Открыть карточку: '+b.textContent);return b}
+const ccDate=t=>t?new Date(t).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'}):'—';
+function ccBirth(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return '—';const [y,m,d]=v.split('-');return d+'.'+m+'.'+y}
+function ccPair(dl,label,value){dl.append(el('dt',label));const dd=el('dd');if(value instanceof Node)dd.append(value);else dd.textContent=value||'—';dl.append(dd)}
+function ccAnchor(text,url){const a=el('a',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
+function ccOrderList(orders,container){
+ for(const o of orders){
+  const n=ccText('details',null,'cc-order'),summary=el('summary'),left=ccText('span',null,'cc-order-info'),right=el('span');
+  left.append(el('strong','Заказ № '+o.orderNo),el('small',stamp(o.at)+' · '+(o.method==='ozon'?'ПВЗ Ozon':o.method==='pickup'?'Самовывоз':'Способ не указан')));
+  right.append(el('strong',fmt(Number(o.amount)||0)),ccText('span',statuses[o.state]||'—','cc-order-state'));
+  summary.append(left,right);n.append(summary,el('p',o.detail||'Состав не указан'));
+  if(o.cancelReason)n.append(el('p','Причина отмены: '+o.cancelReason));
+  if(o.phone)n.append(el('p','Телефон заказа: +'+o.phone));
+  container.append(n)
+ }
+}
+function ccRender(data){
+ const p=data.person,st=data.stats,pref=data.preferences||{};
+ $('ccTitle').textContent=[p.lastName,p.firstName,p.patronymic].filter(Boolean).join(' ')||p.name||'Карточка клиента';
+ const kpis=ccText('div',null,'cc-kpis');
+ for(const [label,value] of [['Покупок выполнено',String(st.completed)],['Сумма покупок',fmt(st.total)],['Средний чек',st.completed?fmt(Math.round(st.average*100)/100):'—'],['Последний заказ',ccDate(st.lastOrder)]]){
+ const k=ccText('div',null,'cc-kpi');k.append(el('span',label),el('strong',value));kpis.append(k)}
+ ccBody.append(kpis);
+ const contacts=ccSection('Контактные данные'),dl=el('dl');
+ ccPair(dl,'Имя в Telegram',p.name);ccPair(dl,'Telegram',p.username&&/^[A-Za-z0-9_]{5,32}$/.test(p.username)?ccAnchor('@'+p.username,'https://t.me/'+p.username):p.username?'@'+p.username:'—');
+ ccPair(dl,'Телефон',p.phone&&/^7\d{10}$/.test(p.phone)?ccAnchor('+'+p.phone,'tel:+'+p.phone):p.phone);
+ ccPair(dl,'Дата рождения',ccBirth(p.birthDate));ccPair(dl,'ID Telegram',p.id);ccPair(dl,'Личный кабинет',p.active?'Подключён':'Не подключён');ccPair(dl,'Подписка на новости',p.sub?'Да':'Нет');ccPair(dl,'Последняя активность',p.seen?stamp(p.seen):'—');
+ contacts.append(dl);ccBody.append(contacts);
+ const notes=ccSection('Внутренние заметки');notes.append(ccText('p','Только для администраторов. Указывайте предпочтения и детали обслуживания, без лишних персональных данных.','cc-caption'));
+ if(p.active){const input=ccText('textarea',null,'cc-note-input');input.maxLength=2000;input.placeholder='Например: предпочитает древесные ароматы, обычно выбирает 10 мл';input.value=p.note||'';input.setAttribute('aria-label','Внутренняя заметка о клиенте');ccDraft=input;ccBaseline=input.value;
+ const info=ccText('span','Сохранено','cc-note-state'),save=ccButton('Сохранить',async()=>{
+   if(!ccCurrent||ccSaving||input.value===ccBaseline)return;
+   const seq=ccSeq,cur=ccCurrent;ccSaving=true;save.disabled=true;input.disabled=true;info.textContent='Сохраняем…';
+   try{const response=await api('customer_note',{person:cur.id,note:input.value,revision:cur.revision},cur.shop);if(seq!==ccSeq)return;cur.revision=response.revision;input.value=response.note;ccBaseline=response.note;info.textContent='Сохранено'}
+   catch(e){if(seq===ccSeq)info.textContent='Не сохранено: '+e.message}
+   finally{if(seq===ccSeq){ccSaving=false;input.disabled=false;save.disabled=input.value===ccBaseline}}
+ },true);save.disabled=true;
+ input.oninput=()=>{save.disabled=input.value===ccBaseline;info.textContent=input.value===ccBaseline?'Сохранено':'Есть несохранённые изменения'};
+ const actions=ccText('div',null,'cc-actions');actions.append(info,save);notes.append(input,actions)
+ }else notes.append(ccText('p','Заметки доступны для клиентов с подключённым личным кабинетом.','cc-caption'));
+ ccBody.append(notes);
+ const preferences=ccSection('Предпочтения по покупкам');preferences.append(ccText('p','По выполненным заказам, не по предполагаемым интересам.','cc-caption'));
+ if(st.completed){const tags=ccText('div',null,'cc-tags');if(pref.pickup)tags.append(ccText('span','Самовывоз · '+pref.pickup,'cc-tag'));if(pref.ozon)tags.append(ccText('span','ПВЗ Ozon · '+pref.ozon,'cc-tag'));for(const v of pref.volumes||[])tags.append(ccText('span',v.ml+' мл · '+v.count,'cc-tag'));preferences.append(tags);
+ if(pref.scents?.length){preferences.append(el('h3','Часто покупает'));const scentList=el('dl');for(const v of pref.scents)ccPair(scentList,v.name,v.count+' заказов');preferences.append(scentList)}
+ preferences.append(ccText('p','Ароматы и объёмы рассчитаны по распознаваемому составу последних '+(pref.sampled||0)+' выполненных заказов.','cc-caption'))
+ }else preferences.append(ccText('p','Пока нет выполненных покупок.','cc-caption'));
+ ccBody.append(preferences);
+ const history=ccSection('История заказов');history.append(ccText('p','Всего: '+st.count+' · в работе: '+st.open+' · отменено: '+st.cancelled,'cc-caption'));
+ const list=el('div');ccOrderList(data.orders,list);history.append(list);if(!st.count)history.append(ccText('p','Пока нет заказов.','cc-caption'));
+ let offset=data.orders.length;
+ const next=ccButton('Показать ещё',async()=>{if(!ccCurrent||ccPaging)return;const seq=ccSeq,cur=ccCurrent;ccPaging=true;next.disabled=true;next.textContent='Загрузка…';
+ try{const result=await api('customer_card',{person:cur.id,offset},cur.shop);if(seq!==ccSeq)return;ccOrderList(result.orders,list);offset+=result.orders.length;next.hidden=!result.more;next.textContent='Показать ещё'}
+ catch(e){if(seq===ccSeq){next.textContent='Повторить загрузку';ccMessage(e.message,true)}}
+ finally{if(seq===ccSeq){ccPaging=false;next.disabled=false}}
+ });next.hidden=!data.more;history.append(next);ccBody.append(history)
+}
+async function ccOpen(id,source){
+ if(ccDialog.open)ccClose(true);ccClear();const seq=ccSeq;ccCurrent={id,shop:source,revision:0};$('ccShop').textContent=shops[source];ccMessage('Загружаем карточку…');ccDialog.showModal();
+ try{const data=await api('customer_card',{person:id,offset:0},source);if(seq!==ccSeq||!ccDialog.open)return;ccCurrent.revision=data.person.revision;ccRender(data);ccMessage('')}
+ catch(e){if(seq===ccSeq)ccMessage('Не удалось открыть карточку: '+e.message,true)}
+}
+
 function table(head,rows){
  const t=el('table'),h=t.createTHead().insertRow(),body=t.createTBody();if(tab===1)t.className='clients-table';
  head.forEach(x=>h.append(el('th',x)));
@@ -776,10 +894,10 @@ function draw(){
  note('Заказы клиентов по всем доступным записям, независимо от выбранного периода. Сумма — только выполненные заказы.'+(crm.orders.length>=1000?' Сервер вернул 1000 последних заявок: более ранние пока не учтены.':''));
  const states=['new','confirmed','assembling','ready','sent','done','cancelled'];
  const rows=crm.people.slice().sort((a,b)=>b.total-a.total||b.orderCount-a.orderCount).map(p=>{
-  const identity=[p.name,p.username?'@'+p.username:'',p.phone,p.gender];
+  const identity=[p.fullName||p.name,p.username?'@'+p.username:'',p.phone,p.gender];
   const rest=[fmt(p.total),p.sub?'Да':'Нет',stamp(p.seen),p.id];
   if(!matches([...identity,p.orderCount,...states.map(k=>p.counts[k]),...rest]))return null;
-  return [...identity,p.orderCount,...states.map(k=>clientCount(p,k)),...rest];
+  return [ccLink(p,identity[0]),...identity.slice(1),p.orderCount,...states.map(k=>clientCount(p,k)),...rest];
  }).filter(Boolean);
  table(['Клиент','Логин','Телефон','Пол','Всего','Новые','Подтверждены','Собираются','Готовы','В пути','Выполнены','Отменены','Сумма покупок','Подписка','Последняя активность','ID'],rows)
  }else if(tab===2){
@@ -787,7 +905,7 @@ function draw(){
  const stateFilter=$('crmStatusFilter').value;
  const filtered=orders.filter(o=>stateFilter==='all'||o.state===stateFilter);
  const rows=filtered.map(o=>{
- const p=people.get(o.person),row=[(o.orderNo||o.id.slice(0,8).toUpperCase()),stamp(o.at),p?[p.name,p.username].filter(Boolean).join(' '):'Без профиля',o.phone?'+'+o.phone:p?.phone?'+'+p.phone:'—',o.detail,fmt(o.amount)];
+ const p=people.get(o.person),row=[(o.orderNo||o.id.slice(0,8).toUpperCase()),stamp(o.at),p?[p.fullName||p.name,p.username?'@'+p.username:''].filter(Boolean).join(' '):'Без профиля',o.phone?'+'+o.phone:p?.phone?'+'+p.phone:'—',o.detail,fmt(o.amount)];
  const cancellation=o.state==='cancelled'&&o.cancelReason?String(o.cancelReason):'';
  if(!matches([...row,statuses[o.state]||'',cancellation]))return null;
  const sel=el('select');sel.className='order-status';sel.setAttribute('aria-label','Статус заявки '+(o.orderNo||o.id.slice(0,8).toUpperCase()));for(const [value,title] of Object.entries(statuses))sel.add(new Option(title,value));sel.value=o.state;sel.dataset.state=o.state;
@@ -801,7 +919,7 @@ function draw(){
   }catch(e){sel.value=o.state;sel.dataset.state=o.state;alert(e.message);if(shop===source&&root.open)await loadCRM(true,true)}
   finally{crmWrites--;sel.disabled=false}
  };
- return [...row,sel,cancellation||'—',({waiting:'В очереди',sending:'Отправляется',sent:'Отправлено',blocked:'Бот заблокирован / нет доступа',error:'Ошибка отправки',unknown:'Неизвестный результат',skipped:'Нет связанного профиля',inbox:'В личном кабинете',read:'Прочитано'})[o.notification]||'—']
+ return [...row.slice(0,2),ccLink(p,row[2]),...row.slice(3),sel,cancellation||'—',({waiting:'В очереди',sending:'Отправляется',sent:'Отправлено',blocked:'Бот заблокирован / нет доступа',error:'Ошибка отправки',unknown:'Неизвестный результат',skipped:'Нет связанного профиля',inbox:'В личном кабинете',read:'Прочитано'})[o.notification]||'—']
  }).filter(Boolean);
  $('crmStatusCount').textContent='Показано '+rows.length+' из '+orders.length;
  table(['Номер','Дата','Клиент','Телефон','Состав','Сумма','Статус','Причина отмены','Уведомление'],rows)
@@ -894,7 +1012,7 @@ function autoCRM(){
 setInterval(autoCRM,2000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
 window.addEventListener('focus',()=>{if(root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
-function wipe(){clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all';$('crmStatusFilter').value='all'}
+function wipe(){ccClose(true);clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all';$('crmStatusFilter').value='all'}
 let activeSection='overview',switchingStore=false;
 const crmSections=['overview','clients','orders','mail'];
 const navButtons=[...$('adminSections').querySelectorAll('[data-admin-section]')],storeButtons=[...$('adminStores').querySelectorAll('[data-store]')];
