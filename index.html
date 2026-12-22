@@ -472,6 +472,16 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
 #pcConsentTitle:focus,#pcConsentTitle:focus-visible{outline:none!important;box-shadow:none!important}
 #pcConsentCancel{-webkit-tap-highlight-color:transparent}
 </style>
+<style id="pc-server-order-status-v1">
+.pc-order-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pc-order-toolbar .pc-action{min-height:32px;padding:6px 12px;font-size:11px}
+.pc-order-status{display:inline-flex;align-items:center;padding:5px 9px;border-radius:7px;border:1px solid transparent;font-size:11px;font-weight:700}
+.pc-order-status[data-state="new"]{background:#f3e5e3;color:#994d47;border-color:#e4c9c4}
+.pc-order-status[data-state="confirmed"]{background:#f5ebdb;color:#93652f;border-color:#e8d5b9}
+.pc-order-status[data-state="sent"]{background:#e5edf3;color:#4e6d84;border-color:#cadce7}
+.pc-order-status[data-state="done"]{background:#e5eee3;color:#4e7352;border-color:#cddfc9}
+.pc-order-status[data-state="cancelled"]{background:#ecebea;color:#77716d;border-color:#dad7d3}
+</style>
 </head>
 <body>
 <header class="store-banner-wrap" data-banner-slot="hero">
@@ -888,7 +898,7 @@ async function pcAccountAction(action){
     const result=await contactApi(action,extra);
     pcUseStatus(result);
     pcAccountMessage=({account_enable:'Личный кабинет подключён.',account_disable:'Сохранение истории отключено.',subscribe:'Подписка сохранена.',unsubscribe:'Вы отписались.'})[action]||'';
-    if(action==='account_disable')pcRemoteOrders=[];
+    if(action==='account_disable'){pcRemoteOrders=[];pcHistoryLast=0;pcHistoryFailed=false;pcHistoryState='';pcOrderNotice=''}
     crmLast='';
   }catch{pcAccountMessage='Не удалось сохранить изменение. Откройте магазин заново через Telegram и повторите.'}
   finally{const wasOpen=$('pcDialog').open;pcAccountBusy=false;pcDrawAccount();if(wasOpen&&$('pcDialog').open&&pcTab==='orders')pcRefreshHistory()}
@@ -918,22 +928,48 @@ function pcRecordOrder(id,data){
   pcLocalOrders=[row,...pcLocalOrders.filter(x=>x.id!==id)].slice(0,50);
   pcWrite(pcOrdersKey,pcLocalOrders);
 }
-function pcMarkRecorded(id){const row=pcLocalOrders.find(x=>x.id===id);if(row){row.recorded=true;pcWrite(pcOrdersKey,pcLocalOrders)}if($('pcDialog').open&&pcTab==='orders')pcDraw()}
-function pcRefreshHistory(){
-  if(!pcAccountActive||!crmInfo?.accountConsent){pcRemoteOrders=[];pcDrawAccount();return}
-  const seq=++pcHistorySeq;
-  pcRemoteOrders=[];
-  if(!crmInfo?.history||!tg?.initData){pcHistoryState='Заявки с этого устройства. Для доступа к истории аккаунта откройте магазин через Telegram.';pcDraw();return}
-  pcHistoryState='Загружаем историю из CRM…';pcDraw();
-  contactApi('history',{init:tg.initData}).then(result=>{
-    if(seq!==pcHistorySeq)return;
-    pcRemoteOrders=Array.isArray(result.orders)?result.orders:[];
-    if(crmInfo?.accountConsent&&!pcAccountBusy)pcUseStatus(result);
-    pcHistoryState=result.truncated?'Последние 100 заявок, сохранённых в личном кабинете.':'Заявки, сохранённые в личном кабинете, и недавние оформления на этом устройстве.';
+let pcHistoryLoading=false,pcHistoryLast=0,pcHistoryFailed=false,pcOrderNotice='';
+function pcMarkRecorded(id,result,linked){
+  const row=pcLocalOrders.find(x=>x.id===id);
+  if(row){row.recorded=true;pcWrite(pcOrdersKey,pcLocalOrders)}
+  if(linked&&result?.id===id){
+    pcOrderNotice='';
+    if($('pcDialog').open&&pcTab==='orders')pcRefreshHistory();
+  }else if(pcAccountActive){
+    pcOrderNotice='Не удалось привязать заявку к истории заказов. Уточните её статус в магазине по номеру заявки.';
     if($('pcDialog').open&&pcTab==='orders')pcDraw();
-  }).catch(()=>{
+  }
+}
+function pcRefreshHistory(quiet=false){
+  if(!pcAccountActive||!crmInfo?.accountConsent){++pcHistorySeq;pcRemoteOrders=[];pcHistoryLoading=false;pcDrawAccount();return}
+  if(quiet&&pcHistoryLoading)return;
+  const seq=++pcHistorySeq,accountSeq=pcAccountSeq;
+  pcHistoryLoading=true;
+  if(!quiet){
+    pcHistoryState='Обновляем заказы…';pcDraw();
+  }
+  contactApi('history',{init:tg.initData}).then(result=>{
+    if(seq!==pcHistorySeq||accountSeq!==pcAccountSeq||pcAccountBusy)return;
+    if(result.active!==true){
+      pcRemoteOrders=[];pcUseStatus(result);pcDrawAccount();return;
+    }
+    pcRemoteOrders=Array.isArray(result.orders)?result.orders:[];
+    pcUseStatus(result);
+    pcHistoryFailed=false;
+    pcHistoryLast=Date.now();
+    pcHistoryState=result.truncated?'Показаны последние 100 заказов.':'';
+  }).catch(error=>{
+    if(seq!==pcHistorySeq||accountSeq!==pcAccountSeq)return;
+    if(error.status===401){
+      pcRemoteOrders=[];pcAccountActive=false;
+      pcAccountMessage='Откройте магазин заново через Telegram.';
+      pcDrawAccount();return;
+    }
+    pcHistoryFailed=true;
+    pcHistoryState='Не удалось обновить статусы. Попробуйте ещё раз.';
+  }).finally(()=>{
     if(seq!==pcHistorySeq)return;
-    pcHistoryState='Не удалось обновить историю. Откройте магазин заново через Telegram. Ниже — заявки на этом устройстве.';
+    pcHistoryLoading=false;
     if($('pcDialog').open&&pcTab==='orders')pcDraw();
   });
 }
@@ -963,14 +999,19 @@ function pcRepeat(o){
   alert('Корзина восстановлена. Актуальная сумма: '+totalPrice().toLocaleString('ru-RU')+' ₽. Проверьте её перед оформлением.');
 }
 function pcDrawOrders(list){
-  list.append(pcMake('p','pc-history-note',pcHistoryState||'Заявки на этом устройстве. Переход в Telegram не означает, что сообщение отправлено или заказ подтверждён.'));
-  const remoteIds=new Set(pcRemoteOrders.map(x=>x.id));
-  const rows=[...pcRemoteOrders.map(x=>({...x,remote:true})),...pcLocalOrders.filter(x=>!remoteIds.has(x.id))].sort((a,b)=>b.at-a.at);
-  if(!rows.length){list.append(pcMake('div','pc-empty','Пока нет заявок. После оформления они появятся здесь.'));return}
-  const states={new:'Новая заявка',confirmed:'Подтверждён',sent:'Отправлен',done:'Выполнен',cancelled:'Отменён'};
+  const toolbar=pcMake('div','pc-order-toolbar');
+  toolbar.append(pcMake('span','pc-small',pcHistoryLoading?'Обновляем…':pcHistoryLast?'Обновлено: '+new Date(pcHistoryLast).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'Мои заказы'));
+  const refresh=pcButton('Обновить',()=>pcRefreshHistory(),true);refresh.disabled=pcHistoryLoading;toolbar.append(refresh);list.append(toolbar);
+  if(pcHistoryState&&!pcHistoryLoading)list.append(pcMake('p','pc-history-note',pcHistoryState));
+  if(pcOrderNotice)list.append(pcMake('p','pc-history-note',pcOrderNotice));
+  const rows=pcRemoteOrders.map(x=>({...x,remote:true})).sort((a,b)=>b.at-a.at);
+  if(!rows.length){list.append(pcMake('div','pc-empty',pcHistoryLoading?'Загружаем заказы…':pcHistoryFailed?'Попробуйте обновить историю.':'Пока нет заказов в личном кабинете.'));return}
+  const states={new:'Новый',confirmed:'Подтверждён',sent:'В пути',done:'Выполнен',cancelled:'Отменён'};
   for(const o of rows){
     const card=pcMake('article','pc-order'),head=pcMake('div','pc-order-head');
-    head.append(pcMake('strong','', '№ '+String(o.id).slice(0,8).toUpperCase()),pcMake('span','pc-order-status',o.remote?(states[o.state]||'Заявка в CRM'):o.recorded?'Заявка записана · статус не обновляется':'Оформление на устройстве'));
+    const status=pcMake('span','pc-order-status',states[o.state]||'Статус уточняется');
+    status.dataset.state=o.state;
+    head.append(pcMake('strong','', '№ '+String(o.id).slice(0,8).toUpperCase()),status);
     const date=pcMake('p','pc-small',new Date(o.at).toLocaleString('ru-RU')+' · '+(o.method==='ozon'?'ПВЗ Ozon':'Самовывоз'));
     const detail=o.detail||o.items.map(x=>(x.name||'Аромат')+' — '+x.qty+(x.pack?' шт.':' мл')).join('\n');
     card.append(head,date,pcMake('div','pc-order-copy',detail),pcMake('div','pc-order-total',Number(o.amount).toLocaleString('ru-RU')+' ₽'));
@@ -983,7 +1024,7 @@ function pcDrawOrders(list){
     card.append(actions);
     list.append(card);
   }
-  if(pcLocalOrders.length)list.append(pcButton('Очистить заявки на устройстве',()=>{if(confirm('Удалить только локальные записи? История в CRM останется.')){pcLocalOrders=[];pcWrite(pcOrdersKey,pcLocalOrders);pcDraw()}},true));
+
 }
 function pcSavePoint(city,address,phone='',editingId=null){
   city=String(city||'').trim();address=String(address||'').trim();
@@ -1123,6 +1164,8 @@ function pcInit(){
   $('pcConsentDialog').addEventListener('cancel',()=>{pcPendingConsent=''});
   $('pcConsentConfirm').onclick=()=>{const action=pcPendingConsent;pcPendingConsent='';$('pcConsentDialog').close();if(action)pcAccountAction(action)};
   $('pcOrdersTab').onclick=()=>{pcTab='orders';pcRefreshHistory()};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('pcDialog').open&&pcTab==='orders'&&pcAccountActive)pcRefreshHistory(true)});
+  setInterval(()=>{if(!document.hidden&&$('pcDialog').open&&pcTab==='orders'&&pcAccountActive&&!pcAccountBusy&&!pcCancelBusy&&!$('pcConsentDialog').open&&!$('pcCancelDialog').open)pcRefreshHistory(true)},30000);
   $('pcPointsTab').onclick=()=>{pcTab='points';pcDraw()};
   $('pcCheckoutPoints').onchange=()=>pcFillOzon(true);
   $('pcClose').onclick=()=>$('pcDialog').close();
@@ -2219,14 +2262,19 @@ function saveRequest(sum,method,phone){
  }
  const crmIdForRequest=crmId;
  const request={...data,id:crmIdForRequest};
- contactApi('order',request).catch(error=>{
-  if(error.status===401&&request.init){
-   pcAccountActive=false;
-   const {accept,init,phone,name,gender,...anonymous}=request;
-   return contactApi('order',anonymous);
-  }
+ const linked=!!request.init;
+ const save=()=>contactApi('order',request);
+ save().catch(error=>{
+  // Retry only transient failures, with the original idempotent order ID.
+  if(!error.status||error.status>=500)return save();
   throw error;
- }).then(()=>pcMarkRecorded(crmIdForRequest)).catch(()=>{console.warn('CRM: request not recorded; Telegram checkout remains available.')});
+ }).then(result=>pcMarkRecorded(crmIdForRequest,result,linked)).catch(error=>{
+  if(linked){
+   pcOrderNotice='Не удалось сохранить заявку в истории заказов. Уточните её статус в магазине по номеру заявки.';
+   if($('pcDialog').open&&pcTab==='orders')pcDraw();
+  }
+  console.warn('Order history save failed; Telegram checkout remains available.');
+ });
  return 'Заявка № '+crmId.slice(0,8).toUpperCase()+'\n';
 }
 async function prepareContacts(){
