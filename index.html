@@ -472,6 +472,45 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
 #pcConsentTitle:focus,#pcConsentTitle:focus-visible{outline:none!important;box-shadow:none!important}
 #pcConsentCancel{-webkit-tap-highlight-color:transparent}
 </style>
+<style id="pc-inbox-design-v2">
+.pc-account-row{display:flex;align-items:center;gap:12px;margin:12px 14px}
+.pc-account-row .pc-entry{flex:1;min-width:0;width:auto;margin:0}
+.pc-account-row .pc-entry-main{min-width:0}
+.pc-account-row .pc-entry small{white-space:normal}
+#pcInboxOpen.favorite-toggle{position:relative;inset:auto;z-index:auto;flex:none;width:44px;height:44px}
+#pcInboxOpen[hidden],#pcInboxCount[hidden]{display:none!important}
+#pcInboxCount{position:absolute;top:-3px;right:-4px;display:grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border:1px solid var(--card);border-radius:20px;background:var(--gold-dark);color:#fff;font-size:10px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#pcInboxDialog{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,520px);max-width:100%;max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;background:var(--paper);color:var(--ink);padding:0 0 calc(16px + env(safe-area-inset-bottom));box-shadow:0 -12px 56px #0002}
+#pcInboxDialog::backdrop{background:#1714119c;backdrop-filter:blur(3px)}
+body:has(#pcInboxDialog[open]){overflow:hidden}
+.pc-inbox-top{position:sticky;top:0;z-index:2;background:var(--paper);border-bottom:1px solid var(--line);padding:9px 18px 12px}
+.pc-inbox-grip{width:34px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 12px}
+.pc-inbox-heading{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.pc-inbox-heading h2{margin:0;font:700 25px/1.2 Georgia,serif}
+.pc-inbox-head-actions{display:flex;align-items:center;gap:8px;flex:none}
+.pc-inbox-icon{display:grid;place-items:center;border:1px solid var(--line);background:var(--card);border-radius:50%;width:40px;height:40px;color:var(--gold-dark);padding:0}
+.pc-inbox-icon svg{width:19px;height:19px}
+.pc-inbox-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+#pcInboxRead{border:0;background:transparent;color:var(--gold-dark);padding:8px 0;font-size:12px;font-weight:700}
+#pcInboxRead:disabled{opacity:.45}
+#pcInboxStatus:not(:empty){padding:12px 18px}
+#pcInboxList{display:block;padding:0 14px;min-height:180px}
+.pc-inbox-group{font-size:11px;font-weight:700;color:var(--muted);padding:16px 5px 8px;text-transform:uppercase;letter-spacing:.5px}
+.pc-inbox-row{width:100%;display:flex;align-items:flex-start;gap:12px;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);padding:15px 7px;min-height:74px}
+.pc-inbox-row[data-unread=true]{background:var(--card);border-radius:12px;margin-bottom:4px}
+.pc-inbox-symbol{display:grid;place-items:center;flex:none;width:37px;height:37px;border-radius:50%;background:#b3915817;color:var(--gold-dark)}
+.pc-inbox-symbol svg{width:20px;height:20px}
+.pc-inbox-copy{flex:1;min-width:0;display:grid;gap:5px}
+.pc-inbox-copy strong{font-size:13px;font-weight:750;line-height:1.4}
+.pc-inbox-copy span{font-size:12px;color:var(--muted);line-height:1.45;overflow-wrap:anywhere}
+.pc-inbox-meta{display:flex;align-items:center;gap:6px;flex:none;font-size:10px;color:var(--muted);white-space:nowrap;margin-top:4px}
+.pc-inbox-dot{width:7px;height:7px;border-radius:50%;background:var(--gold-dark)}
+.pc-inbox-empty{text-align:center;padding:36px 12px;color:var(--muted);display:grid;justify-items:center;gap:10px;font-size:13px}
+.pc-inbox-empty strong{color:var(--ink)}
+.pc-inbox-empty svg{width:30px;height:30px;color:var(--gold-dark)}
+.pc-inbox-row:focus-visible,#pcInboxRead:focus-visible,.pc-inbox-icon:focus-visible{outline:2px solid var(--gold-dark);outline-offset:2px}
+@media(max-width:350px){.pc-account-row{gap:8px}.pc-account-row .pc-entry{padding:10px}.pc-account-row .pc-entry-main{gap:7px}.pc-account-row .pc-entry-icon{width:34px;height:34px}.pc-inbox-heading h2{font-size:21px}}
+</style>
 <style id="pc-server-order-status-v1">
 .pc-order-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .pc-order-toolbar .pc-action{min-height:32px;padding:6px 12px;font-size:11px}
@@ -503,14 +542,13 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
 </header>
 <div class="app">
 
-<button type="button" class="pc-entry" id="pcOpen" aria-haspopup="dialog">
+<div class="pc-account-row"><button type="button" class="pc-entry" id="pcOpen" aria-haspopup="dialog">
   <span class="pc-entry-main"><span class="pc-entry-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a7.5 7.5 0 0 1 15 0V20"/></svg></span><span><strong>Личный кабинет</strong><small id="pcEntryCaption">Избранное и заказы</small></span></span><span class="pc-entry-arrow" aria-hidden="true">›</span>
 </button>
-<button type="button" class="pc-entry" id="pcInboxOpen" hidden aria-haspopup="dialog" style="justify-content:space-between"><span>🔔 Уведомления</span><strong id="pcInboxCount" aria-live="polite"></strong></button>
-<dialog id="pcInboxDialog" aria-labelledby="pcInboxTitle" style="width:min(92vw,460px);max-height:85vh;border:1px solid var(--line);border-radius:18px;padding:18px;background:var(--card);color:inherit">
-<div class="pc-top"><h2 id="pcInboxTitle">Уведомления</h2><button class="pc-close" id="pcInboxClose" type="button" aria-label="Закрыть">×</button></div>
-<div class="pc-actions"><button type="button" id="pcInboxSound" class="pc-action secondary"></button><button type="button" id="pcInboxRead" class="pc-action secondary">Прочитать все</button></div>
-<p id="pcInboxStatus" class="pc-small" role="status"></p><div id="pcInboxList" class="pc-list"></div></dialog>
+<button type="button" class="favorite-toggle" id="pcInboxOpen" hidden aria-haspopup="dialog" aria-label="Уведомления"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg><span id="pcInboxCount" hidden aria-live="polite"></span></button></div>
+<dialog id="pcInboxDialog" aria-labelledby="pcInboxTitle">
+ <div class="pc-inbox-top"><div class="pc-inbox-grip" aria-hidden="true"></div><div class="pc-inbox-heading"><h2 id="pcInboxTitle">Уведомления</h2><div class="pc-inbox-head-actions"><button type="button" id="pcInboxSound" class="pc-inbox-icon" aria-label="Включить звук"></button><button class="pc-close" id="pcInboxClose" type="button" aria-label="Закрыть">×</button></div></div><div class="pc-inbox-toolbar"><span class="pc-small" id="pcInboxSummary"></span><button type="button" id="pcInboxRead">Прочитать все</button></div></div>
+ <p id="pcInboxStatus" class="pc-small" role="status"></p><div id="pcInboxList"></div></dialog>
 <dialog id="pcDialog" aria-labelledby="pcTitle">
   <div class="pc-top"><div><div class="pc-kicker">GAGARIN PARFUM</div><h2 id="pcTitle">Личный кабинет</h2></div><button type="button" class="pc-close" id="pcClose" aria-label="Закрыть личный кабинет">×</button></div>
   <div class="pc-content">
@@ -1004,7 +1042,7 @@ function pcRefreshHistory(quiet=false){
   }).finally(()=>{
     if(seq!==pcHistorySeq)return;
     pcHistoryLoading=false;
-    if($('pcDialog').open&&pcTab==='orders')pcDraw();
+    if($('pcDialog').open&&pcTab==='orders'){pcDraw();if(inboxTargetOrder){const target=[...$('pcList').querySelectorAll('[data-order-id]')].find(el=>el.dataset.orderId===String(inboxTargetOrder));if(target){target.scrollIntoView({block:'start'});inboxTargetOrder=null}}}
   });
 }
 function pcRepeat(o){
@@ -1042,7 +1080,7 @@ function pcDrawOrders(list){
   if(!rows.length){list.append(pcMake('div','pc-empty',pcHistoryLoading?'Загружаем заказы…':pcHistoryFailed?'Попробуйте обновить историю.':'Пока нет заказов в личном кабинете.'));return}
   const states={new:'Новый',confirmed:'Подтверждён',assembling:'Собирается',ready:'Готов к выдаче',sent:'В пути',done:'Выполнен',cancelled:'Отменён'};
   for(const o of rows){
-    const card=pcMake('article','pc-order'),head=pcMake('div','pc-order-head');
+    const card=pcMake('article','pc-order'),head=pcMake('div','pc-order-head');card.dataset.orderId=String(o.id);
     const status=pcMake('span','pc-order-status',states[o.state]||'Статус уточняется');
     status.dataset.state=o.state;
     head.append(pcMake('strong','', '№ '+String(o.orderNo||String(o.id).slice(0,8).toUpperCase())),status);
@@ -1182,44 +1220,61 @@ function playNotice(){
 }
 function setupNoticeSound(button,key){
  let enabled=false;try{enabled=localStorage.getItem(key)==='1'}catch{}
- const draw=()=>{button.textContent=enabled?'🔊 Звук включён':'🔇 Включить звук';button.setAttribute('aria-pressed',String(enabled))};
+ const draw=()=>{const label=enabled?'Выключить звук':'Включить звук';button.innerHTML=inboxSvg('<path d="M3 9h4l5-4v14l-5-4H3z"/>'+(enabled?'<path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>':'<path d="m16 9 5 6m0-6-5 6"/>'));button.setAttribute('aria-label',label);button.title=label;button.setAttribute('aria-pressed',String(enabled))};
  const unlock=()=>{if(!enabled)return;try{soundContext ||= new (window.AudioContext||window.webkitAudioContext)();soundContext.resume().catch(()=>{})}catch{}};
  button.onclick=()=>{enabled=!enabled;try{localStorage.setItem(key,enabled?'1':'0')}catch{};draw();unlock();if(enabled&&soundContext)soundContext.resume().then(playNotice).catch(()=>{})};
  document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('keydown',unlock);draw();return ()=>enabled;
 }
 
 let inboxItems=[],inboxSeen=null,inboxBusy=false,inboxSeq=0,inboxSoundEnabled=()=>false;
-const inboxTitles={new:'🛍 Заявка зарегистрирована',confirmed:'✅ Заказ подтверждён',assembling:'🧴 Заказ собирается',ready:'📦 Заказ готов',sent:'🚚 Заказ отправлен',done:'🤍 Заказ выполнен',cancelled:'Заказ отменён'};
+const inboxTitles={new:'Заявка зарегистрирована',confirmed:'Заказ подтверждён',assembling:'Заказ собирается',ready:'Заказ готов к выдаче',sent:'Заказ отправлен',done:'Заказ выполнен',cancelled:'Заказ отменён'};
+const inboxMessages={new:'Заявка сохранена. Отправьте подготовленное сообщение магазину в Telegram.',confirmed:'Ваш заказ принят в работу.',assembling:'Готовим ваши ароматы.',ready:'Ваши ароматы готовы к выдаче.',sent:'Ваш заказ передан в доставку.',done:'Спасибо, что выбираете наш магазин!',cancelled:'Заказ отменён.'};
+const inboxPaths={new:'<path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/>',confirmed:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',assembling:'<path d="M9 3h6v4H9zM8 7h8v3l3 3v7H5v-7l3-3z"/>',ready:'<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18m-12 4 2 2 4-4"/>',sent:'<path d="M3 5h12v12H3zM15 10h3l3 4v3h-6"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',done:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8Z"/>',cancelled:'<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>'};
+const inboxBell='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg>';
+const inboxSvg=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
+let inboxRendered='',inboxPendingRead=new Set(),inboxTargetOrder=null;
 function inboxAvailable(){return !!(pcAccountActive&&crmInfo?.inbox&&tg?.initData)}
 function inboxDraw(){
- const visible=inboxAvailable(),button=$('pcInboxOpen');button.hidden=!visible;button.style.display=visible?'flex':'none';
- if(!visible){if($('pcInboxDialog').open)$('pcInboxDialog').close();return}
- const unread=inboxItems.filter(i=>!i.read).length;$('pcInboxCount').textContent=unread?String(unread):'';
- $('pcInboxRead').disabled=!unread||inboxBusy;
+ const visible=inboxAvailable(),button=$('pcInboxOpen');button.hidden=!visible;
+ if(!visible){if($('pcInboxDialog').open)$('pcInboxDialog').close();inboxRendered='';return}
+ const unread=inboxItems.filter(i=>!i.read).length,badge=$('pcInboxCount');
+ badge.textContent=unread>99?'99+':String(unread);badge.hidden=!unread;
+ button.setAttribute('aria-label',unread?'Уведомления: '+unread+' непрочитанных':'Уведомления');
+ $('pcInboxSummary').textContent=unread?unread+' непрочитанных':'Все прочитаны';
+ $('pcInboxRead').disabled=!unread;
  if(!$('pcInboxDialog').open)return;
+ const signature=JSON.stringify(inboxItems);
+ if(signature===inboxRendered)return;inboxRendered=signature;
  const list=$('pcInboxList');list.replaceChildren();
- if(!inboxItems.length)list.append(pcMake('p','pc-small','Пока нет уведомлений.'));
- for(const n of inboxItems){const card=pcMake('div','pc-order-card');card.style.cssText='padding:12px;border:1px solid var(--line);border-radius:12px;margin:6px 0;'+(!n.read?'border-left:4px solid #b39261;':'');
- card.append(pcMake('strong','',(inboxTitles[n.state]||'Статус изменён')+' · № '+n.orderNo),pcMake('p','pc-small',new Date(n.at).toLocaleString('ru-RU')));
- if(n.state==='ready'&&n.method==='ozon')card.append(pcMake('p','pc-small','Готов к отправке.'));
- if(n.reason&&n.state==='cancelled')card.append(pcMake('p','pc-small','Причина: '+n.reason));
- const open=pcButton('Мои заказы',()=>{$('pcInboxDialog').close();pcTab='orders';pcShowConnectedCabinet();pcRefreshHistory()},true);card.append(open);
- if(!n.read)card.append(pcButton('Прочитано',()=>inboxRefresh([n.id]),true));list.append(card)}
+ if(!inboxItems.length){const empty=pcMake('div','pc-inbox-empty');const sym=pcMake('span');sym.innerHTML=inboxBell;empty.append(sym,pcMake('strong','','Пока нет уведомлений'),pcMake('span','','Здесь будут изменения статусов ваших заказов.'));list.append(empty);return}
+ let group='';
+ for(const n of inboxItems){const when=new Date(n.at),today=new Date(),yesterday=new Date();yesterday.setDate(today.getDate()-1);
+ const day=when.toDateString(),label=day===today.toDateString()?'Сегодня':day===yesterday.toDateString()?'Вчера':when.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
+ if(day!==group){group=day;list.append(pcMake('div','pc-inbox-group',label))}
+ const row=pcMake('button','pc-inbox-row');row.type='button';row.dataset.unread=String(!n.read);
+ const symbol=pcMake('span','pc-inbox-symbol');symbol.innerHTML=inboxSvg(inboxPaths[n.state]||inboxPaths.new);
+ const copy=pcMake('span','pc-inbox-copy'),title=n.state==='ready'&&n.method==='ozon'?'Заказ готов к отправке':inboxTitles[n.state]||'Статус изменён';
+ let message=n.state==='ready'&&n.method==='ozon'?'Ваши ароматы собраны.':inboxMessages[n.state]||'Проверьте заказ.';
+ if(n.state==='cancelled'&&n.reason)message+=' Причина: '+n.reason;
+ copy.append(pcMake('strong','',title),pcMake('span','','Заказ № '+n.orderNo+' · '+message));
+ const meta=pcMake('span','pc-inbox-meta');meta.append(pcMake('span','',when.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})));if(!n.read){const dot=pcMake('span','pc-inbox-dot');dot.setAttribute('aria-label','Не прочитано');meta.append(dot)}
+ row.append(symbol,copy,meta);row.onclick=()=>{if(!n.read)inboxRefresh([n.id]);$('pcInboxDialog').close();inboxTargetOrder=n.orderId;pcTab='orders';pcShowConnectedCabinet();pcRefreshHistory()};list.append(row)}
 }
 async function inboxRefresh(ids=null){
- if(!inboxAvailable()){inboxSeen=null;inboxItems=[];inboxDraw();return}
- if(inboxBusy)return;inboxBusy=true;const seq=++inboxSeq;
- try{const data=await contactApi(ids?'inbox_read':'inbox',{init:tg.initData,...(ids?{ids}:{})});
+ if(!inboxAvailable()){inboxSeen=null;inboxItems=[];inboxPendingRead.clear();inboxSeq++;inboxDraw();return}
+ if(ids)for(const id of ids)inboxPendingRead.add(id);
+ if(inboxBusy)return;inboxBusy=true;const seq=++inboxSeq,readIds=[...inboxPendingRead].slice(0,100);for(const id of readIds)inboxPendingRead.delete(id);
+ try{const data=await contactApi(readIds.length?'inbox_read':'inbox',{init:tg.initData,...(readIds.length?{ids:readIds}:{})});
  if(seq!==inboxSeq||!inboxAvailable())return;
  const items=Array.isArray(data.items)?data.items:[],fresh=items.some(i=>!i.read&&inboxSeen&&!inboxSeen.has(i.id));
  inboxItems=items;inboxSeen=new Set(items.map(i=>i.id));if(fresh&&inboxSoundEnabled())playNotice();
  $('pcInboxStatus').textContent='';
  }catch{$('pcInboxStatus').textContent='Не удалось обновить уведомления. Повторим автоматически.'}
- finally{inboxBusy=false;inboxDraw()}
+ finally{inboxBusy=false;inboxDraw();if(inboxPendingRead.size&&inboxAvailable())inboxRefresh()}
 }
 function pcInit(){
  inboxSoundEnabled=setupNoticeSound($('pcInboxSound'),favoriteKey+'.inboxSound');
- $('pcInboxOpen').onclick=()=>{$('pcInboxDialog').showModal();inboxDraw();inboxRefresh()};
+ $('pcInboxOpen').onclick=()=>{haptic('light');inboxRendered='';$('pcInboxDialog').showModal();inboxDraw();inboxRefresh()};
  $('pcInboxClose').onclick=()=>$('pcInboxDialog').close();
  $('pcInboxRead').onclick=()=>inboxRefresh(inboxItems.filter(i=>!i.read).map(i=>i.id));
  setInterval(()=>{if(!document.hidden)inboxRefresh()},15000);
