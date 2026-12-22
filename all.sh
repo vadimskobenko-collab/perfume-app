@@ -20,9 +20,9 @@ from urllib.error import URLError
 from pathlib import Path
 path=Path("/etc/perfume-crm/config.json")
 def prompt(label):
-    with open("/dev/tty","r+") as tty:
-        tty.write(label);tty.flush()
-        value=tty.readline()
+    with open("/dev/tty","w") as tty_out, open("/dev/tty","r") as tty_in:
+        tty_out.write(label);tty_out.flush()
+        value=tty_in.readline()
         if not value: sys.exit("Terminal closed")
         return value.rstrip("\r\n")
 if path.exists():
