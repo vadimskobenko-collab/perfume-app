@@ -482,6 +482,20 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
 .pc-order-status[data-state="done"]{background:#e5eee3;color:#4e7352;border-color:#cddfc9}
 .pc-order-status[data-state="cancelled"]{background:#ecebea;color:#77716d;border-color:#dad7d3}
 </style>
+<style id="checkout-promo-v1">
+#promoSection{border-top:1px solid var(--line);padding:13px 0 5px}
+#promoSection[hidden],#promoSection [hidden],#checkoutPromoSaving[hidden]{display:none!important}
+#promoSection .promo-row{display:flex;gap:7px;align-items:stretch;margin-top:8px}
+#promoCode{min-width:0;flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 10px;font:inherit;font-size:13px;color:var(--ink);text-transform:uppercase}
+#promoSection button{border:1px solid var(--gold);background:var(--ink);color:#fff;font:inherit;font-size:12px;font-weight:700;border-radius:10px;padding:10px 12px;min-height:44px}
+#promoSection button:disabled{opacity:.5}
+#promoStatus{font-size:11px;color:#4e7352;margin:7px 0 0;line-height:1.45}
+#promoStatus[data-error="true"]{color:#994d47}
+#checkoutPriceSummary{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:13px;margin:12px 0 5px}
+#checkoutPriceSummary>div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+#checkoutFinalTotal{font-size:20px;color:var(--ink)}
+#checkoutPromoSaving{font-size:12px;color:#4e7352;margin:7px 0 0}
+</style>
 </head>
 <body>
 <header class="store-banner-wrap" data-banner-slot="hero">
@@ -714,7 +728,7 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
     <section id="setSummary" hidden>
       <div><strong>Подарочный сет · 3 × 10 мл</strong><button type="button" id="setEdit">Изменить</button></div>
       <div id="setDetails"></div>
-      <div class="set-total"><span>Итого за 30 мл</span><strong>4 900 ₽</strong></div>
+      <div class="set-total"><span>Итого за 30 мл</span><strong id="setCheckoutTotal">4 900 ₽</strong></div>
     </section>
     <form id="checkoutForm">
 <fieldset class="delivery-options">
@@ -750,6 +764,12 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
         <textarea id="orderComment" name="orderComment" rows="3" placeholder="Напишите пожелания или важные детали заказа"></textarea>
       </label>
       <div class="pickup-note" id="pickupNote">После оформления мы согласуем с вами детали самовывоза.</div>
+      <section id="promoSection" hidden>
+        <label class="checkout-label" for="promoCode">Промокод</label>
+        <div class="promo-row"><input id="promoCode" type="text" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Введите промокод"><button id="promoApply" type="button">Применить</button><button id="promoRemove" type="button" hidden>Убрать</button></div>
+        <p id="promoStatus" role="status" hidden></p>
+      </section>
+      <div id="checkoutPriceSummary"><div><span>Итого к оплате</span><strong id="checkoutFinalTotal"></strong></div><p id="checkoutPromoSaving" hidden></p></div>
       <div class="checkout-error" id="checkoutError" role="alert" hidden></div>
       <button class="checkout-submit" type="submit">Подтвердить заказ →</button>
       <p class="checkout-footnote">После подтверждения откроется Telegram с подготовленным сообщением. Чтобы отправить заказ, нажмите «Отправить».</p>
@@ -2083,7 +2103,7 @@ $('setNext').onclick=()=>{
   builder.close();
   openCheckout({details:lines.join('\n'),items:slots.slice()});
 };
-$('setEdit').onclick=()=>{closeCheckout();openBuilder()};
+$('setEdit').onclick=()=>{if(promoSubmitting)return;closeCheckout();openBuilder()};
 function updateDeliveryFields(){
   const method=document.querySelector('input[name="deliveryMethod"]:checked')?.value||'';
   const isOzon=method==='ozon';
@@ -2116,6 +2136,64 @@ $('ozonPhone').addEventListener('input',()=>{
   input.setCustomValidity('');
 });
 
+let checkoutPromo='',promoQuoteTotal=null,promoSeq=0,promoChecking=false,promoSubmitting=false;
+function promoEligible(){
+  return !!setOrder||products.some(p=>(cart[p.id]||0)>0&&!isGiftPackaging(p)&&!onSale(p));
+}
+function promoUnit(p){
+  const regular=unitPrice(p);
+  return checkoutPromo&&!isGiftPackaging(p)&&!onSale(p)?Math.min(regular,100):regular;
+}
+function promoTotal(){
+  return setOrder?(checkoutPromo?3500:setPrice):products.reduce((sum,p)=>sum+(cart[p.id]||0)*promoUnit(p),0);
+}
+function promoData(){
+  const data={set:!!setOrder,method:'pickup',items:setOrder?setOrder.items.map(p=>({id:p.id,qty:10})):products.filter(p=>cart[p.id]>0).map(p=>({id:p.id,qty:cart[p.id]}))};
+  if(setOrder)Object.assign(data,{box:choices.box,bottle:choices.bottle});
+  return data;
+}
+function promoNotice(text='',error=false){
+  const e=$('promoStatus');e.textContent=text;e.hidden=!text;e.dataset.error=String(error);
+}
+function drawCheckoutPromo(){
+  const available=promoEligible(),base=setOrder?setPrice:totalPrice(),total=promoTotal();
+  $('promoSection').hidden=!available;
+  $('promoApply').disabled=promoChecking||promoSubmitting;
+  $('promoRemove').hidden=!checkoutPromo;
+  $('promoCode').readOnly=!!checkoutPromo||promoSubmitting;
+  $('promoApply').hidden=!!checkoutPromo;
+  $('checkoutFinalTotal').textContent=total.toLocaleString('ru-RU')+' ₽';
+  $('checkoutPromoSaving').hidden=!(checkoutPromo&&base>total);
+  $('checkoutPromoSaving').textContent='Экономия '+Math.max(0,base-total).toLocaleString('ru-RU')+' ₽';
+  $('setCheckoutTotal').textContent=(setOrder?total:setPrice).toLocaleString('ru-RU')+' ₽';
+}
+function resetCheckoutPromo(){
+  ++promoSeq;checkoutPromo='';promoQuoteTotal=null;promoChecking=false;$('promoCode').value='';promoNotice();drawCheckoutPromo();
+}
+async function applyCheckoutPromo(){
+  if(!promoEligible()||promoChecking||promoSubmitting)return;
+  const code=$('promoCode').value.trim().toUpperCase();
+  if(!code){promoNotice('Введите промокод.',true);return}
+  if(!/^[A-Z0-9]{1,32}$/.test(code)){promoNotice('Проверьте промокод.',true);return}
+  const seq=++promoSeq;promoChecking=true;promoNotice('Проверяем промокод…');drawCheckoutPromo();
+  const data=promoData(),fingerprint=JSON.stringify(data);
+  try{
+    const result=await contactApi('promo_quote',{...data,promo:code});
+    if(seq!==promoSeq||fingerprint!==JSON.stringify(promoData()))return;
+    if(result.promo!==code||typeof result.amount!=='number'||!Number.isFinite(result.amount))throw Error('Invalid quote');
+    checkoutPromo=code;
+    if(Math.abs(promoTotal()-result.amount)>0.001){checkoutPromo='';promoNotice('Цена изменилась. Обновите каталог и попробуйте снова.',true);return}
+    promoQuoteTotal=result.amount;crmReady=true;$('promoCode').value=code;promoNotice('Промокод применён.');
+  }catch(error){
+    if(seq!==promoSeq)return;
+    checkoutPromo='';promoQuoteTotal=null;promoNotice(error.status===400?'Промокод недействителен или не подходит к заказу.':'Не удалось проверить промокод. Попробуйте ещё раз.',true);
+  }finally{if(seq===promoSeq){promoChecking=false;drawCheckoutPromo()}}
+}
+$('promoApply').onclick=applyCheckoutPromo;
+$('promoRemove').onclick=resetCheckoutPromo;
+$('promoCode').oninput=()=>{if(promoChecking){++promoSeq;promoChecking=false}promoNotice();drawCheckoutPromo()};
+$('promoCode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyCheckoutPromo()}};
+
 function openCheckout(order=null){
   if(!order&&!products.some(p=>(cart[p.id]||0)>0))return;
   if(!ORDER_CHAT){alert('Не указан Telegram для приёма заказов.');return}
@@ -2123,6 +2201,7 @@ function openCheckout(order=null){
   $('setSummary').hidden=!order;
   $('setDetails').textContent=order?order.details:'';
   $('checkoutForm').reset();
+  resetCheckoutPromo();
   pcCheckoutOptions();
   updateDeliveryFields();
   $('checkoutOverlay').classList.add('open');
@@ -2133,7 +2212,8 @@ function openCheckout(order=null){
   haptic('light');
 }
 function closeCheckout(){
-  setOrder=null;
+  if(promoSubmitting)return;
+  ++promoSeq;promoChecking=false;setOrder=null;
   $('checkoutOverlay').classList.remove('open');
   $('checkoutOverlay').setAttribute('aria-hidden','true');
   document.body.style.overflow='';
@@ -2142,8 +2222,11 @@ $('checkout').onclick=()=>openCheckout();
 $('checkoutClose').onclick=closeCheckout;
 $('checkoutOverlay').addEventListener('click',e=>{if(e.target===$('checkoutOverlay'))closeCheckout()});
 document.querySelectorAll('input[name="deliveryMethod"]').forEach(r=>r.addEventListener('change',updateDeliveryFields));
-$('checkoutForm').addEventListener('submit',e=>{
+$('checkoutForm').addEventListener('submit',async e=>{
   e.preventDefault();
+  if(promoSubmitting||promoChecking)return;
+  if(promoEligible()&&$('promoCode').value.trim()&&!checkoutPromo){promoNotice('Сначала примените промокод или очистите поле.',true);return}
+  if(checkoutPromo&&Math.abs(promoTotal()-promoQuoteTotal)>0.001){resetCheckoutPromo();promoNotice('Состав или цена заказа изменились. Примените промокод заново.',true);return}
   const form=$('checkoutForm');
   const method=new FormData(form).get('deliveryMethod');
   if(!method){$('checkoutError').textContent='Выберите способ получения заказа.';$('checkoutError').hidden=false;return}
@@ -2170,12 +2253,12 @@ $('checkoutForm').addEventListener('submit',e=>{
   }
   let message='🛍 Новый заказ из каталога Gagarin Parfum:\n\n',sum=0;
   if(setOrder){
-    sum=setPrice;
+    sum=checkoutPromo?3500:setPrice;
     message+='🎁 Подарочный сет 30 мл (3 × 10 мл)\n'+setOrder.details+'\n';
   }else products.forEach(p=>{
     const qty=cart[p.id]||0;
     if(!qty)return;
-    const unit=unitPrice(p),item=unit*qty;
+    const unit=promoUnit(p),item=unit*qty;
     sum+=item;
     if(isGiftPackaging(p))message+='▪️ '+p.name+' — '+qty+' шт. ('+item.toLocaleString('ru-RU')+' ₽, по '+unit+' ₽/шт.)\n';
     else message+='▪️ '+p.name+' — '+qty+' мл ('+item.toLocaleString('ru-RU')+' ₽, по '+unit+' ₽/мл)\n';
@@ -2184,6 +2267,7 @@ $('checkoutForm').addEventListener('submit',e=>{
   if(ml)message+='Общий объём: '+ml+' мл\n';
   const giftQty=setOrder?0:totalGiftQty();
   if(giftQty)message+='ПОДАРОЧНАЯ УПАКОВКА: '+giftQty+' шт.\n';
+  if(checkoutPromo)message+='Промокод: '+checkoutPromo+'\n';
   message+='Итого к оплате: '+sum.toLocaleString('ru-RU')+' ₽\n\n';
   if(method==='pickup'){
     message+='🏬 Способ получения: Самовывоз из магазина\n';
@@ -2197,11 +2281,21 @@ $('checkoutForm').addEventListener('submit',e=>{
     message+='\n💬 Комментарий к заказу:\n'+comment+'\n';
   }
   if(method==='ozon'&&$('pcRememberPoint').checked)pcSavePoint(city,address,phone);
-  try{message+=saveRequest(sum,method,phone)}catch{}
+  if(checkoutPromo){
+    promoSubmitting=true;
+    const submit=form.querySelector('button[type="submit"]');
+    submit.disabled=true;submit.textContent='Подтверждаем заказ…';form.inert=true;
+    try{message+=await saveRequest(sum,method,phone,checkoutPromo)}
+    catch(error){
+      $('checkoutError').textContent=error.status===409?'Цена или состав заказа изменились. Проверьте промокод ещё раз.':'Не удалось подтвердить цену заказа. Попробуйте снова.';
+      $('checkoutError').hidden=false;return;
+    }finally{promoSubmitting=false;form.inert=false;submit.disabled=false;submit.textContent='Подтвердить заказ →'}
+  }else{try{message+=saveRequest(sum,method,phone)}catch{}}
   const link='https://t.me/'+ORDER_CHAT+'?text='+encodeURIComponent(message);
   logWeek('checkout',setOrder?Array.from(new Set(setOrder.items)):products.filter(p=>cart[p.id]>0));
   closeCheckout();
   if(tg&&typeof tg.openTelegramLink==='function')tg.openTelegramLink(link);
+  else if(checkoutPromo)window.location.href=link;
   else window.open(link,'_blank');
   haptic('heavy');
 });
@@ -2243,9 +2337,10 @@ async function contactApi(action,extra={}){
  const r=await fetch(crmBase+'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shop:crmShop,action,...extra}),keepalive:true,referrerPolicy:'no-referrer'});
  const data=await r.json();if(!r.ok){const e=new Error(data.error||'Нет подключения');e.status=r.status;throw e}return data;
 }
-function saveRequest(sum,method,phone){
+function saveRequest(sum,method,phone,promo=''){
  const items=setOrder?setOrder.items.map(p=>({id:p.id,qty:10})):products.filter(p=>cart[p.id]>0).map(p=>({id:p.id,qty:cart[p.id]}));
  const data={set:!!setOrder,items,amount:sum,method};
+ if(promo)data.promo=promo;
  if(setOrder)Object.assign(data,{box:choices.box,bottle:choices.bottle});
  const sig=JSON.stringify([data,!!(crmInfo?.accountConsent&&pcAccountActive)]),now=Date.now();
  if(sig!==crmLast||now-crmLastAt>90000){
@@ -2254,7 +2349,7 @@ function saveRequest(sum,method,phone){
   if(!crmOrdered&&crmCart){crmOrdered=true;countShop('cart_checkout')}
  }
  pcRecordOrder(crmId,data);
- if(!crmConfigured||!crmReady)return '';
+ if(!crmConfigured||!crmReady){if(promo)throw Error('Promo server unavailable');return ''}
  if(crmInfo?.accountConsent&&pcAccountActive&&tg?.initData){
   data.init=tg.initData;
   const digits=String(method==='ozon'?phone:'').replace(/\D/g,'').replace(/^8/,'7');
@@ -2264,11 +2359,13 @@ function saveRequest(sum,method,phone){
  const request={...data,id:crmIdForRequest};
  const linked=!!request.init;
  const save=()=>contactApi('order',request);
- save().catch(error=>{
+ const pending=save().catch(error=>{
   // Retry only transient failures, with the original idempotent order ID.
   if(!error.status||error.status>=500)return save();
   throw error;
- }).then(result=>pcMarkRecorded(crmIdForRequest,result,linked)).catch(error=>{
+ }).then(result=>{if(result.id!==crmIdForRequest)throw Error('Order not confirmed');pcMarkRecorded(crmIdForRequest,result,linked);return 'Заявка № '+crmIdForRequest.slice(0,8).toUpperCase()+'\n'});
+ if(promo)return pending;
+ pending.catch(error=>{
   if(linked){
    pcOrderNotice='Не удалось сохранить заявку в истории заказов. Уточните её статус в магазине по номеру заявки.';
    if($('pcDialog').open&&pcTab==='orders')pcDraw();
