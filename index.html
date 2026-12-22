@@ -426,7 +426,9 @@ body .bn-off,body .bn-custom>svg,#bannerSet.bn-off,#buildSet.bn-off,#saleButton.
 #pcAccountFooter{margin:4px 14px 28px;border-top:1px solid var(--line);padding:12px 0 0;color:var(--muted)}
 #pcAccountFooter summary{cursor:pointer;font-size:11px;font-weight:650;line-height:1.5;padding:9px 2px;color:var(--muted)}
 #pcAccountFooterBody{display:grid;gap:8px;padding:8px 0 12px}
-#pcAccountFooterBody a,#pcConsentPolicy{color:var(--gold-dark);text-decoration:underline}
+#pcAccountFooterBody a,#pcConsentPolicy,#pcAccountFooterBody a:link,#pcConsentPolicy:link,#pcAccountFooterBody a:visited,#pcConsentPolicy:visited,#pcAccountFooterBody a:hover,#pcConsentPolicy:hover,#pcAccountFooterBody a:active,#pcConsentPolicy:active{color:#777168!important;background:transparent!important;text-decoration:underline;text-decoration-color:#a29a8d;text-underline-offset:2px;-webkit-tap-highlight-color:transparent}
+#pcAccountFooterBody a:focus-visible,#pcConsentPolicy:focus-visible{outline:2px solid #a29a8d;outline-offset:3px;border-radius:2px}
+#pcAccountFooterBody a::selection,#pcConsentPolicy::selection{background:#e7e1d7;color:#1d1b18}
 #pcAccountFooterBody .pc-action{min-height:39px;font-size:11px;font-weight:650}
 #pcConsentDialog{width:min(420px,calc(100% - 28px));max-height:85dvh;overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 20px 70px #0005}
 #pcConsentDialog::backdrop{background:#1714119c;backdrop-filter:blur(2px)}
