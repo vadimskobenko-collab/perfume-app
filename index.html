@@ -637,7 +637,7 @@ body .bn-off,body .bn-custom>svg,#bannerSet.bn-off,#buildSet.bn-off,#saleButton.
     </section>
     <form id="checkoutForm">
 <div id="crmCustomer" hidden style="font-size:13px;margin:12px 0">
-<label><input type="checkbox" id="crmConsent"> Согласен на сохранение контактов и истории заказов в этом магазине</label>
+<label><input type="checkbox" id="crmConsent"> Согласен на сохранение контактов и заказов в личном кабинете</label>
 <a id="crmPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a>
 <div id="crmFields" hidden>
 <input id="crmName" placeholder="Имя (необязательно)" maxlength="80" autocomplete="given-name">
@@ -730,16 +730,16 @@ function pcMarkRecorded(id){const row=pcLocalOrders.find(x=>x.id===id);if(row){r
 function pcRefreshHistory(){
   const seq=++pcHistorySeq;
   pcRemoteOrders=[];
-  if(!crmInfo?.history||!tg?.initData){pcHistoryState='История на сервере доступна после подключения авторизации Telegram. Пока показаны заявки с этого устройства.';pcDraw();return}
+  if(!crmInfo?.history||!tg?.initData){pcHistoryState='Заявки с этого устройства. Для доступа к истории аккаунта откройте магазин через Telegram.';pcDraw();return}
   pcHistoryState='Загружаем историю из CRM…';pcDraw();
   contactApi('history',{init:tg.initData}).then(result=>{
     if(seq!==pcHistorySeq)return;
     pcRemoteOrders=Array.isArray(result.orders)?result.orders:[];
-    pcHistoryState='История CRM. В неё входят только заявки, сохранённые с вашим согласием.';
+    pcHistoryState=result.truncated?'Последние 100 заявок, сохранённых в личном кабинете.':'Заявки, сохранённые в личном кабинете, и недавние оформления на этом устройстве.';
     if($('pcDialog').open&&pcTab==='orders')pcDraw();
   }).catch(()=>{
     if(seq!==pcHistorySeq)return;
-    pcHistoryState='Не удалось загрузить историю CRM. Откройте магазин заново через Telegram. Ниже — заявки на этом устройстве.';
+    pcHistoryState='Не удалось обновить историю. Откройте магазин заново через Telegram. Ниже — заявки на этом устройстве.';
     if($('pcDialog').open&&pcTab==='orders')pcDraw();
   });
 }
@@ -760,12 +760,12 @@ function pcRepeat(o){
       const radio=[...document.querySelectorAll('input[name="set-'+key+'"]')].find(x=>x.value===o[key]);
       if(radio){radio.checked=true;radio.dispatchEvent(new Event('change'))}
     }
-    $('pcDialog').close();openBuilder();return;
+    crmLast='';$('pcDialog').close();openBuilder();return;
   }
   if(missing.length&&!confirm('Недоступные позиции: '+missing.join(', ')+'. Повторить только доступные?'))return;
   if(Object.values(cart).some(x=>x>0)&&!confirm('Заменить текущую корзину товарами из этой заявки?'))return;
   cart=Object.create(null);for(const {p,qty} of found)cart[p.id]=qty;
-  countBasket();$('pcDialog').close();render();
+  crmLast='';countBasket();$('pcDialog').close();render();
   alert('Корзина восстановлена. Актуальная сумма: '+totalPrice().toLocaleString('ru-RU')+' ₽. Проверьте её перед оформлением.');
 }
 function pcDrawOrders(list){
@@ -1973,7 +1973,7 @@ function countBasket(){
 }
 async function contactApi(action,extra={}){
  const r=await fetch(crmBase+'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shop:crmShop,action,...extra}),keepalive:true,referrerPolicy:'no-referrer'});
- const data=await r.json();if(!r.ok)throw Error(data.error||'Нет подключения');return data;
+ const data=await r.json();if(!r.ok){const e=new Error(data.error||'Нет подключения');e.status=r.status;throw e}return data;
 }
 function saveRequest(sum,method,phone){
  const items=setOrder?setOrder.items.map(p=>({id:p.id,qty:10})):products.filter(p=>cart[p.id]>0).map(p=>({id:p.id,qty:cart[p.id]}));
@@ -1993,20 +1993,28 @@ function saveRequest(sum,method,phone){
  }
  const crmIdForRequest=crmId;
  const request={...data,id:crmIdForRequest};
- contactApi('order',request).then(()=>pcMarkRecorded(crmIdForRequest)).catch(()=>{console.warn('CRM: request not recorded; Telegram checkout remains available.')});
+ contactApi('order',request).catch(error=>{
+  if(error.status===401&&request.accept===true){
+   const {accept,init,phone,name,gender,...anonymous}=request;
+   return contactApi('order',anonymous);
+  }
+  throw error;
+ }).then(()=>pcMarkRecorded(crmIdForRequest)).catch(()=>{console.warn('CRM: request not recorded; Telegram checkout remains available.')});
  return 'Заявка № '+crmId.slice(0,8).toUpperCase()+'\n';
 }
 async function prepareContacts(){
  if(!crmConfigured)return;
  const info=await contactApi('config');
  crmReady=info.orders===true;
- if(info.contacts!==true||!info.policy?.startsWith('https://')||!tg?.initData)return;
+ if(info.contacts!==true||info.history!==true||!info.policy?.startsWith('https://')||!tg?.initData)return;
+ try{const identity=await contactApi('identity',{init:tg.initData});if(identity.ok!==true)return}catch{return}
  crmInfo=info;
  $('crmPolicy').href=info.policy;
  $('crmCustomer').hidden=false;
  $('crmConsent').onchange=()=>{$('crmFields').hidden=!$('crmConsent').checked};
  $('checkoutForm').addEventListener('reset',()=>{$('crmFields').hidden=true});
  $('crmName').hidden=!!(info.bot&&tg?.initData);
+ if($('pcDialog').open&&pcTab==='orders')pcRefreshHistory();
  if(!info.mail||!tg?.initData||!tg.requestWriteAccess)return;
  const init=tg.initData;
  let subscribed=(await contactApi('prefs',{init})).sub;
