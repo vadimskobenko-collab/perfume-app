@@ -756,10 +756,11 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
           <textarea id="ozonAddress" name="ozonAddress" rows="2" placeholder="Улица, дом или полный адрес пункта выдачи"></textarea>
         </label>
         <label class="pc-save-point"><input type="checkbox" id="pcRememberPoint"> Сохранить город, ПВЗ и телефон как основные на этом устройстве</label>
-        <label class="checkout-field">Номер телефона
-          <input id="ozonPhone" name="ozonPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="18" placeholder="+7 (999) 123-45-67">
-        </label>
       </div>
+      <label class="checkout-field">Контактный телефон *
+        <input id="ozonPhone" name="ozonPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="18" placeholder="+7 (999) 123-45-67" required>
+        <small style="font-size:11px;color:var(--muted);font-weight:400;line-height:1.45">Для связи с вами по заказу. <a href="https://perfume-crm.duckdns.org/policy/gagarin" target="_blank" rel="noopener" style="color:inherit;text-underline-offset:2px">Условия обработки данных</a></small>
+      </label>
       <label class="checkout-field">Комментарий к заказу
         <textarea id="orderComment" name="orderComment" rows="3" placeholder="Напишите пожелания или важные детали заказа"></textarea>
       </label>
@@ -1087,8 +1088,8 @@ function pcCheckoutOptions(){
 }
 function pcFillOzon(force=false){
   const p=pcPoints.find(x=>x.id===$('pcCheckoutPoints').value);
-  if(p&&(force||(!$('ozonCity').value.trim()&&!$('ozonAddress').value.trim()))){$('ozonCity').value=p.city;$('ozonAddress').value=p.address;if(force||!$('ozonPhone').value.trim())$('ozonPhone').value=p.phone||'';$('ozonPhone').setCustomValidity('')}
-  else if(force&&!p){$('ozonCity').value='';$('ozonAddress').value='';$('ozonPhone').value='';$('ozonPhone').setCustomValidity('')}
+  if(p&&(force||(!$('ozonCity').value.trim()&&!$('ozonAddress').value.trim()))){$('ozonCity').value=p.city;$('ozonAddress').value=p.address;if(p.phone&&(force||!$('ozonPhone').value.trim()))$('ozonPhone').value=p.phone;$('ozonPhone').setCustomValidity('')}
+  else if(force&&!p){$('ozonCity').value='';$('ozonAddress').value='';$('ozonPhone').setCustomValidity('')}
 }
 
 
@@ -2111,7 +2112,7 @@ function updateDeliveryFields(){
   $('pickupNote').hidden=method!=='pickup';
   $('ozonCity').required=isOzon;
   $('ozonAddress').required=isOzon;
-  $('ozonPhone').required=isOzon;
+  $('ozonPhone').required=true;
   if(isOzon)pcFillOzon();
   $('checkoutError').hidden=true;
 }
@@ -2203,6 +2204,8 @@ function openCheckout(order=null){
   $('checkoutForm').reset();
   resetCheckoutPromo();
   pcCheckoutOptions();
+  $('ozonPhone').value=pcPoints.find(p=>p.phone)?.phone||'';
+  $('ozonPhone').setCustomValidity('');
   updateDeliveryFields();
   $('checkoutOverlay').classList.add('open');
   $('checkoutOverlay').setAttribute('aria-hidden','false');
@@ -2240,13 +2243,13 @@ $('checkoutForm').addEventListener('submit',async e=>{
   phoneInput.value=formatRussianPhone(phoneInput.value);
   const phone=phoneInput.value.trim();
   const comment=$('orderComment').value.trim();
-  if(method==='ozon'&&(!city||!address||!phone)){
-    $('checkoutError').textContent='Заполните город, адрес ПВЗ Ozon и номер телефона.';
+  if(method==='ozon'&&(!city||!address)){
+    $('checkoutError').textContent='Заполните город и адрес ПВЗ Ozon.';
     $('checkoutError').hidden=false;
     return;
   }
   const phoneDigits=phone.replace(/\D/g,'');
-  if(method==='ozon'&&(phoneDigits.length!==11||!phoneDigits.startsWith('7'))){
+  if(phoneDigits.length!==11||!phoneDigits.startsWith('7')){
     phoneInput.setCustomValidity('Введите полный номер в формате +7 (999) 123-45-67.');
     phoneInput.reportValidity();
     return;
@@ -2286,8 +2289,8 @@ $('checkoutForm').addEventListener('submit',async e=>{
     message+='📦 Способ получения: Доставка в ПВЗ Ozon\n';
     message+='🏙 Город: '+city+'\n';
     message+='📍 Адрес ПВЗ Ozon: '+address+'\n';
-    message+='☎️ Телефон: '+phone+'\n';
   }
+  message+='☎️ Телефон: '+phone+'\n';
   if(comment){
     message+='\n💬 Комментарий к заказу:\n'+comment+'\n';
   }
@@ -2313,7 +2316,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
 document.addEventListener('keydown',e=>{if($('pcCancelDialog').open||$('pcWelcomeDialog').open||$('pcConsentDialog').open||$('pcDialog').open||builder.open||$('guideDialog').open||$('noteDialog').open)return;if(e.key==='Escape'){if($('checkoutOverlay').classList.contains('open'))closeCheckout();else closeModal()}if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
 const crmShop='gagarin',crmBase='https://perfume-crm.duckdns.org';
 const crmConfigured=crmBase.startsWith('https://');
-let crmReady=false,crmInfo=null,crmCart=false,crmOrdered=false,crmLast='',crmLastAt=0,crmId='';
+let crmReady=false,crmOrderPhoneRequired=false,crmInfo=null,crmCart=false,crmOrdered=false,crmLast='',crmLastAt=0,crmId='';
 function countShop(event){
  if(db)Promise.resolve(db.rpc('perfume_count_v1',{p_shop:crmShop,p_event:event})).catch(()=>{});
 }
@@ -2352,18 +2355,24 @@ async function saveRequest(sum,method,phone,promo=''){
  const data={set:!!setOrder,items,amount:sum,method};
  if(promo)data.promo=promo;
  if(setOrder)Object.assign(data,{box:choices.box,bottle:choices.bottle});
- const sig=JSON.stringify([data,!!(crmInfo?.accountConsent&&pcAccountActive)]),now=Date.now();
+ const digits=String(phone).replace(/\D/g,'').replace(/^8/,'7');
+ if(!/^7\d{10}$/.test(digits))throw Error('Valid contact phone required');
+ const sig=JSON.stringify([data,digits,!!(crmInfo?.accountConsent&&pcAccountActive)]),now=Date.now();
  if(sig!==crmLast||!crmId){
   crmLast=sig;crmLastAt=now;crmId=crypto.randomUUID();
   countShop('checkout');
   if(!crmOrdered&&crmCart){crmOrdered=true;countShop('cart_checkout')}
  }
  if(!crmConfigured)throw Error('Order server unavailable');
+ if(!crmOrderPhoneRequired){
+  const config=await contactApi('config');
+  crmOrderPhoneRequired=config.orderPhoneRequired===true;
+ }
  if(crmInfo?.accountConsent&&pcAccountActive&&tg?.initData){
   data.init=tg.initData;
-  const digits=String(method==='ozon'?phone:'').replace(/\D/g,'').replace(/^8/,'7');
-  if(/^7\d{10}$/.test(digits))data.phone=digits;
+  data.phone=digits;
  }
+ if(crmOrderPhoneRequired)data.phone=digits;
  const crmIdForRequest=crmId;
  const request={...data,id:crmIdForRequest};
  const linked=!!request.init;
@@ -2383,6 +2392,7 @@ async function prepareContacts(){
  if(!crmConfigured)return;
  const info=await contactApi('config');
  crmReady=info.orders===true;
+ crmOrderPhoneRequired=info.orderPhoneRequired===true;
  if(info.contacts!==true||info.history!==true||!info.policy?.startsWith('https://')||!tg?.initData)return;
  try{
   const identity=await contactApi('identity',{init:tg.initData});
