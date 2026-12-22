@@ -506,6 +506,11 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
 <button type="button" class="pc-entry" id="pcOpen" aria-haspopup="dialog">
   <span class="pc-entry-main"><span class="pc-entry-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a7.5 7.5 0 0 1 15 0V20"/></svg></span><span><strong>Личный кабинет</strong><small id="pcEntryCaption">Избранное и заказы</small></span></span><span class="pc-entry-arrow" aria-hidden="true">›</span>
 </button>
+<button type="button" class="pc-entry" id="pcInboxOpen" hidden aria-haspopup="dialog" style="justify-content:space-between"><span>🔔 Уведомления</span><strong id="pcInboxCount" aria-live="polite"></strong></button>
+<dialog id="pcInboxDialog" aria-labelledby="pcInboxTitle" style="width:min(92vw,460px);max-height:85vh;border:1px solid var(--line);border-radius:18px;padding:18px;background:var(--card);color:inherit">
+<div class="pc-top"><h2 id="pcInboxTitle">Уведомления</h2><button class="pc-close" id="pcInboxClose" type="button" aria-label="Закрыть">×</button></div>
+<div class="pc-actions"><button type="button" id="pcInboxSound" class="pc-action secondary"></button><button type="button" id="pcInboxRead" class="pc-action secondary">Прочитать все</button></div>
+<p id="pcInboxStatus" class="pc-small" role="status"></p><div id="pcInboxList" class="pc-list"></div></dialog>
 <dialog id="pcDialog" aria-labelledby="pcTitle">
   <div class="pc-top"><div><div class="pc-kicker">GAGARIN PARFUM</div><h2 id="pcTitle">Личный кабинет</h2></div><button type="button" class="pc-close" id="pcClose" aria-label="Закрыть личный кабинет">×</button></div>
   <div class="pc-content">
@@ -818,6 +823,7 @@ function pcUseStatus(data){
   pcAccountActive=data.active===true&&!pcNeedsProfile;
   pcSubscribed=data.sub===true;
   pcUpdateEntry();
+  if(typeof inboxRefresh==='function')inboxRefresh();
 }
 let pcPendingConsent='',pcSetupTask=null;
 function pcEnsureReady(){
@@ -1168,7 +1174,57 @@ function pcDraw(){
     item.append(open,heart);list.append(item);
   }
 }
+let soundContext=null;
+function playNotice(){
+ if(!soundContext||soundContext.state!=='running')return;
+ const t=soundContext.currentTime;
+ [660,880].forEach((hz,i)=>{const o=soundContext.createOscillator(),g=soundContext.createGain();o.type='sine';o.frequency.value=hz;o.connect(g);g.connect(soundContext.destination);const at=t+i*.14;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.12,at+.025);g.gain.exponentialRampToValueAtTime(.001,at+.18);o.start(at);o.stop(at+.2)});
+}
+function setupNoticeSound(button,key){
+ let enabled=false;try{enabled=localStorage.getItem(key)==='1'}catch{}
+ const draw=()=>{button.textContent=enabled?'🔊 Звук включён':'🔇 Включить звук';button.setAttribute('aria-pressed',String(enabled))};
+ const unlock=()=>{if(!enabled)return;try{soundContext ||= new (window.AudioContext||window.webkitAudioContext)();soundContext.resume().catch(()=>{})}catch{}};
+ button.onclick=()=>{enabled=!enabled;try{localStorage.setItem(key,enabled?'1':'0')}catch{};draw();unlock();if(enabled&&soundContext)soundContext.resume().then(playNotice).catch(()=>{})};
+ document.addEventListener('pointerdown',unlock,{passive:true});document.addEventListener('keydown',unlock);draw();return ()=>enabled;
+}
+
+let inboxItems=[],inboxSeen=null,inboxBusy=false,inboxSeq=0,inboxSoundEnabled=()=>false;
+const inboxTitles={new:'🛍 Заявка зарегистрирована',confirmed:'✅ Заказ подтверждён',assembling:'🧴 Заказ собирается',ready:'📦 Заказ готов',sent:'🚚 Заказ отправлен',done:'🤍 Заказ выполнен',cancelled:'Заказ отменён'};
+function inboxAvailable(){return !!(pcAccountActive&&crmInfo?.inbox&&tg?.initData)}
+function inboxDraw(){
+ const visible=inboxAvailable(),button=$('pcInboxOpen');button.hidden=!visible;button.style.display=visible?'flex':'none';
+ if(!visible){if($('pcInboxDialog').open)$('pcInboxDialog').close();return}
+ const unread=inboxItems.filter(i=>!i.read).length;$('pcInboxCount').textContent=unread?String(unread):'';
+ $('pcInboxRead').disabled=!unread||inboxBusy;
+ if(!$('pcInboxDialog').open)return;
+ const list=$('pcInboxList');list.replaceChildren();
+ if(!inboxItems.length)list.append(pcMake('p','pc-small','Пока нет уведомлений.'));
+ for(const n of inboxItems){const card=pcMake('div','pc-order-card');card.style.cssText='padding:12px;border:1px solid var(--line);border-radius:12px;margin:6px 0;'+(!n.read?'border-left:4px solid #b39261;':'');
+ card.append(pcMake('strong','',(inboxTitles[n.state]||'Статус изменён')+' · № '+n.orderNo),pcMake('p','pc-small',new Date(n.at).toLocaleString('ru-RU')));
+ if(n.state==='ready'&&n.method==='ozon')card.append(pcMake('p','pc-small','Готов к отправке.'));
+ if(n.reason&&n.state==='cancelled')card.append(pcMake('p','pc-small','Причина: '+n.reason));
+ const open=pcButton('Мои заказы',()=>{$('pcInboxDialog').close();pcTab='orders';pcShowConnectedCabinet();pcRefreshHistory()},true);card.append(open);
+ if(!n.read)card.append(pcButton('Прочитано',()=>inboxRefresh([n.id]),true));list.append(card)}
+}
+async function inboxRefresh(ids=null){
+ if(!inboxAvailable()){inboxSeen=null;inboxItems=[];inboxDraw();return}
+ if(inboxBusy)return;inboxBusy=true;const seq=++inboxSeq;
+ try{const data=await contactApi(ids?'inbox_read':'inbox',{init:tg.initData,...(ids?{ids}:{})});
+ if(seq!==inboxSeq||!inboxAvailable())return;
+ const items=Array.isArray(data.items)?data.items:[],fresh=items.some(i=>!i.read&&inboxSeen&&!inboxSeen.has(i.id));
+ inboxItems=items;inboxSeen=new Set(items.map(i=>i.id));if(fresh&&inboxSoundEnabled())playNotice();
+ $('pcInboxStatus').textContent='';
+ }catch{$('pcInboxStatus').textContent='Не удалось обновить уведомления. Повторим автоматически.'}
+ finally{inboxBusy=false;inboxDraw()}
+}
 function pcInit(){
+ inboxSoundEnabled=setupNoticeSound($('pcInboxSound'),favoriteKey+'.inboxSound');
+ $('pcInboxOpen').onclick=()=>{$('pcInboxDialog').showModal();inboxDraw();inboxRefresh()};
+ $('pcInboxClose').onclick=()=>$('pcInboxDialog').close();
+ $('pcInboxRead').onclick=()=>inboxRefresh(inboxItems.filter(i=>!i.read).map(i=>i.id));
+ setInterval(()=>{if(!document.hidden)inboxRefresh()},15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)inboxRefresh()});
+
   $('pcOpen').onclick=()=>{
     haptic('light');
     if(pcAccountActive&&crmInfo?.accountConsent){
