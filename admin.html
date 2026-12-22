@@ -319,7 +319,7 @@ body:has(#bnDialog[open]){overflow:hidden}
 
 <div role="status" id="crmInfo" class="note"></div>
 <div id="crmStats"></div>
-<div class="row" id="crmTools" hidden><input type="search" placeholder="Имя, телефон, логин, заказ" id="crmQuery"><select id="crmStatusFilter" aria-label="Фильтр по статусу заказа" hidden><option value="all">Все статусы</option><option value="new">Новый</option><option value="confirmed">Подтверждён</option><option value="sent">Отправлен</option><option value="done">Выполнен</option><option value="cancelled">Отменён</option></select><span id="crmStatusCount" class="order-filter-count" role="status" hidden></span><button id="csvCRM">Скачать CSV для Excel</button></div>
+<div class="row" id="crmTools" hidden><input type="search" placeholder="Имя, телефон, логин, заказ" id="crmQuery"><select id="crmStatusFilter" aria-label="Фильтр по статусу заказа" hidden><option value="all">Все статусы</option><option value="new">Новый</option><option value="confirmed">Подтверждён</option><option value="assembling">Собирается</option><option value="ready">Готов к выдаче</option><option value="sent">Отправлен</option><option value="done">Выполнен</option><option value="cancelled">Отменён</option></select><span id="crmStatusCount" class="order-filter-count" role="status" hidden></span><button id="csvCRM">Скачать CSV для Excel</button></div>
 <div id="mailBox" hidden>
 <div class="row"><select id="target" aria-label="Аудитория"><option value="all">Все подписчики</option><option value="buyers">Покупатели</option><option value="repeat">От двух покупок</option><option value="visitors">Без покупок</option></select><strong id="recipients"></strong></div>
 <textarea id="newsletter" maxlength="950" placeholder="Текст сообщения"></textarea>
@@ -624,7 +624,7 @@ async function importOldCatalog(){
 }
 (()=>{
 const base='https://perfume-crm.duckdns.org',configured=base.startsWith('https://'),$=id=>document.getElementById(id);
-const root=$('insights'),shops={gagarin:'GAGARIN',minina:'Perfume by Minina'},statuses={new:'Новый',confirmed:'Подтверждён',sent:'Отправлен',done:'Выполнен',cancelled:'Отменён'};
+const root=$('insights'),shops={gagarin:'GAGARIN',minina:'Perfume by Minina'},statuses={new:'Новый',confirmed:'Подтверждён',assembling:'Собирается',ready:'Готов к выдаче',sent:'Отправлен',done:'Выполнен',cancelled:'Отменён'};
 let shop='gagarin',tab=0,version=0,stats=[],crm=null,shown=[],busy=false;
 let crmLoading=false,crmSignature='',crmWrites=0,crmLastSync=0,crmLastAttempt=0,crmFailures=0;
 const fmt=n=>n.toLocaleString('ru-RU')+' ₽',stamp=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),day=t=>new Date(t+10800000).toISOString().slice(0,10);
@@ -646,7 +646,7 @@ function table(head,rows){
 const sum=(a,f)=>a.reduce((n,x)=>n+Number(f(x)),0);
 
 let chartMode='count',trafficFailed=false;
-const dashColors={new:'#bb827b',confirmed:'#c3a16e',sent:'#86a2b7',done:'#84a486',cancelled:'#b6b0a9'};
+const dashColors={new:'#bb827b',confirmed:'#c3a16e',assembling:'#ad8e61',ready:'#6caa91',sent:'#86a2b7',done:'#84a486',cancelled:'#b6b0a9'};
 const DAY=86400000;
 function periodRange(){
  const today=day(Date.now()),endToday=Date.parse(today+'T00:00:00Z');
@@ -691,7 +691,7 @@ function dashOverview(range,orders){
    buckets[k].n++;buckets[k].amount+=amount;
    const entry=days.get(day(o.at))?.[k];if(entry){entry.n++;entry.amount+=amount}
  }
- const gross=sum(states,k=>buckets[k].amount),completed=buckets.done.amount,active=sum(['new','confirmed','sent'],k=>buckets[k].amount),activeCount=sum(['new','confirmed','sent'],k=>buckets[k].n);
+ const gross=sum(states,k=>buckets[k].amount),completed=buckets.done.amount,active=sum(['new','confirmed','assembling','ready','sent'],k=>buckets[k].amount),activeCount=sum(['new','confirmed','assembling','ready','sent'],k=>buckets[k].n);
  dashboardCard(grid,'Сумма всех заявок',money(gross),'Включая отменённые',true);
  dashboardCard(grid,'Выполненные заказы',money(completed),buckets.done.n+' заказов · по дате оформления');
  dashboardCard(grid,'В работе',money(active),activeCount+' новых, подтверждённых и в пути');
@@ -716,7 +716,7 @@ function dashOverview(range,orders){
  for(let i=4;i>=0;i--){const v=i*step;axis.append(el('span',chartMode==='amount'&&v>=1000?(v/1000).toLocaleString('ru-RU',{maximumFractionDigits:1})+'к':String(v)))}
  const scroll=el('div');scroll.className='dash-scroll';const bars=el('div');bars.className='dash-bars';
  bars.style.minWidth=Math.max(220,range.dates.length*19)+'px';
- const order=['done','sent','confirmed','new','cancelled'];
+ const order=['done','sent','ready','assembling','confirmed','new','cancelled'];
  range.dates.forEach((d,i)=>{
    const values=days.get(d),col=el('div');col.className='dash-day';const stack=el('div');stack.className='dash-stack';
    const total=sum(states,k=>values[k][prop]);col.title=shortDay(d)+' · '+(chartMode==='amount'?money(total):total+' заявок')+'\n'+states.map(k=>statuses[k]+': '+(chartMode==='amount'?money(values[k].amount):values[k].n)).join('\n');
@@ -774,14 +774,14 @@ function draw(){
  if(!crm)return;
  if(tab===1){
  note('Заказы клиентов по всем доступным записям, независимо от выбранного периода. Сумма — только выполненные заказы.'+(crm.orders.length>=1000?' Сервер вернул 1000 последних заявок: более ранние пока не учтены.':''));
- const states=['new','confirmed','sent','done','cancelled'];
+ const states=['new','confirmed','assembling','ready','sent','done','cancelled'];
  const rows=crm.people.slice().sort((a,b)=>b.total-a.total||b.orderCount-a.orderCount).map(p=>{
   const identity=[p.name,p.username?'@'+p.username:'',p.phone,p.gender];
   const rest=[fmt(p.total),p.sub?'Да':'Нет',stamp(p.seen),p.id];
   if(!matches([...identity,p.orderCount,...states.map(k=>p.counts[k]),...rest]))return null;
   return [...identity,p.orderCount,...states.map(k=>clientCount(p,k)),...rest];
  }).filter(Boolean);
- table(['Клиент','Логин','Телефон','Пол','Всего','Новые','Подтверждены','В пути','Выполнены','Отменены','Сумма покупок','Подписка','Последняя активность','ID'],rows)
+ table(['Клиент','Логин','Телефон','Пол','Всего','Новые','Подтверждены','Собираются','Готовы','В пути','Выполнены','Отменены','Сумма покупок','Подписка','Последняя активность','ID'],rows)
  }else if(tab===2){
  note('Сверяйте номер заявки с сообщением в Telegram. Новый заказ может быть не отправлен покупателем.');
  const stateFilter=$('crmStatusFilter').value;
@@ -801,10 +801,10 @@ function draw(){
   }catch(e){sel.value=o.state;sel.dataset.state=o.state;alert(e.message);if(shop===source&&root.open)await loadCRM(true,true)}
   finally{crmWrites--;sel.disabled=false}
  };
- return [...row,sel,cancellation||'—']
+ return [...row,sel,cancellation||'—',({waiting:'В очереди',sending:'Отправляется',sent:'Отправлено',blocked:'Бот заблокирован / нет доступа',error:'Ошибка отправки',unknown:'Неизвестный результат',skipped:'Нет связанного профиля'})[o.notification]||'—']
  }).filter(Boolean);
  $('crmStatusCount').textContent='Показано '+rows.length+' из '+orders.length;
- table(['Номер','Дата','Клиент','Телефон','Состав','Сумма','Статус','Причина отмены'],rows)
+ table(['Номер','Дата','Клиент','Телефон','Состав','Сумма','Статус','Причина отмены','Уведомление'],rows)
  }else{
  const codes={sent:'Принято Telegram',waiting:'В очереди',sending:'Отправляется',error:'Ошибка',unknown:'Неизвестно',skipped:'Пропущено'};
  table(['Дата','Сообщение','Результат','Количество'],crm.jobs.filter(j=>day(j.at)>=start&&day(j.at)<=range.end).map(j=>[stamp(j.at),j.body,codes[j.state],j.n]))
