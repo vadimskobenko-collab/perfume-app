@@ -421,7 +421,24 @@ body .bn-off,body .bn-custom>svg,#bannerSet.bn-off,#buildSet.bn-off,#saleButton.
 .pc-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.pc-order,.pc-pickup-form,.pc-pickup-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;display:grid;gap:8px}.pc-order-head,.pc-point-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}.pc-order-head strong,.pc-point-head strong{font-size:13px}.pc-order-status,.pc-primary-label{font-size:10px;font-weight:700;color:var(--gold-dark)}.pc-order-copy{font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.pc-order-total{font-weight:800;font-size:15px}.pc-small{font-size:11px;color:var(--muted);line-height:1.5;margin:0}.pc-action{border:1px solid var(--line);border-radius:10px;background:var(--ink);color:#fff;min-height:42px;padding:9px 13px;font-size:12px;font-weight:700}.pc-action.secondary{background:var(--card);color:var(--ink)}.pc-action:disabled{opacity:.5}.pc-actions{display:flex;gap:7px;flex-wrap:wrap}.pc-actions>*{flex:1}.pc-pickup-form label{display:grid;gap:5px;font-size:12px;font-weight:700}.pc-pickup-form input,.pc-pickup-form textarea,#pcCheckoutPoints{width:100%;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);padding:10px;font:inherit;font-size:13px}.pc-pickup-form textarea{resize:vertical;min-height:60px}.pc-pickup-form input:focus,.pc-pickup-form textarea:focus{outline:2px solid var(--gold)}.pc-save-point{font-size:11px;color:var(--muted);display:flex;align-items:flex-start;gap:6px;line-height:1.5;margin:10px 0}.pc-save-point input{flex:none}.pc-history-note{font-size:11px;line-height:1.55;color:var(--muted);padding:4px 2px}.pc-action:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 
-<style>#pcAccountPanel[hidden]{display:none!important}#pcAccountPanel a{color:var(--gold-dark);text-decoration:underline}#pcAccountPanel>strong{font-size:13px}</style>
+<style id="pc-account-compact-v3">
+#pcAccountPanel[hidden],#pcAccountFooter[hidden]{display:none!important}
+#pcAccountPanel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 12px}
+#pcAccountPanel .pc-action{font-size:11px;min-height:44px;line-height:1.35;padding:9px 7px}
+#pcAccountPanel .pc-action:only-child,#pcAccountPanel .pc-small{grid-column:1/-1}
+#pcAccountFooter{margin:4px 14px 28px;border-top:1px solid var(--line);padding:12px 0 0;color:var(--muted)}
+#pcAccountFooter summary{cursor:pointer;font-size:11px;font-weight:650;line-height:1.5;padding:9px 2px;color:var(--muted)}
+#pcAccountFooterBody{display:grid;gap:8px;padding:8px 0 12px}
+#pcAccountFooterBody a,#pcConsentPolicy{color:var(--gold-dark);text-decoration:underline}
+#pcAccountFooterBody .pc-action{min-height:39px;font-size:11px;font-weight:650}
+#pcConsentDialog{width:min(420px,calc(100% - 28px));max-height:85dvh;overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 20px 70px #0005}
+#pcConsentDialog::backdrop{background:#1714119c;backdrop-filter:blur(2px)}
+#pcConsentDialog h2{font:700 21px/1.2 Georgia,serif;margin:0 0 12px}
+#pcConsentDialog p{font-size:13px;line-height:1.6;margin:0 0 12px}
+#pcConsentDialog .pc-actions{margin-top:16px}
+#pcConsentDialog a{font-size:12px}
+body:has(#pcConsentDialog[open]){overflow:hidden}
+</style>
 </head>
 <body>
 <header class="store-banner-wrap" data-banner-slot="hero">
@@ -436,7 +453,7 @@ body .bn-off,body .bn-custom>svg,#bannerSet.bn-off,#buildSet.bn-off,#saleButton.
   <div class="pc-top"><div><div class="pc-kicker">GAGARIN PARFUM</div><h2 id="pcTitle">Моя коллекция</h2></div><button type="button" class="pc-close" id="pcClose" aria-label="Закрыть личный кабинет">×</button></div>
   <div class="pc-content"><p class="pc-intro">Сохраняйте любимые ароматы и возвращайтесь к тем, которые недавно смотрели.</p>
     <div class="pc-tabs" role="group" aria-label="Разделы личного кабинета"><button class="pc-tab" id="pcFavTab" type="button" aria-pressed="true">♡ Избранное <span id="pcFavCount" class="pc-count"></span></button><button class="pc-tab" id="pcRecentTab" type="button" aria-pressed="false">Недавние <span id="pcRecentCount" class="pc-count"></span></button><button class="pc-tab" id="pcOrdersTab" type="button" aria-pressed="false">Мои заказы</button><button class="pc-tab" id="pcPointsTab" type="button" aria-pressed="false">Мои ПВЗ Ozon</button></div>
-    <div id="pcAccountPanel" class="pc-pickup-card" style="margin-bottom:12px" hidden></div><div id="pcList" class="pc-list" aria-live="polite"></div><button id="pcClear" type="button" class="pc-clear" hidden>Очистить историю просмотров</button>
+    <div id="pcAccountPanel" hidden></div><div id="pcList" class="pc-list" aria-live="polite"></div><button id="pcClear" type="button" class="pc-clear" hidden>Очистить историю просмотров</button>
     <p class="pc-foot" id="pcStorageNote">Избранное и история сохраняются на этом устройстве.</p>
   </div>
 </dialog>
@@ -614,7 +631,9 @@ body .bn-off,body .bn-custom>svg,#bannerSet.bn-off,#buildSet.bn-off,#saleButton.
 </div></details></section>
 <div class="section-head"><div class="section-title">Коллекция</div><div class="section-count" id="count"></div></div><div style="display:flex;justify-content:flex-start;margin:0 18px 12px"><select id="collectionSort" aria-label="Сортировка коллекции" style="max-width:100%;font:inherit;font-size:10px;font-weight:800;text-transform:uppercase;color:#4f493f;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 12px"><option value="">Сортировка</option><option value="name">По алфавиту</option><option value="brand">По брендам</option><option value="family">По группам ароматов</option><option value="notes">По нотам</option></select></div>
 <main class="catalog" id="catalog"><div class="state"><div class="spinner"></div>Загружаем ароматы…</div></main>
+<footer id="pcAccountFooter" hidden><details><summary>Личный кабинет и новости</summary><div id="pcAccountFooterBody"></div></details></footer>
 </div>
+<dialog id="pcConsentDialog" aria-labelledby="pcConsentTitle"><h2 id="pcConsentTitle"></h2><p id="pcConsentText"></p><a id="pcConsentPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><div class="pc-actions"><button id="pcConsentCancel" type="button" class="pc-action secondary">Не сейчас</button><button id="pcConsentConfirm" type="button" class="pc-action"></button></div></dialog>
 <div class="cartbar" id="cartbar"><div class="cart-progress" id="cartProgress" hidden><div class="cart-progress-label" id="cartProgressLabel" aria-live="polite"></div><div class="cart-progress-track" id="cartProgressTrack" role="progressbar" aria-label="Объём до скидки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="cart-progress-fill" id="cartProgressFill"></div></div></div><div class="cart-meta"><div class="cart-volume" id="cartVolume">0 мл</div><div class="cart-total" id="cartTotal">0 ₽</div></div><button class="cart-submit" id="checkout">Перейти к заказу →</button></div>
 <div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close" id="close" aria-label="Закрыть">×</button><button type="button" id="scentBack" hidden>Назад<span id="scentPrevious"></span></button><div class="product-scroll"><div class="modal-gallery"><img id="modalImg" alt=""><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle" aria-live="polite"></h2><button type="button" class="pc-modal-heart" id="pcModalHeart" aria-pressed="false" hidden>♡ В избранное</button><div class="modal-meta" id="modalMeta" hidden></div><p class="modal-desc" id="modalDesc"></p><div class="modal-notes" id="modalNotes" hidden></div><div class="qty-line"><span class="qty-label" id="qtyLabel">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">10 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div><section id="similarScents" aria-labelledby="similarTitle" hidden><h3 id="similarTitle">Похожие ароматы</h3><div id="similarItems"></div></section></div></div></section></div>
 
@@ -712,26 +731,48 @@ function pcUseStatus(data){
   pcAccountActive=data.active===true;
   pcSubscribed=data.sub===true;
 }
+const pcFirstOfferKey=favoriteKey.replace('.favorites.','.accountOffer.');
+let pcFirstSeen=pcRead(pcFirstOfferKey).includes('seen'),pcFirstOffer=false,pcPendingConsent='';
 function pcDrawAccount(){
-  const panel=$('pcAccountPanel');panel.replaceChildren();
-  panel.hidden=!crmInfo?.accountConsent||!tg?.initData;
-  if(panel.hidden)return;
-  const title=pcMake('strong','',pcAccountActive?'Личный кабинет подключён':'История покупок');
-  panel.append(title,pcMake('p','pc-small',pcAccountActive?'Новые заказы будут автоматически появляться в вашей истории.':'Подключите сохранение заказов в аккаунте Telegram, чтобы видеть их на разных устройствах.'));
-  const policy=pcMake('a','pc-small','Условия обработки данных');policy.href=crmInfo.policy;policy.target='_blank';policy.rel='noopener noreferrer';
-  panel.append(policy);
-  const account=pcButton(pcAccountActive?'Отключить сохранение истории':'Подключить личный кабинет',()=>pcAccountAction(pcAccountActive?'account_disable':'account_enable'),pcAccountActive);
-  account.disabled=pcAccountBusy;panel.append(account);
-  if(!pcAccountActive)panel.append(pcMake('p','pc-small','Нажимая «Подключить личный кабинет», вы соглашаетесь на сохранение Telegram ID, имени, логина и последующих заказов, включая указанный при доставке телефон, согласно условиям обработки данных.'));
-  if(crmInfo.subscriptionConsent){
-    const line=pcMake('div','pc-small',pcSubscribed?'Вы подписаны на новости и предложения.':'Новости и специальные предложения в Telegram — по желанию.');
-    panel.append(line);
-    if(!pcSubscribed)panel.append(pcMake('p','pc-small','Нажимая «Подписаться», вы соглашаетесь на получение рекламных сообщений в Telegram и сохранение ID, имени и логина для этой цели. Отказ не влияет на покупки.'));
-    const sub=pcButton(pcSubscribed?'Отписаться':'Подписаться',()=>pcAccountAction(pcSubscribed?'unsubscribe':'subscribe'),true);
-    sub.disabled=pcAccountBusy;panel.append(sub);
-    if(pcSubscribed&&!crmInfo.mail)panel.append(pcMake('p','pc-small','Подписка сохранена. Отправка сообщений пока недоступна.'));
+  const panel=$('pcAccountPanel'),footer=$('pcAccountFooter'),body=$('pcAccountFooterBody');
+  panel.replaceChildren();body.replaceChildren();
+  const available=!!(crmInfo?.accountConsent&&tg?.initData);
+  footer.hidden=!available;
+  if(!available){panel.hidden=true;return}
+  const missingAccount=!pcAccountActive,missingNews=!!crmInfo.subscriptionConsent&&!pcSubscribed;
+  const dialogOpen=$('pcDialog').open;
+  if(dialogOpen&&!pcFirstSeen&&(missingAccount||missingNews)){
+    pcFirstSeen=true;pcFirstOffer=true;pcWrite(pcFirstOfferKey,['seen']);
   }
-  if(pcAccountMessage)panel.append(pcMake('p','pc-small',pcAccountMessage));
+  panel.hidden=!(dialogOpen&&pcFirstOffer&&(missingAccount||missingNews));
+  const makeAction=(label,action,secondary=false)=>{
+    const button=pcButton(label,()=>pcAskAccount(action),secondary);
+    button.disabled=pcAccountBusy;return button;
+  };
+  if(!panel.hidden){
+    if(missingAccount)panel.append(makeAction('Подключить личный кабинет','account_enable'));
+    if(missingNews)panel.append(makeAction('Подписаться на новости магазина','subscribe',true));
+    if(pcAccountMessage.startsWith('Не удалось'))panel.append(pcMake('p','pc-small',pcAccountMessage));
+  }
+  body.append(pcMake('p','pc-small',pcAccountActive?'Личный кабинет подключён.':'Сохранение заказов в аккаунте не подключено.'));
+  body.append(makeAction(pcAccountActive?'Отключить сохранение истории':'Подключить личный кабинет',pcAccountActive?'account_disable':'account_enable',true));
+  if(crmInfo.subscriptionConsent){
+    body.append(pcMake('p','pc-small',pcSubscribed?'Подписка на новости активна.':'Новости и предложения — по желанию.'));
+    body.append(makeAction(pcSubscribed?'Отписаться от новостей':'Подписаться на новости магазина',pcSubscribed?'unsubscribe':'subscribe',true));
+  }
+  const policy=pcMake('a','pc-small','Условия обработки данных');policy.href=crmInfo.policy;policy.target='_blank';policy.rel='noopener noreferrer';body.append(policy);
+  if(pcAccountMessage)body.append(pcMake('p','pc-small',pcAccountMessage));
+}
+function pcAskAccount(action){
+  if(pcAccountBusy||!crmInfo?.accountConsent)return;
+  if(action!=='account_enable'&&action!=='subscribe'){pcAccountAction(action);return}
+  const isAccount=action==='account_enable';
+  pcPendingConsent=action;
+  $('pcConsentTitle').textContent=isAccount?'Подключить личный кабинет':'Подписаться на новости';
+  $('pcConsentText').textContent=isAccount?'Согласен на сохранение Telegram ID, имени, логина и последующих заказов, включая указанный при доставке телефон, для истории и повторного оформления. Подключение добровольное.':'Согласен на получение рекламных новостей и предложений в Telegram и сохранение ID, имени и логина для этой цели. Отказ не влияет на покупки.';
+  $('pcConsentPolicy').href=crmInfo.policy;
+  $('pcConsentConfirm').textContent=isAccount?'Подключить':'Подписаться';
+  if(!$('pcConsentDialog').open)$('pcConsentDialog').showModal();
 }
 async function pcAccountAction(action){
   if(pcAccountBusy||!crmInfo?.accountConsent||!tg?.initData)return;
@@ -743,6 +784,7 @@ async function pcAccountAction(action){
     const result=await contactApi(action,extra);
     pcUseStatus(result);
     pcAccountMessage=({account_enable:'Личный кабинет подключён.',account_disable:'Сохранение истории отключено.',subscribe:'Подписка сохранена.',unsubscribe:'Вы отписались.'})[action]||'';
+    if(action==='account_enable'||action==='subscribe'){if(pcAccountActive&&(!crmInfo.subscriptionConsent||pcSubscribed))pcFirstOffer=false}
     if(action==='account_disable')pcRemoteOrders=[];
     crmLast='';
   }catch{pcAccountMessage='Не удалось сохранить изменение. Откройте магазин заново через Telegram и повторите.'}
@@ -755,12 +797,12 @@ async function pcRefreshIdentity(){
     const result=await contactApi('identity',{init:tg.initData});
     if(seq!==pcAccountSeq||pcAccountBusy)return;
     pcUseStatus(result);
-    if($('pcDialog').open)pcDrawAccount();
+    pcDrawAccount();
   }catch{
     if(seq!==pcAccountSeq)return;
     pcAccountActive=false;pcSubscribed=false;
     pcAccountMessage='Не удалось обновить настройки. Откройте магазин заново через Telegram.';
-    if($('pcDialog').open)pcDrawAccount();
+    pcDrawAccount();
   }
 }
 
@@ -945,7 +987,11 @@ function pcDraw(){
   }
 }
 function pcInit(){
-  $('pcOpen').onclick=()=>{pcDraw();$('pcDialog').showModal();if(pcTab==='orders')pcRefreshHistory();else pcRefreshIdentity();haptic('light')};
+  $('pcOpen').onclick=()=>{pcDraw();$('pcDialog').showModal();pcDrawAccount();if(pcTab==='orders')pcRefreshHistory();else pcRefreshIdentity();haptic('light')};
+  $('pcDialog').addEventListener('close',()=>{pcFirstOffer=false;pcDrawAccount()});
+  $('pcConsentCancel').onclick=()=>{pcPendingConsent='';$('pcConsentDialog').close()};
+  $('pcConsentDialog').addEventListener('cancel',()=>{pcPendingConsent=''});
+  $('pcConsentConfirm').onclick=()=>{const action=pcPendingConsent;pcPendingConsent='';$('pcConsentDialog').close();if(action)pcAccountAction(action)};
   $('pcOrdersTab').onclick=()=>{pcTab='orders';pcRefreshHistory()};
   $('pcPointsTab').onclick=()=>{pcTab='points';pcDraw()};
   $('pcCheckoutPoints').onchange=()=>pcFillOzon(true);
@@ -2064,7 +2110,8 @@ async function prepareContacts(){
   crmInfo=info;
   pcUseStatus(identity);
  }catch{return}
- if($('pcDialog').open){if(pcTab==='orders')pcRefreshHistory();else pcDrawAccount()}
+ pcDrawAccount();
+ if($('pcDialog').open&&pcTab==='orders')pcRefreshHistory();
 }
 countOpen().catch(()=>{});
 prepareContacts().catch(()=>{});
