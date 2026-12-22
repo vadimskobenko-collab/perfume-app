@@ -459,6 +459,12 @@ body:has(#pcConsentDialog[open]){overflow:hidden}
 .pc-cancel-reason{font-size:11px;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}
 body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden}
 </style>
+<style id="pc-news-invite-v1">
+#pcNewsInvite[hidden],#pcNewsInviteStatus[hidden]{display:none!important}
+#pcNewsInvite{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:6px}
+#pcNewsInviteButton{width:100%;min-height:44px;font-size:12px;color:var(--gold-dark);border:1px solid var(--line);background:var(--card);border-radius:11px}
+#pcNewsInviteStatus{text-align:center}
+</style>
 </head>
 <body>
 <header class="store-banner-wrap" data-banner-slot="hero">
@@ -475,6 +481,7 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
     <div class="pc-tabs" role="group" aria-label="Разделы личного кабинета"><button class="pc-tab" id="pcFavTab" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8Z"/></svg> Избранное <span id="pcFavCount" class="pc-count"></span></button><button class="pc-tab" id="pcRecentTab" type="button" aria-pressed="false">Недавние <span id="pcRecentCount" class="pc-count"></span></button><button class="pc-tab" id="pcOrdersTab" type="button" aria-pressed="false">Мои заказы</button><button class="pc-tab" id="pcPointsTab" type="button" aria-pressed="false">Мои ПВЗ Ozon</button></div>
     <div id="pcList" class="pc-list" aria-live="polite"></div><button id="pcClear" type="button" class="pc-clear" hidden>Очистить историю просмотров</button>
     <p class="pc-foot" id="pcStorageNote">Избранное и история сохраняются на этом устройстве.</p>
+    <div id="pcNewsInvite" hidden><button type="button" class="pc-action secondary" id="pcNewsInviteButton">Подписаться на новости магазина</button><p class="pc-small" id="pcNewsInviteStatus" role="status" hidden></p></div>
   </div>
 </dialog>
 
@@ -790,6 +797,11 @@ function pcDrawAccount(){
   const available=!!(crmInfo?.accountConsent&&tg?.initData);
   const gate=$('pcWelcomeDialog'),connect=$('pcWelcomeConnect'),subscribe=$('pcWelcomeSubscribe'),status=$('pcWelcomeStatus');
   footer.hidden=!available;
+  const invite=$('pcNewsInvite'),inviteButton=$('pcNewsInviteButton'),inviteStatus=$('pcNewsInviteStatus');
+  invite.hidden=!(available&&pcAccountActive&&crmInfo.subscriptionConsent&&!pcSubscribed);
+  inviteButton.disabled=pcAccountBusy;
+  const inviteError=pcAccountMessage.startsWith('Не удалось')?pcAccountMessage:'';
+  inviteStatus.textContent=inviteError;inviteStatus.hidden=!inviteError;
   connect.disabled=!available||pcAccountBusy;
   subscribe.disabled=!available||pcAccountBusy||pcSubscribed;
   subscribe.hidden=available&&!crmInfo.subscriptionConsent;
@@ -1094,6 +1106,7 @@ function pcInit(){
   $('pcWelcomeClose').onclick=()=>$('pcWelcomeDialog').close();
   $('pcWelcomeConnect').onclick=()=>pcAskAccount('account_enable');
   $('pcWelcomeSubscribe').onclick=()=>pcAskAccount('subscribe');
+  $('pcNewsInviteButton').onclick=()=>pcAskAccount('subscribe');
   $('pcCancelClose').onclick=$('pcCancelKeep').onclick=()=>{pcCloseCancel();if($('pcDialog').open&&pcTab==='orders')pcRefreshHistory()};
   $('pcCancelDialog').addEventListener('cancel',e=>{if(pcCancelBusy)e.preventDefault();else pcCancelTarget=null});
   $('pcCancelReason').onchange=()=>{const other=$('pcCancelReason').value==='other';$('pcCancelOtherLabel').hidden=!other;$('pcCancelOther').required=other};
