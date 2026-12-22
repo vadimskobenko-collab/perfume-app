@@ -214,6 +214,15 @@ body:has(#bnDialog[open]){overflow:hidden}
 #insights th{background:#f8f6f1;position:sticky;top:0}
 #insights .bar{background:#a67a42;height:9px;border-radius:5px;display:inline-block;margin-left:10px}
 #insights textarea{width:100%;min-height:110px}
+#insights .order-status{font-size:12px;font-weight:650;min-width:132px;border-radius:8px;transition:background .15s,color .15s}
+#insights .order-status[data-state="new"]{background:#f3e5e3;color:#994d47;border-color:#e4c9c4}
+#insights .order-status[data-state="confirmed"]{background:#f5ebdb;color:#93652f;border-color:#e8d5b9}
+#insights .order-status[data-state="sent"]{background:#e5edf3;color:#4e6d84;border-color:#cadce7}
+#insights .order-status[data-state="done"]{background:#e5eee3;color:#4e7352;border-color:#cddfc9}
+#insights .order-status[data-state="cancelled"]{background:#ecebea;color:#77716d;border-color:#dad7d3}
+#insights .order-status option{background:white;color:#29241f}
+#insights .order-status:focus-visible,#insights #crmStatusFilter:focus-visible{outline:2px solid #a68c66;outline-offset:2px}
+#insights .order-filter-count{font-size:11px;color:#716356;white-space:nowrap}
 </style>
 <details id="insights">
 <summary>Клиенты и аналитика <small> · Два магазина</small></summary>
@@ -223,7 +232,7 @@ body:has(#bnDialog[open]){overflow:hidden}
 <div class="row" id="crmTabs"><button aria-pressed="true">Обзор</button><button>Клиенты</button><button>Заказы</button><button>Рассылки</button></div>
 <div role="status" id="crmInfo" class="note"></div>
 <div id="crmStats"></div>
-<div class="row" id="crmTools" hidden><input type="search" placeholder="Имя, телефон, логин, заказ" id="crmQuery"><button id="csvCRM">Скачать CSV для Excel</button></div>
+<div class="row" id="crmTools" hidden><input type="search" placeholder="Имя, телефон, логин, заказ" id="crmQuery"><select id="crmStatusFilter" aria-label="Фильтр по статусу заказа" hidden><option value="all">Все статусы</option><option value="new">Новый</option><option value="confirmed">Подтверждён</option><option value="sent">Отправлен</option><option value="done">Выполнен</option><option value="cancelled">Отменён</option></select><span id="crmStatusCount" class="order-filter-count" role="status" hidden></span><button id="csvCRM">Скачать CSV для Excel</button></div>
 <div id="mailBox" hidden>
 <div class="row"><select id="target" aria-label="Аудитория"><option value="all">Все подписчики</option><option value="buyers">Покупатели</option><option value="repeat">От двух покупок</option><option value="visitors">Без покупок</option></select><strong id="recipients"></strong></div>
 <textarea id="newsletter" maxlength="950" placeholder="Текст сообщения"></textarea>
@@ -554,7 +563,7 @@ function refreshTarget(){
 }
 function draw(){
  $('crmStats').replaceChildren();$('crmData').replaceChildren();
- $('crmTools').hidden=!(tab===1||tab===2)||!crm;$('mailBox').hidden=tab!==3;
+ $('crmTools').hidden=!(tab===1||tab===2)||!crm;$('mailBox').hidden=tab!==3;$('crmStatusFilter').hidden=tab!==2||!crm;$('crmStatusCount').hidden=tab!==2||!crm;
  const start=stats.at(-1)?.day,orders=(crm?.orders||[]).filter(o=>day(o.at)>=start),done=orders.filter(x=>x.state==='done');
  const people=new Map((crm?.people||[]).map(p=>[p.id,p]));
  const matches=row=>row.join(' ').toLowerCase().includes($('crmQuery').value.toLowerCase().trim());
@@ -578,14 +587,18 @@ function draw(){
  table(['Клиент','Логин','Телефон','Пол','Покупки','Сумма','Подписка','Последняя активность','ID'],crm.people.slice().sort((a,b)=>b.total-a.total).map(p=>[p.name,p.username?'@'+p.username:'',p.phone,p.gender,p.n,fmt(p.total),p.sub?'Да':'Нет',stamp(p.seen),p.id]).filter(matches))
  }else if(tab===2){
  note('Сверяйте номер заявки с сообщением в Telegram. Новый заказ может быть не отправлен покупателем.');
- table(['Номер','Дата','Клиент','Состав','Сумма','Статус'],orders.map(o=>{
+ const stateFilter=$('crmStatusFilter').value;
+ const filtered=orders.filter(o=>stateFilter==='all'||o.state===stateFilter);
+ const rows=filtered.map(o=>{
  const p=people.get(o.person),row=[o.id.slice(0,8).toUpperCase(),stamp(o.at),p?[p.name,p.username,p.phone].join(' '):'Без контактов',o.detail,fmt(o.amount)];
  if(!matches(row))return null;
- const sel=el('select');for(const [value,title] of Object.entries(statuses))sel.add(new Option(title,value));sel.value=o.state;
+ const sel=el('select');sel.className='order-status';sel.setAttribute('aria-label','Статус заявки '+o.id.slice(0,8).toUpperCase());for(const [value,title] of Object.entries(statuses))sel.add(new Option(title,value));sel.value=o.state;sel.dataset.state=o.state;
  const source=shop;
- sel.onchange=async()=>{sel.disabled=true;try{await api('state',{id:o.id,state:sel.value,previous:o.state},source);await loadCRM()}catch(e){sel.value=o.state;alert(e.message)}finally{sel.disabled=false}};
+ sel.onchange=async()=>{sel.disabled=true;sel.dataset.state=sel.value;try{await api('state',{id:o.id,state:sel.value,previous:o.state},source);if(shop===source)await loadCRM()}catch(e){sel.value=o.state;sel.dataset.state=o.state;alert(e.message)}finally{sel.disabled=false}};
  return [...row,sel]
- }).filter(Boolean))
+ }).filter(Boolean);
+ $('crmStatusCount').textContent='Показано '+rows.length+' из '+orders.length;
+ table(['Номер','Дата','Клиент','Состав','Сумма','Статус'],rows)
  }else{
  const codes={sent:'Принято Telegram',waiting:'В очереди',sending:'Отправляется',error:'Ошибка',unknown:'Неизвестно',skipped:'Пропущено'};
  table(['Дата','Сообщение','Результат','Количество'],crm.jobs.filter(j=>day(j.at)>=start).map(j=>[stamp(j.at),j.body,codes[j.state],j.n]))
@@ -611,12 +624,12 @@ async function loadCRM(){
  draw()
  }catch(e){if(seq===version)$('crmInfo').textContent=e.message}
 }
-function wipe(){clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all'}
+function wipe(){clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all';$('crmStatusFilter').value='all'}
 root.ontoggle=()=>{if(root.open)loadCRM();else wipe()};
 root.querySelectorAll('[data-store]').forEach(btn=>btn.onclick=()=>{if(busy||shop===btn.dataset.store)return;wipe();shop=btn.dataset.store;root.querySelectorAll('[data-store]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));loadCRM()});
 Array.from($('crmTabs').children).forEach((btn,i)=>btn.onclick=()=>{tab=i;$('crmQuery').value='';for(const b of $('crmTabs').children)b.setAttribute('aria-pressed',String(b===btn));if(stats.length)draw()});
 $('period').onchange=$('refreshCRM').onclick=loadCRM;
-$('crmQuery').oninput=draw;$('target').onchange=$('newsletter').oninput=refreshTarget;
+$('crmQuery').oninput=draw;$('crmStatusFilter').onchange=draw;$('target').onchange=$('newsletter').oninput=refreshTarget;
 $('csvCRM').onclick=()=>{
  const rows=shown.map(row=>row.map(v=>{let s=String(v??'');if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}).join(';')).join('\r\n');
  const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows],{type:'text/csv;charset=utf-8'}));a.download=shop+(tab===1?'-clients.csv':'-orders.csv');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
