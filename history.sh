@@ -1,0 +1,451 @@
+#!/bin/bash
+# Upgrade existing order CRM to offline Telegram identity and private order history.
+set -Eeuo pipefail
+export LC_ALL=C.UTF-8
+[[ $EUID -eq 0 ]] || { echo "Run on the VPS as root"; exit 1; }
+cd /
+app=/opt/perfume-crm-orders
+conf=/etc/nginx/conf.d/perfume-crm-public.conf
+cfg=/etc/perfume-crm-history
+domain=perfume-crm.duckdns.org
+systemctl is-active --quiet perfume-crm-orders.service
+systemctl is-active --quiet nginx
+ufw status | grep -q '^Status: active'
+[[ "$(runuser -u postgres -- psql -XAt -d postgres -c 'SHOW listen_addresses')" == localhost ]]
+[[ -f "$app/orders.py" && -f "$app/auth.py" && -f "$app/catalog.py" && -f "$conf" ]]
+apt-get install -y --no-install-recommends python3-cryptography
+umask 077
+install -d -m 0700 /var/backups/perfume-crm
+backup=$(mktemp -d /var/backups/perfume-crm/history-XXXXXXXX)
+cp -a "$app/orders.py" "$backup/orders.py"
+cp -a "$conf" "$backup/nginx.conf"
+if [[ -d "$cfg" ]]; then cp -a "$cfg" "$backup/config"; fi
+if [[ -f "$app/history_auth.py" ]]; then cp -a "$app/history_auth.py" "$backup/history_auth.py"; fi
+runuser -u postgres -- pg_dump -Fc perfume_crm > "$backup/database.dump"
+work=$(mktemp -d /var/tmp/perfume-history-XXXXXXXX)
+chmod 0700 "$work"
+changed=0
+rollback(){
+    if [[ "$changed" == 1 ]]; then
+        cp -a "$backup/orders.py" "$app/orders.py"
+        cp -a "$backup/nginx.conf" "$conf"
+        if [[ -d "$backup/config" ]]; then rm -rf "$cfg"; cp -a "$backup/config" "$cfg"; else rm -rf "$cfg"; fi
+        if [[ -f "$backup/history_auth.py" ]]; then cp -a "$backup/history_auth.py" "$app/history_auth.py"; else rm -f "$app/history_auth.py"; fi
+        systemctl restart perfume-crm-orders.service || true
+        nginx -t && systemctl reload nginx || true
+        echo "Previous API restored; no orders deleted."
+    fi
+}
+cleanup(){ rc=$?; trap - EXIT; if [[ $rc != 0 ]]; then rollback; echo "History update stopped. Backup: $backup"; fi; rm -rf "$work"; exit "$rc"; }
+trap cleanup EXIT
+python3 - "$work" "$cfg" <<'PYCONFIG'
+import sys,json,re,html,os,datetime
+from pathlib import Path
+work=Path(sys.argv[1])
+existing=Path(sys.argv[2])/"config.json"
+def ask(label):
+    with open("/dev/tty","w",encoding="utf-8") as out,open("/dev/tty","r",encoding="utf-8") as inp:
+        out.write(label);out.flush()
+        v=inp.readline()
+        if not v: sys.exit("Terminal closed")
+        return v.strip()
+def bounded(label,n):
+    while True:
+        v=ask(label)
+        if 1<=len(v)<=n and all(ord(c)>=32 for c in v): return v
+        print("Check the value.")
+def bot(label):
+    while True:
+        v=ask("Public numeric ID @"+label+" (digits BEFORE colon in BotFather token): ")
+        if re.fullmatch(r"[1-9][0-9]{4,15}",v) and int(v)<2**53:return int(v)
+        print("Only digits. Never enter the secret part.")
+if existing.is_file():
+    cfg=json.loads(existing.read_text())
+    print("Using existing public bot IDs and approved notice.")
+else:
+    g=bot("Gagarin_Parfum_bot")
+    m=bot("by_Minina_bot")
+    if g==m: sys.exit("The two bot IDs must differ.")
+    operator=bounded("Legal name of data operator (IP/company/full name): ",240)
+    while True:
+        email=bounded("Public privacy contact email: ",160)
+        if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email): break
+        print("Enter a valid contact email.")
+    cfg={"bot_ids":{"gagarin":g,"by_minina":m},"operator":operator,"email":email,"version":"history-v1-"+datetime.date.today().isoformat()}
+    print("Operator:",operator,"; contact:",email)
+    print("The notice covers voluntary saving of Telegram ID, name/login, optional phone/gender and order history, for orders and service. No mailings.")
+    print("This is a basic notice, not legal approval. You are responsible for legal basis, retention and handling requests.")
+    if ask("Approve this notice and activate history? (yes): ").lower()!="yes":sys.exit("Not approved.")
+(work/"config.json").write_text(json.dumps(cfg,ensure_ascii=False),encoding="utf-8")
+for shop,label in [("gagarin","GAGARIN"),("by_minina","Perfume by Minina")]:
+    esc=html.escape
+    page='''<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Обработка данных</title></head><body style="font:16px system-ui;max-width:760px;margin:32px auto;padding:16px;line-height:1.55"><h1>Обработка данных — '''+esc(label)+'''</h1><p>Оператор: '''+esc(cfg["operator"])+'''. Контакт по вопросам обработки данных: '''+esc(cfg["email"])+'''.</p><p>При добровольном согласии на сохранение заказа в личном кабинете магазин обрабатывает подтверждённый Telegram ID, имя и логин Telegram, при указании — телефон и пол, состав, стоимость, дату и статус заявки. Цель — обработка заявок, обслуживание и доступ покупателя к истории заказов и повторному оформлению.</p><p>Без согласия заявка может сохраняться без привязки к профилю; оформить заказ через Telegram можно и без подключения истории. Сохранённые в разделе «Мои ПВЗ Ozon» адреса и телефон остаются на устройстве до удаления пользователем; при оформлении данные доставки передаются продавцу в сообщении Telegram.</p><p>База CRM находится на российском VPS. Доступ к истории предоставляется только после проверки подписи Telegram. Рассылки не включены. Данные не запрашиваются для рекламы.</p><p>Для вопросов о сроках хранения, доступа, исправления, удаления, отзыва согласия и иных обращений свяжитесь с оператором по указанному адресу. Оператор рассматривает обращение в соответствии с применимыми требованиями законодательства.</p><p>Версия: '''+esc(cfg["version"])+'''.</p></body></html>'''
+    (work/(shop+".html")).write_text(page,encoding="utf-8")
+PYCONFIG
+runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d perfume_crm <<'SQL'
+BEGIN;
+CREATE TABLE IF NOT EXISTS crm.store_people (
+ shop text NOT NULL CHECK(shop IN ('gagarin','by_minina')),
+ telegram_id bigint NOT NULL CHECK(telegram_id>0),
+ name text NOT NULL DEFAULT '',
+ username text NOT NULL DEFAULT '',
+ phone text NOT NULL DEFAULT '',
+ gender text NOT NULL DEFAULT '',
+ seen timestamptz NOT NULL DEFAULT now(),
+ contact_consent_at timestamptz,
+ subscription_consent_at timestamptz,
+ sub boolean NOT NULL DEFAULT false,
+ unsub_token text UNIQUE,
+ policy_version text NOT NULL,
+ PRIMARY KEY(shop,telegram_id)
+);
+ALTER TABLE crm.orders ADD COLUMN IF NOT EXISTS person bigint;
+CREATE INDEX IF NOT EXISTS orders_person_history ON crm.orders(shop,person,at DESC) WHERE person IS NOT NULL;
+REVOKE ALL ON crm.store_people FROM PUBLIC;
+GRANT SELECT,INSERT,UPDATE ON crm.store_people TO crm_orders;
+COMMIT;
+SQL
+cat > "$work/history_auth.py" <<'PYAUTH'
+"""Verify Telegram Mini App signatures offline, with a pinned production key."""
+import base64, json, re, time
+from pathlib import Path
+from urllib.parse import parse_qsl
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.exceptions import InvalidSignature
+from auth import AuthError
+
+CONFIG=json.loads(Path("/etc/perfume-crm-history/config.json").read_text())
+PUBLIC_KEY=Ed25519PublicKey.from_public_bytes(bytes.fromhex("e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d"))
+POLICY_VERSION=CONFIG["version"]
+
+def _verify(init, bot_id, key, now):
+    if not isinstance(init,str) or not 1<=len(init)<=16384:
+        raise AuthError("Invalid Telegram data")
+    try:
+        pairs=parse_qsl(init,keep_blank_values=True,strict_parsing=True,max_num_fields=40,encoding="utf-8",errors="strict")
+        fields=dict(pairs)
+        if len(pairs)!=len(fields) or any(not re.fullmatch(r"[a-zA-Z0-9_]+",k) or "\n" in v or "\r" in v for k,v in pairs):
+            raise AuthError("Invalid Telegram fields")
+        sig=fields.pop("signature","")
+        fields.pop("hash",None)
+        if not re.fullmatch(r"[A-Za-z0-9_-]{86}={0,2}",sig):
+            raise AuthError("Missing or invalid Telegram signature")
+        raw=base64.b64decode(sig+"="*((-len(sig))%4),altchars=b"-_",validate=True)
+        if len(raw)!=64:
+            raise AuthError("Invalid signature size")
+        check=str(bot_id)+":WebAppData\n"+"\n".join(k+"="+v for k,v in sorted(fields.items()))
+        key.verify(raw,check.encode("utf-8"))
+        age=now-int(fields["auth_date"])
+        if age < -30 or age > 7200:
+            raise AuthError("Telegram session expired")
+        user=json.loads(fields["user"])
+        if not isinstance(user,dict) or type(user.get("id")) is not int or not 0<user["id"]<2**53:
+            raise AuthError("Invalid identity")
+        if user.get("is_bot") is True:
+            raise AuthError("Invalid identity")
+        return user
+    except (InvalidSignature,ValueError,TypeError,KeyError,UnicodeError,OverflowError):
+        raise AuthError("Invalid Telegram signature") from None
+
+def verified(init,shop):
+    user=_verify(init,CONFIG["bot_ids"][shop],PUBLIC_KEY,time.time())
+    def string(key):
+        value=user.get(key,"")
+        return value if isinstance(value,str) else ""
+    name=" ".join(string(k) for k in ("first_name","last_name")).strip()[:160]
+    return user["id"],name,string("username")[:64]
+
+def selftest():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from urllib.parse import urlencode
+    key=Ed25519PrivateKey.generate()
+    stamp=1800000000
+    fields={"auth_date":str(stamp),"user":json.dumps({"id":12345,"first_name":"Example"},separators=(",",":"))}
+    message="123456:WebAppData\n"+"\n".join(k+"="+v for k,v in sorted(fields.items()))
+    fields["signature"]=base64.urlsafe_b64encode(key.sign(message.encode())).decode().rstrip("=")
+    fields["hash"]="ignored"
+    data=urlencode(fields)
+    assert _verify(data,123456,key.public_key(),stamp)["id"]==12345
+    for init,bot,now in [(data,654321,stamp),(data.replace("12345","54321"),123456,stamp),(data,123456,stamp+7201),(data,123456,stamp-31),(data+"&auth_date=1",123456,stamp)]:
+        try:
+            _verify(init,bot,key.public_key(),now)
+        except AuthError:
+            continue
+        raise AssertionError("Invalid credential accepted")
+    print("Offline signature checks OK")
+if __name__=="__main__":
+    selftest()
+PYAUTH
+cat > "$work/orders.py" <<'PYORDERS'
+"""Live-catalog CRM with offline-verified customer order history."""
+import json
+import re
+import uuid
+import logging
+from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import unquote
+from contextlib import closing
+import psycopg2
+from psycopg2.extras import Json
+from auth import require_admin, AuthError
+from catalog import fetch_catalog
+from history_auth import verified, POLICY_VERSION
+
+SHOPS={"gagarin":"gagarin","minina":"by_minina","by_minina":"by_minina"}
+STATES={"new","confirmed","sent","done","cancelled"}
+ORIGIN="https://vadimskobenko-collab.github.io"
+class Bad(Exception):
+    def __init__(self,status,message):
+        self.status,self.message=status,message
+
+def order_id(value):
+    try:
+        if not isinstance(value,str):
+            raise ValueError()
+        return str(uuid.UUID(value))
+    except ValueError:
+        raise Bad(400,"Invalid order ID")
+
+def sale_flag(p):
+    m=re.search(r"<!--PERFUME_FILTER_META_V1:([^>]*)-->\s*$",p.get("description") or "")
+    if not m:
+        return False
+    try:
+        meta=json.loads(unquote(m[1]))
+        return isinstance(meta,dict) and meta.get("sale") is True
+    except (ValueError,TypeError):
+        return False
+
+def quote(data,catalog):
+    if type(data.get("set")) is not bool or data.get("method") not in ("pickup","ozon"):
+        raise Bad(400,"Invalid order")
+    items=data.get("items")
+    if not isinstance(items,list) or not 1<=len(items)<=100:
+        raise Bad(400,"Invalid items")
+    lines=[]
+    for item in items:
+        if not isinstance(item,dict) or set(item)!={"id","qty"}:
+            raise Bad(400,"Invalid item")
+        if type(item["id"]) not in (str,int) or type(item["qty"]) is not int or not 1<=item["qty"]<=1000:
+            raise Bad(400,"Invalid quantity")
+        p=catalog.get(str(item["id"]))
+        if p is None:
+            raise Bad(400,"Unknown product")
+        pack=(p.get("category") or "").strip().casefold()=="подарочная упаковка"
+        price=Decimal(str(p["price_per_ml"]))
+        if not price.is_finite() or price<0:
+            raise Bad(400,"Invalid catalog price")
+        lines.append((str(item["id"]),item["qty"],p["name"],pack,price,sale_flag(p) and not pack))
+    volume=sum(q for _,q,_,pack,_,_ in lines if not pack)
+    if data["set"]:
+        if len(lines)!=3 or any(q!=10 or pack for _,q,_,pack,_,_ in lines):
+            raise Bad(400,"Invalid gift set")
+        if data.get("box") not in ("Красный","Чёрный","Болотный") or data.get("bottle") not in ("Белый","Чёрный","Серебро"):
+            raise Bad(400,"Invalid gift set colors")
+        total=Decimal(4900)
+    else:
+        if len({i for i,*_ in lines})!=len(lines):
+            raise Bad(400,"Duplicate product")
+        total=sum((q*(Decimal(100) if sale or (volume>=100 and not pack and price==150) else price) for _,q,_,pack,price,sale in lines), Decimal(0))
+    amount=data.get("amount")
+    if type(amount) not in (int,float) or not Decimal(str(amount)).is_finite() or Decimal(str(amount))!=total:
+        raise Bad(409,"Catalog price mismatch")
+    if total!=total.quantize(Decimal("0.01")) or not 0<total<=10000000:
+        raise Bad(400,"Invalid total")
+    detail=", ".join(f"{name}: {q} {'pcs' if pack else 'ml'}" for _,q,name,pack,_,_ in lines)
+    if data["set"]:
+        detail+="; set: "+data["box"]+"/"+data["bottle"]
+    return total,detail
+
+def dispatch(data,header):
+    if not isinstance(data,dict):
+        raise Bad(400,"Invalid request")
+    action=data.get("action")
+    shop=SHOPS.get(data.get("shop")) if isinstance(data.get("shop"),str) else None
+    if not shop:
+        raise Bad(400,"Unknown store")
+    if action=="config":
+        if set(data)!={"action","shop"}:
+            raise Bad(400,"Invalid configuration request")
+        return {"bot":True,"mail":False,"policy":"https://perfume-crm.duckdns.org/policy/"+shop,"orders":True,"contacts":True,"history":True}
+    if action in ("dashboard","state"):
+        try:
+            require_admin(header)
+        except AuthError:
+            raise Bad(401,"Unauthorized") from None
+    allowed={
+        "order":{"action","shop","id","items","amount","method","set","box","bottle","init","accept","phone","name","gender"},
+        "identity":{"action","shop","init"},
+        "history":{"action","shop","init"},
+        "dashboard":{"action","shop"},
+        "state":{"action","shop","id","state","previous"}
+    }
+    if not isinstance(action,str) or action not in allowed:
+        raise Bad(403,"Action disabled")
+    if set(data)-allowed[action]:
+        raise Bad(400,"Personal data or unknown fields rejected")
+    if action in ("identity","history"):
+        try:
+            uid,_,_=verified(data.get("init"),shop)
+        except AuthError:
+            raise Bad(401,"Reopen Telegram Mini App") from None
+        if action=="identity":
+            return {"ok":True}
+        with closing(psycopg2.connect(dbname="perfume_crm",connect_timeout=3)) as conn:
+            with conn,conn.cursor() as cur:
+                cur.execute("SELECT id::text,at,amount,detail,state,payload FROM crm.orders WHERE shop=%s AND person=%s ORDER BY at DESC LIMIT 101",(shop,uid))
+                rows=cur.fetchall()
+                orders=[]
+                for oid,at,amount,detail,state,payload in rows[:100]:
+                    item={k:payload[k] for k in ("items","method","set","box","bottle") if k in payload}
+                    item.update(id=oid,at=int(at.timestamp()*1000),amount=float(amount),detail=detail,state=state)
+                    orders.append(item)
+                return {"orders":orders,"truncated":len(rows)>100}
+    if action=="order":
+        oid=order_id(data.get("id"))
+        uid=None
+        if data.get("accept") is True:
+            try:
+                uid,name,username=verified(data.get("init"),shop)
+            except AuthError:
+                raise Bad(401,"Reopen Telegram Mini App") from None
+            phone=data.get("phone","")
+            gender=data.get("gender","")
+            if not isinstance(phone,str) or (phone and not re.fullmatch(r"7\d{10}",phone)) or not isinstance(gender,str) or gender not in ("","М","Ж"):
+                raise Bad(400,"Invalid contact details")
+        elif set(data)&{"accept","init","phone","name","gender"}:
+            raise Bad(400,"Consent required")
+        try:
+            products=fetch_catalog()
+        except Exception:
+            raise Bad(503,"Catalog unavailable") from None
+        amount,detail=quote(data,products)
+        payload={k:data[k] for k in ("items","method","set","box","bottle") if k in data}
+        with closing(psycopg2.connect(dbname="perfume_crm",connect_timeout=3)) as conn:
+            with conn,conn.cursor() as cur:
+                cur.execute("INSERT INTO crm.orders(id,shop,amount,detail,payload,person) VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(id) DO NOTHING",(oid,shop,amount,detail,Json(payload),uid))
+                cur.execute("SELECT shop,amount,payload,person,state FROM crm.orders WHERE id=%s",(oid,))
+                row=cur.fetchone()
+                if not row or row[:4]!=(shop,amount,payload,uid):
+                    raise Bad(409,"Conflicting order ID")
+                if uid is not None:
+                    cur.execute("""INSERT INTO crm.store_people(shop,telegram_id,name,username,phone,gender,contact_consent_at,policy_version)
+                      VALUES(%s,%s,%s,%s,%s,%s,now(),%s)
+                      ON CONFLICT(shop,telegram_id) DO UPDATE SET
+                      name=EXCLUDED.name,username=EXCLUDED.username,seen=now(),
+                      phone=CASE WHEN EXCLUDED.phone<>'' THEN EXCLUDED.phone ELSE crm.store_people.phone END,
+                      gender=CASE WHEN EXCLUDED.gender<>'' THEN EXCLUDED.gender ELSE crm.store_people.gender END,
+                      contact_consent_at=now(),policy_version=EXCLUDED.policy_version""",
+                      (shop,uid,name,username,phone,gender,POLICY_VERSION))
+        return {"id":oid,"state":row[4]}
+    with closing(psycopg2.connect(dbname="perfume_crm",connect_timeout=3)) as conn:
+        with conn,conn.cursor() as cur:
+            if action=="state":
+                oid=order_id(data.get("id"))
+                state,previous=data.get("state"),data.get("previous")
+                if not isinstance(state,str) or not isinstance(previous,str) or state not in STATES or previous not in STATES:
+                    raise Bad(400,"Invalid state")
+                cur.execute("UPDATE crm.orders SET state=%s WHERE shop=%s AND id=%s AND state=%s",(state,shop,oid,previous))
+                if cur.rowcount!=1:
+                    raise Bad(409,"Order not found or changed")
+                return {"id":oid,"state":state}
+            cur.execute("SELECT id::text,at,amount,detail,state,person FROM crm.orders WHERE shop=%s ORDER BY at DESC LIMIT 1000",(shop,))
+            orders=[{"id":i,"at":int(at.timestamp()*1000),"amount":float(a),"detail":d,"state":s,"person":str(p) if p else None} for i,at,a,d,s,p in cur.fetchall()]
+            cur.execute("SELECT telegram_id,name,username,phone,gender,seen FROM crm.store_people WHERE shop=%s ORDER BY seen DESC LIMIT 10000",(shop,))
+            people=[{"id":str(i),"name":n,"username":u,"phone":p,"gender":g,"sub":False,"seen":int(t.timestamp()*1000)} for i,n,u,p,g,t in cur.fetchall()]
+            return {"people":people,"orders":orders,"jobs":[],"mail":False}
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+    def reply(self,status,result=None):
+        body=json.dumps(result,ensure_ascii=False).encode() if result is not None else b""
+        self.send_response(status)
+        if self.headers.get("Origin")==ORIGIN:
+            self.send_header("Access-Control-Allow-Origin",ORIGIN)
+            self.send_header("Vary","Origin")
+            self.send_header("Access-Control-Allow-Methods","POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers","Content-Type, Authorization")
+        self.send_header("Content-Type","application/json; charset=utf-8")
+        self.send_header("Cache-Control","no-store")
+        self.send_header("Content-Length",str(len(body)))
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
+    def do_OPTIONS(self):
+        if self.path!="/api" or self.headers.get("Origin")!=ORIGIN:
+            return self.reply(403,{"error":"Forbidden"})
+        self.reply(204)
+    def do_GET(self):
+        if self.path=="/health":
+            return self.reply(200,{"status":"ok","orders":True,"contacts":True,"history":True})
+        self.reply(404,{"error":"Not found"})
+    def do_POST(self):
+        if self.path!="/api":
+            return self.reply(404,{"error":"Not found"})
+        origin=self.headers.get("Origin")
+        if origin!=ORIGIN:
+            return self.reply(403,{"error":"Forbidden"})
+        if self.headers.get_content_type()!="application/json":
+            return self.reply(415,{"error":"JSON required"})
+        try:
+            self.connection.settimeout(8)
+            n=int(self.headers.get("Content-Length","0"))
+            if not 0<n<=32768:
+                raise Bad(400,"Invalid size")
+            result=dispatch(json.loads(self.rfile.read(n)),self.headers.get("Authorization",""))
+            self.reply(200,result)
+        except Bad as e:
+            self.reply(e.status,{"error":e.message})
+        except (ValueError,TypeError,UnicodeError,TimeoutError):
+            self.reply(400,{"error":"Invalid request"})
+        except Exception:
+            logging.error("CRM request failed")
+            self.reply(500,{"error":"Internal error"})
+
+if __name__=="__main__":
+    HTTPServer(("127.0.0.1",8768),Handler).serve_forever()
+PYORDERS
+python3 -m py_compile "$work/history_auth.py" "$work/orders.py"
+python3 - "$conf" "$work/nginx.conf" <<'PYNGINX'
+import sys
+from pathlib import Path
+src=Path(sys.argv[1]).read_text()
+marker="    location / { return 404; }"
+if "# perfume-history-policy" not in src:
+    if src.count(marker)!=1:sys.exit("Unexpected Nginx routing; no changes made")
+    src=src.replace(marker,"    # perfume-history-policy\n    location = /policy/gagarin { alias /etc/perfume-crm-history/public/gagarin.html; default_type text/html; charset utf-8; }\n    location = /policy/by_minina { alias /etc/perfume-crm-history/public/by_minina.html; default_type text/html; charset utf-8; }\n"+marker)
+Path(sys.argv[2]).write_text(src)
+PYNGINX
+changed=1
+install -d -m 0755 "$cfg" "$cfg/public"
+install -o root -g crm_orders -m 0640 "$work/config.json" "$cfg/config.json"
+install -m 0644 "$work/gagarin.html" "$cfg/public/gagarin.html"
+install -m 0644 "$work/by_minina.html" "$cfg/public/by_minina.html"
+install -m 0644 "$work/history_auth.py" "$app/history_auth.py"
+install -m 0644 "$work/orders.py" "$app/orders.py"
+install -m 0644 "$work/nginx.conf" "$conf"
+runuser -u crm_orders -- python3 "$app/history_auth.py"
+nginx -t
+systemctl restart perfume-crm-orders.service
+systemctl reload nginx
+url="https://$domain/api"
+request(){
+  curl --noproxy '*' -sS --max-time 8 --resolve "$domain:443:127.0.0.1" -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Content-Type: application/json' --data "$1" "$url"
+}
+ready=0
+for attempt in $(seq 1 10); do
+    if request '{"action":"config","shop":"gagarin"}' 2>/dev/null | python3 -c 'import json,sys; v=json.load(sys.stdin); assert v["history"] is True and v["contacts"] is True and v["mail"] is False' 2>/dev/null; then ready=1;break;fi
+    sleep 2
+done
+[[ "$ready" == 1 ]]
+for shop in gagarin by_minina; do
+    curl --noproxy '*' -fsS --max-time 8 --resolve "$domain:443:127.0.0.1" "https://$domain/policy/$shop" >/dev/null
+    code=$(curl --noproxy '*' -sS --max-time 8 --resolve "$domain:443:127.0.0.1" -o /dev/null -w '%{http_code}' -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Content-Type: application/json' --data "{\"action\":\"history\",\"shop\":\"$shop\",\"init\":\"fake\"}" "$url")
+    [[ "$code" == 401 ]]
+done
+changed=0
+echo "CRM HISTORY CONNECTED OK"
+echo "Offline Telegram verification and consent-based history enabled. No real requests or campaigns created."
+echo "Older anonymous orders unchanged. Backup: $backup"
