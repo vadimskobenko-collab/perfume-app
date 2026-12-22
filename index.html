@@ -882,7 +882,7 @@ function pcOpenCancel(order){
   $('pcCancelForm').reset();
   $('pcCancelOtherLabel').hidden=true;$('pcCancelOther').required=false;
   $('pcCancelStatus').hidden=true;$('pcCancelStatus').textContent='';
-  $('pcCancelOrderNo').textContent='Заявка № '+String(order.id).slice(0,8).toUpperCase();
+  $('pcCancelOrderNo').textContent='Заказ № '+String(order.orderNo||String(order.id).slice(0,8).toUpperCase());
   if(!$('pcCancelDialog').open)$('pcCancelDialog').showModal();
 }
 function pcCloseCancel(){if(!pcCancelBusy){$('pcCancelDialog').close();pcCancelTarget=null}}
@@ -951,7 +951,7 @@ function pcRecordOrder(id,data){
 let pcHistoryLoading=false,pcHistoryLast=0,pcHistoryFailed=false,pcOrderNotice='';
 function pcMarkRecorded(id,result,linked){
   const row=pcLocalOrders.find(x=>x.id===id);
-  if(row){row.recorded=true;pcWrite(pcOrdersKey,pcLocalOrders)}
+  if(row){row.recorded=true;if(result?.orderNo)row.orderNo=result.orderNo;pcWrite(pcOrdersKey,pcLocalOrders)}
   if(linked&&result?.id===id){
     pcOrderNotice='';
     if($('pcDialog').open&&pcTab==='orders')pcRefreshHistory();
@@ -1031,7 +1031,7 @@ function pcDrawOrders(list){
     const card=pcMake('article','pc-order'),head=pcMake('div','pc-order-head');
     const status=pcMake('span','pc-order-status',states[o.state]||'Статус уточняется');
     status.dataset.state=o.state;
-    head.append(pcMake('strong','', '№ '+String(o.id).slice(0,8).toUpperCase()),status);
+    head.append(pcMake('strong','', '№ '+String(o.orderNo||String(o.id).slice(0,8).toUpperCase())),status);
     const date=pcMake('p','pc-small',new Date(o.at).toLocaleString('ru-RU')+' · '+(o.method==='ozon'?'ПВЗ Ozon':'Самовывоз'));
     const detail=o.detail||o.items.map(x=>(x.name||'Аромат')+' — '+x.qty+(x.pack?' шт.':' мл')).join('\n');
     card.append(head,date,pcMake('div','pc-order-copy',detail),pcMake('div','pc-order-total',Number(o.amount).toLocaleString('ru-RU')+' ₽'));
@@ -2281,22 +2281,21 @@ $('checkoutForm').addEventListener('submit',async e=>{
     message+='\n💬 Комментарий к заказу:\n'+comment+'\n';
   }
   if(method==='ozon'&&$('pcRememberPoint').checked)pcSavePoint(city,address,phone);
-  if(checkoutPromo){
-    promoSubmitting=true;
-    const submit=form.querySelector('button[type="submit"]');
-    submit.disabled=true;submit.textContent='Подтверждаем заказ…';form.inert=true;
-    try{message+=await saveRequest(sum,method,phone,checkoutPromo)}
-    catch(error){
-      $('checkoutError').textContent=error.status===409?'Цена или состав заказа изменились. Проверьте промокод ещё раз.':'Не удалось подтвердить цену заказа. Попробуйте снова.';
-      $('checkoutError').hidden=false;return;
-    }finally{promoSubmitting=false;form.inert=false;submit.disabled=false;submit.textContent='Подтвердить заказ →'}
-  }else{try{message+=saveRequest(sum,method,phone)}catch{}}
+  promoSubmitting=true;
+  const submit=form.querySelector('button[type="submit"]');
+  submit.disabled=true;submit.textContent='Подтверждаем заказ…';form.inert=true;
+  try{
+    const number=await saveRequest(sum,method,phone,checkoutPromo);
+    message='Заказ № '+number+'\n\n'+message;
+  }catch(error){
+    $('checkoutError').textContent=error.status===409?'Цена или состав заказа изменились. Проверьте заказ ещё раз.':error.status===401?'Откройте магазин заново через Telegram и повторите заказ.':'Не удалось зарегистрировать заказ. Попробуйте ещё раз.';
+    $('checkoutError').hidden=false;return;
+  }finally{promoSubmitting=false;form.inert=false;submit.disabled=false;submit.textContent='Подтвердить заказ →'}
   const link='https://t.me/'+ORDER_CHAT+'?text='+encodeURIComponent(message);
   logWeek('checkout',setOrder?Array.from(new Set(setOrder.items)):products.filter(p=>cart[p.id]>0));
   closeCheckout();
   if(tg&&typeof tg.openTelegramLink==='function')tg.openTelegramLink(link);
-  else if(checkoutPromo)window.location.href=link;
-  else window.open(link,'_blank');
+  else window.location.href=link;
   haptic('heavy');
 });
 
@@ -2337,19 +2336,18 @@ async function contactApi(action,extra={}){
  const r=await fetch(crmBase+'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shop:crmShop,action,...extra}),keepalive:true,referrerPolicy:'no-referrer'});
  const data=await r.json();if(!r.ok){const e=new Error(data.error||'Нет подключения');e.status=r.status;throw e}return data;
 }
-function saveRequest(sum,method,phone,promo=''){
+async function saveRequest(sum,method,phone,promo=''){
  const items=setOrder?setOrder.items.map(p=>({id:p.id,qty:10})):products.filter(p=>cart[p.id]>0).map(p=>({id:p.id,qty:cart[p.id]}));
  const data={set:!!setOrder,items,amount:sum,method};
  if(promo)data.promo=promo;
  if(setOrder)Object.assign(data,{box:choices.box,bottle:choices.bottle});
  const sig=JSON.stringify([data,!!(crmInfo?.accountConsent&&pcAccountActive)]),now=Date.now();
- if(sig!==crmLast||now-crmLastAt>90000){
+ if(sig!==crmLast||!crmId){
   crmLast=sig;crmLastAt=now;crmId=crypto.randomUUID();
   countShop('checkout');
   if(!crmOrdered&&crmCart){crmOrdered=true;countShop('cart_checkout')}
  }
- pcRecordOrder(crmId,data);
- if(!crmConfigured||!crmReady){if(promo)throw Error('Promo server unavailable');return ''}
+ if(!crmConfigured)throw Error('Order server unavailable');
  if(crmInfo?.accountConsent&&pcAccountActive&&tg?.initData){
   data.init=tg.initData;
   const digits=String(method==='ozon'?phone:'').replace(/\D/g,'').replace(/^8/,'7');
@@ -2359,20 +2357,16 @@ function saveRequest(sum,method,phone,promo=''){
  const request={...data,id:crmIdForRequest};
  const linked=!!request.init;
  const save=()=>contactApi('order',request);
- const pending=save().catch(error=>{
-  // Retry only transient failures, with the original idempotent order ID.
+ const result=await save().catch(error=>{
   if(!error.status||error.status>=500)return save();
   throw error;
- }).then(result=>{if(result.id!==crmIdForRequest)throw Error('Order not confirmed');pcMarkRecorded(crmIdForRequest,result,linked);return 'Заявка № '+crmIdForRequest.slice(0,8).toUpperCase()+'\n'});
- if(promo)return pending;
- pending.catch(error=>{
-  if(linked){
-   pcOrderNotice='Не удалось сохранить заявку в истории заказов. Уточните её статус в магазине по номеру заявки.';
-   if($('pcDialog').open&&pcTab==='orders')pcDraw();
-  }
-  console.warn('Order history save failed; Telegram checkout remains available.');
  });
- return 'Заявка № '+crmId.slice(0,8).toUpperCase()+'\n';
+ if(result.id!==crmIdForRequest)throw Error('Order not confirmed');
+ const number=typeof result.orderNo==='string'&&/^\d{6,}$/.test(result.orderNo)?result.orderNo:crmIdForRequest.slice(0,8).toUpperCase();
+ pcRecordOrder(crmIdForRequest,data);
+ pcMarkRecorded(crmIdForRequest,result,linked);
+ crmLast='';crmId='';
+ return number;
 }
 async function prepareContacts(){
  if(!crmConfigured)return;
