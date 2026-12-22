@@ -613,14 +613,15 @@ function draw(){
  const filtered=orders.filter(o=>stateFilter==='all'||o.state===stateFilter);
  const rows=filtered.map(o=>{
  const p=people.get(o.person),row=[o.id.slice(0,8).toUpperCase(),stamp(o.at),p?[p.name,p.username,p.phone].join(' '):'Без контактов',o.detail,fmt(o.amount)];
- if(!matches(row))return null;
+ const cancellation=o.state==='cancelled'&&o.cancelReason?String(o.cancelReason):'';
+ if(!matches([...row,statuses[o.state]||'',cancellation]))return null;
  const sel=el('select');sel.className='order-status';sel.setAttribute('aria-label','Статус заявки '+o.id.slice(0,8).toUpperCase());for(const [value,title] of Object.entries(statuses))sel.add(new Option(title,value));sel.value=o.state;sel.dataset.state=o.state;
  const source=shop;
  sel.onchange=async()=>{sel.disabled=true;sel.dataset.state=sel.value;try{await api('state',{id:o.id,state:sel.value,previous:o.state},source);if(shop===source)await loadCRM()}catch(e){sel.value=o.state;sel.dataset.state=o.state;alert(e.message)}finally{sel.disabled=false}};
- return [...row,sel]
+ return [...row,sel,cancellation||'—']
  }).filter(Boolean);
  $('crmStatusCount').textContent='Показано '+rows.length+' из '+orders.length;
- table(['Номер','Дата','Клиент','Состав','Сумма','Статус'],rows)
+ table(['Номер','Дата','Клиент','Состав','Сумма','Статус','Причина отмены'],rows)
  }else{
  const codes={sent:'Принято Telegram',waiting:'В очереди',sending:'Отправляется',error:'Ошибка',unknown:'Неизвестно',skipped:'Пропущено'};
  table(['Дата','Сообщение','Результат','Количество'],crm.jobs.filter(j=>day(j.at)>=start).map(j=>[stamp(j.at),j.body,codes[j.state],j.n]))
