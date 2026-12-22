@@ -526,7 +526,7 @@ async function importOldCatalog(){
   finally{btn.disabled=false;btn.textContent=old}
 }
 (()=>{
-const base='CRM_ENDPOINT',configured=base.startsWith('https://'),$=id=>document.getElementById(id);
+const base='https://perfume-crm.duckdns.org',configured=base.startsWith('https://'),$=id=>document.getElementById(id);
 const root=$('insights'),shops={gagarin:'GAGARIN',minina:'Perfume by Minina'},statuses={new:'Новый',confirmed:'Подтверждён',sent:'Отправлен',done:'Выполнен',cancelled:'Отменён'};
 let shop='gagarin',tab=0,version=0,stats=[],crm=null,shown=[],busy=false;
 const fmt=n=>n.toLocaleString('ru-RU')+' ₽',stamp=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),day=t=>new Date(t+10800000).toISOString().slice(0,10);
