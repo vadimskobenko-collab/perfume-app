@@ -1034,7 +1034,7 @@ function pcDrawOrders(list){
   if(pcOrderNotice)list.append(pcMake('p','pc-history-note',pcOrderNotice));
   const rows=pcRemoteOrders.map(x=>({...x,remote:true})).sort((a,b)=>b.at-a.at);
   if(!rows.length){list.append(pcMake('div','pc-empty',pcHistoryLoading?'Загружаем заказы…':pcHistoryFailed?'Попробуйте обновить историю.':'Пока нет заказов в личном кабинете.'));return}
-  const states={new:'Новый',confirmed:'Подтверждён',sent:'В пути',done:'Выполнен',cancelled:'Отменён'};
+  const states={new:'Новый',confirmed:'Подтверждён',assembling:'Собирается',ready:'Готов к выдаче',sent:'В пути',done:'Выполнен',cancelled:'Отменён'};
   for(const o of rows){
     const card=pcMake('article','pc-order'),head=pcMake('div','pc-order-head');
     const status=pcMake('span','pc-order-status',states[o.state]||'Статус уточняется');
