@@ -82,7 +82,7 @@ ALTER TABLE crm.orders ADD COLUMN IF NOT EXISTS order_no bigint CHECK (order_no>
 CREATE UNIQUE INDEX IF NOT EXISTS orders_unique_number ON crm.orders(order_no);
 CREATE TABLE IF NOT EXISTS crm.order_number_counter (singleton boolean PRIMARY KEY CHECK(singleton), next_no bigint NOT NULL CHECK(next_no>0));
 INSERT INTO crm.order_number_counter(singleton,next_no)
- SELECT true,COALESCE(MAX(order_no),0)+1 FROM crm.orders ON CONFLICT(singleton) DO NOTHING;
+ SELECT true,COALESCE(MAX(order_no),0)+1 FROM crm.orders WHERE true ON CONFLICT(singleton) DO NOTHING;
 REVOKE ALL ON crm.order_number_counter FROM PUBLIC;
 GRANT SELECT,UPDATE ON crm.order_number_counter TO crm_orders;
 CREATE TABLE IF NOT EXISTS crm.order_reset_once_v1 (singleton boolean PRIMARY KEY CHECK(singleton), completed_at timestamptz NOT NULL DEFAULT now());
@@ -598,7 +598,7 @@ runuser -u postgres -- pg_dump -Fc perfume_crm > "$backup/before-reset.dump"
 pg_restore -l "$backup/before-reset.dump" >/dev/null
 runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d perfume_crm <<'SQLRESET'
 BEGIN;
-LOCK TABLE crm.order_number_counter IN SHARE ROW EXCLUSIVE MODE;
+SELECT next_no FROM crm.order_number_counter WHERE singleton=true FOR UPDATE;
 LOCK TABLE crm.orders IN SHARE ROW EXCLUSIVE MODE;
 DO $
 DECLARE removed bigint;
