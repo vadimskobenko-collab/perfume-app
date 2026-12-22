@@ -477,7 +477,14 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
 .pc-account-row .pc-entry{flex:1;min-width:0;width:auto;margin:0}
 .pc-account-row .pc-entry-main{min-width:0}
 .pc-account-row .pc-entry small{white-space:normal}
+#pcInboxSlot{position:relative;flex:0 0 44px;width:44px;height:44px}
+#pcInboxSlot:has(#pcInboxOpen[hidden]){display:none}
 #pcInboxOpen.favorite-toggle{position:relative;inset:auto;z-index:auto;flex:none;width:44px;height:44px}
+#pcInboxOpen.favorite-toggle.is-docked{position:fixed;top:calc(max(env(safe-area-inset-top,0px),var(--inbox-safe-top,0px)) + 9px);right:max(14px,calc((100% - 1120px)/2 + 14px),calc(env(safe-area-inset-right,0px) + 14px));left:auto;bottom:auto;z-index:25;box-shadow:0 3px 14px #211b1114;background:var(--card)}
+body.inbox-docked .controls{top:max(env(safe-area-inset-top,0px),var(--inbox-safe-top,0px))}
+body.inbox-docked .controls .search-wrap{margin-right:56px}
+body.inbox-docked .controls #saleExit{max-width:calc(100% - 56px)}
+@media(prefers-reduced-motion:no-preference){#pcInboxOpen.favorite-toggle.is-docked{animation:inbox-dock-in .18s ease-out}@keyframes inbox-dock-in{from{opacity:.72}to{opacity:1}}}
 #pcInboxOpen[hidden],#pcInboxCount[hidden]{display:none!important}
 #pcInboxCount{position:absolute;top:-3px;right:-4px;display:grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border:1px solid var(--card);border-radius:20px;background:var(--gold-dark);color:#fff;font-size:10px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 #pcInboxDialog{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,520px);max-width:100%;max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;background:var(--paper);color:var(--ink);padding:0 0 calc(16px + env(safe-area-inset-bottom));box-shadow:0 -12px 56px #0002}
@@ -545,7 +552,7 @@ body:has(#pcInboxDialog[open]){overflow:hidden}
 <div class="pc-account-row"><button type="button" class="pc-entry" id="pcOpen" aria-haspopup="dialog">
   <span class="pc-entry-main"><span class="pc-entry-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a7.5 7.5 0 0 1 15 0V20"/></svg></span><span><strong>Личный кабинет</strong><small id="pcEntryCaption">Избранное и заказы</small></span></span><span class="pc-entry-arrow" aria-hidden="true">›</span>
 </button>
-<button type="button" class="favorite-toggle" id="pcInboxOpen" hidden aria-haspopup="dialog" aria-label="Уведомления"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg><span id="pcInboxCount" hidden aria-live="polite"></span></button></div>
+<span id="pcInboxSlot"><button type="button" class="favorite-toggle" id="pcInboxOpen" hidden aria-haspopup="dialog" aria-label="Уведомления"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg><span id="pcInboxCount" hidden aria-live="polite"></span></button></span></div>
 <dialog id="pcInboxDialog" aria-labelledby="pcInboxTitle">
  <div class="pc-inbox-top"><div class="pc-inbox-grip" aria-hidden="true"></div><div class="pc-inbox-heading"><h2 id="pcInboxTitle">Уведомления</h2><div class="pc-inbox-head-actions"><button type="button" id="pcInboxSound" class="pc-inbox-icon" aria-label="Включить звук"></button><button class="pc-close" id="pcInboxClose" type="button" aria-label="Закрыть">×</button></div></div><div class="pc-inbox-toolbar"><span class="pc-small" id="pcInboxSummary"></span><button type="button" id="pcInboxRead">Прочитать все</button></div></div>
  <p id="pcInboxStatus" class="pc-small" role="status"></p><div id="pcInboxList"></div></dialog>
@@ -1234,8 +1241,36 @@ const inboxBell='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const inboxSvg=path=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';
 let inboxRendered='',inboxPendingRead=new Set(),inboxTargetOrder=null;
 function inboxAvailable(){return !!(pcAccountActive&&crmInfo?.inbox&&tg?.initData)}
+let inboxDockFrame=0;
+function inboxSafeTop(){
+ const safe=tg?.isFullscreen?Math.max(0,Number(tg.safeAreaInset?.top)||0)+Math.max(0,Number(tg.contentSafeAreaInset?.top)||0):0;
+ document.documentElement.style.setProperty('--inbox-safe-top',safe+'px');
+}
+function inboxDockUpdate(){
+ inboxDockFrame=0;
+ const button=$('pcInboxOpen'),slot=$('pcInboxSlot');
+ const available=!button.hidden&&inboxAvailable();
+ const envTop=parseFloat(getComputedStyle(document.querySelector('.store-banner-wrap')).paddingTop)||0;
+ const telegramTop=tg?.isFullscreen?Math.max(0,Number(tg.safeAreaInset?.top)||0)+Math.max(0,Number(tg.contentSafeAreaInset?.top)||0):0;
+ const top=Math.max(envTop,telegramTop)+9;
+ const docked=available&&slot.getBoundingClientRect().top<=top;
+ button.classList.toggle('is-docked',docked);
+ document.body.classList.toggle('inbox-docked',docked);
+}
+function inboxScheduleDock(){
+ if(!inboxDockFrame)inboxDockFrame=requestAnimationFrame(inboxDockUpdate);
+}
+function inboxDockInit(){
+ inboxSafeTop();
+ window.addEventListener('scroll',inboxScheduleDock,{passive:true});
+ window.addEventListener('resize',inboxScheduleDock,{passive:true});
+ if(window.ResizeObserver){const observer=new ResizeObserver(inboxScheduleDock);observer.observe($('pcInboxSlot'));observer.observe(document.querySelector('.pc-account-row'))}
+ const changed=()=>{inboxSafeTop();inboxScheduleDock()};
+ for(const event of ['safeAreaChanged','contentSafeAreaChanged','fullscreenChanged','viewportChanged']){try{tg?.onEvent?.(event,changed)}catch{}}
+ inboxScheduleDock();
+}
 function inboxDraw(){
- const visible=inboxAvailable(),button=$('pcInboxOpen');button.hidden=!visible;
+ const visible=inboxAvailable(),button=$('pcInboxOpen');button.hidden=!visible;inboxScheduleDock();
  if(!visible){if($('pcInboxDialog').open)$('pcInboxDialog').close();inboxRendered='';return}
  const unread=inboxItems.filter(i=>!i.read).length,badge=$('pcInboxCount');
  badge.textContent=unread>99?'99+':String(unread);badge.hidden=!unread;
@@ -1273,6 +1308,7 @@ async function inboxRefresh(ids=null){
  finally{inboxBusy=false;inboxDraw();if(inboxPendingRead.size&&inboxAvailable())inboxRefresh()}
 }
 function pcInit(){
+ inboxDockInit();
  inboxSoundEnabled=setupNoticeSound($('pcInboxSound'),favoriteKey+'.inboxSound');
  $('pcInboxOpen').onclick=()=>{haptic('light');inboxRendered='';$('pcInboxDialog').showModal();inboxDraw();inboxRefresh()};
  $('pcInboxClose').onclick=()=>$('pcInboxDialog').close();
