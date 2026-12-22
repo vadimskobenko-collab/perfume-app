@@ -98,8 +98,8 @@ window.initBannerPanel=function(options){
    });
  }
  async function load(next){
-   if(busy)return;
-   if(dirty&&!confirm('Отменить неопубликованные изменения в '+shops[shop]+'?'))return;
+   if(busy||dialog.open)return false;
+   if(dirty&&!confirm('Отменить неопубликованные изменения в '+shops[shop]+'?'))return false;
    const epoch=++gen;dispose();shop=next;busy=true;toolbar();info('Загружаем баннеры…');
    try{
      const [q,p]=await Promise.all([
@@ -116,6 +116,7 @@ window.initBannerPanel=function(options){
    }catch{
      if(epoch===gen)info('Не удалось получить баннеры. Проверь подключение и нажми «Обновить».',true);
    }finally{if(epoch===gen){busy=false;toolbar()}}
+   return epoch===gen;
  }
  function showTarget(){
    const link=$('bnAction').value==='url';
@@ -263,4 +264,12 @@ window.initBannerPanel=function(options){
    if(!session||session.user?.id!==admin){gen++;busy=false;root.open=false;dispose();shop=initial;info('');toolbar()}
  });
  toolbar();
+ return {
+   async selectShop(next){
+     if(!Object.hasOwn(shops,next)||busy||dialog.open)return false;
+     if(next===shop)return true;
+     if(!root.open&&version===null&&!dirty){shop=next;toolbar();return true}
+     return await load(next)===true;
+   }
+ };
 };
