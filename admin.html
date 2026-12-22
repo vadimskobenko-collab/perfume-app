@@ -787,7 +787,7 @@ function draw(){
  const stateFilter=$('crmStatusFilter').value;
  const filtered=orders.filter(o=>stateFilter==='all'||o.state===stateFilter);
  const rows=filtered.map(o=>{
- const p=people.get(o.person),row=[(o.orderNo||o.id.slice(0,8).toUpperCase()),stamp(o.at),p?[p.name,p.username,p.phone].join(' '):'Без контактов',o.detail,fmt(o.amount)];
+ const p=people.get(o.person),row=[(o.orderNo||o.id.slice(0,8).toUpperCase()),stamp(o.at),p?[p.name,p.username].filter(Boolean).join(' '):'Без профиля',o.phone?'+'+o.phone:p?.phone?'+'+p.phone:'—',o.detail,fmt(o.amount)];
  const cancellation=o.state==='cancelled'&&o.cancelReason?String(o.cancelReason):'';
  if(!matches([...row,statuses[o.state]||'',cancellation]))return null;
  const sel=el('select');sel.className='order-status';sel.setAttribute('aria-label','Статус заявки '+(o.orderNo||o.id.slice(0,8).toUpperCase()));for(const [value,title] of Object.entries(statuses))sel.add(new Option(title,value));sel.value=o.state;sel.dataset.state=o.state;
@@ -804,7 +804,7 @@ function draw(){
  return [...row,sel,cancellation||'—']
  }).filter(Boolean);
  $('crmStatusCount').textContent='Показано '+rows.length+' из '+orders.length;
- table(['Номер','Дата','Клиент','Состав','Сумма','Статус','Причина отмены'],rows)
+ table(['Номер','Дата','Клиент','Телефон','Состав','Сумма','Статус','Причина отмены'],rows)
  }else{
  const codes={sent:'Принято Telegram',waiting:'В очереди',sending:'Отправляется',error:'Ошибка',unknown:'Неизвестно',skipped:'Пропущено'};
  table(['Дата','Сообщение','Результат','Количество'],crm.jobs.filter(j=>day(j.at)>=start&&day(j.at)<=range.end).map(j=>[stamp(j.at),j.body,codes[j.state],j.n]))
