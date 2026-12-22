@@ -416,6 +416,11 @@ body .bn-off,body .bn-custom>svg,#bannerSet.bn-off,#buildSet.bn-off,#saleButton.
 .pc-content{padding:16px 16px 20px}.pc-intro{margin:0 0 14px;font-size:12px;color:var(--muted);line-height:1.6}.pc-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.pc-tab{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:8px;font-size:12px;font-weight:800}.pc-tab[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}.pc-count{font-size:10px;font-weight:600;opacity:.8}.pc-list{display:grid;gap:9px}.pc-item{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--card);min-width:0}.pc-product{display:flex;align-items:center;gap:12px;flex:1;min-width:0;border:0;background:transparent;color:var(--ink);text-align:left;padding:0}.pc-photo{display:grid;place-items:center;width:64px;height:76px;flex:none;border-radius:9px;background:#f3efe9;color:var(--gold-dark);overflow:hidden;font-size:22px}.pc-photo img{width:100%;height:100%;object-fit:contain;background:white}.pc-copy{display:grid;gap:4px;min-width:0}.pc-brand{font-size:10px;color:var(--gold-dark);overflow-wrap:anywhere}.pc-name{font-size:13px;line-height:1.35;overflow-wrap:anywhere}.pc-price{font-size:11px;font-weight:700;color:var(--muted)}.pc-heart{border:1px solid var(--line);color:var(--gold-dark);background:var(--card);border-radius:50%;width:40px;height:40px;flex:none;font-size:23px;line-height:1;padding:0}.pc-heart[aria-pressed=true]{background:#b3915817}.pc-empty{text-align:center;border:1px dashed var(--line);border-radius:14px;padding:30px 16px;color:var(--muted);font-size:12px;line-height:1.6}.pc-empty strong{display:block;color:var(--ink);font-size:15px;margin-bottom:5px}.pc-foot{font-size:10px;line-height:1.6;color:var(--muted);margin:14px 0 0}.pc-clear{display:block;margin:10px 0 0 auto;padding:10px 0;border:0;background:transparent;color:var(--gold-dark);font-size:11px;font-weight:700}.pc-clear[hidden],#pcModalHeart[hidden]{display:none!important}.pc-modal-heart{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--gold-dark);border-radius:10px;padding:8px 12px;margin:2px 0 12px;min-height:40px;font-size:12px;font-weight:700}.pc-modal-heart[aria-pressed=true]{background:#b3915817}.pc-entry:focus-visible,#pcDialog button:focus-visible,.pc-modal-heart:focus-visible{outline:2px solid var(--gold-dark);outline-offset:2px}
 </style>
 
+
+<style id="pc-orders-delivery-v2">
+.pc-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.pc-order,.pc-pickup-form,.pc-pickup-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;display:grid;gap:8px}.pc-order-head,.pc-point-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}.pc-order-head strong,.pc-point-head strong{font-size:13px}.pc-order-status,.pc-primary-label{font-size:10px;font-weight:700;color:var(--gold-dark)}.pc-order-copy{font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.pc-order-total{font-weight:800;font-size:15px}.pc-small{font-size:11px;color:var(--muted);line-height:1.5;margin:0}.pc-action{border:1px solid var(--line);border-radius:10px;background:var(--ink);color:#fff;min-height:42px;padding:9px 13px;font-size:12px;font-weight:700}.pc-action.secondary{background:var(--card);color:var(--ink)}.pc-action:disabled{opacity:.5}.pc-actions{display:flex;gap:7px;flex-wrap:wrap}.pc-actions>*{flex:1}.pc-pickup-form label{display:grid;gap:5px;font-size:12px;font-weight:700}.pc-pickup-form input,.pc-pickup-form textarea,#pcCheckoutPoints{width:100%;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);padding:10px;font:inherit;font-size:13px}.pc-pickup-form textarea{resize:vertical;min-height:60px}.pc-pickup-form input:focus,.pc-pickup-form textarea:focus{outline:2px solid var(--gold)}.pc-save-point{font-size:11px;color:var(--muted);display:flex;align-items:flex-start;gap:6px;line-height:1.5;margin:10px 0}.pc-save-point input{flex:none}.pc-history-note{font-size:11px;line-height:1.55;color:var(--muted);padding:4px 2px}.pc-action:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+</style>
+
 </head>
 <body>
 <header class="store-banner-wrap" data-banner-slot="hero">
@@ -429,7 +434,7 @@ body .bn-off,body .bn-custom>svg,#bannerSet.bn-off,#buildSet.bn-off,#saleButton.
 <dialog id="pcDialog" aria-labelledby="pcTitle">
   <div class="pc-top"><div><div class="pc-kicker">GAGARIN PARFUM</div><h2 id="pcTitle">Моя коллекция</h2></div><button type="button" class="pc-close" id="pcClose" aria-label="Закрыть личный кабинет">×</button></div>
   <div class="pc-content"><p class="pc-intro">Сохраняйте любимые ароматы и возвращайтесь к тем, которые недавно смотрели.</p>
-    <div class="pc-tabs" role="group" aria-label="Разделы личного кабинета"><button class="pc-tab" id="pcFavTab" type="button" aria-pressed="true">♡ Избранное <span id="pcFavCount" class="pc-count"></span></button><button class="pc-tab" id="pcRecentTab" type="button" aria-pressed="false">Недавние <span id="pcRecentCount" class="pc-count"></span></button></div>
+    <div class="pc-tabs" role="group" aria-label="Разделы личного кабинета"><button class="pc-tab" id="pcFavTab" type="button" aria-pressed="true">♡ Избранное <span id="pcFavCount" class="pc-count"></span></button><button class="pc-tab" id="pcRecentTab" type="button" aria-pressed="false">Недавние <span id="pcRecentCount" class="pc-count"></span></button><button class="pc-tab" id="pcOrdersTab" type="button" aria-pressed="false">Мои заказы</button><button class="pc-tab" id="pcPointsTab" type="button" aria-pressed="false">Мои ПВЗ Ozon</button></div>
     <div id="pcList" class="pc-list" aria-live="polite"></div><button id="pcClear" type="button" class="pc-clear" hidden>Очистить историю просмотров</button>
     <p class="pc-foot" id="pcStorageNote">Избранное и история сохраняются на этом устройстве отдельно для каждого магазина. Вход в аккаунт не требуется.</p>
   </div>
@@ -657,12 +662,14 @@ body .bn-off,body .bn-custom>svg,#bannerSet.bn-off,#buildSet.bn-off,#saleButton.
       </fieldset>
       <div class="ozon-fields" id="ozonFields" hidden>
         <div class="checkout-label">Данные для доставки</div>
+        <label class="checkout-field" id="pcCheckoutPointsLabel" hidden>Сохранённые ПВЗ<select id="pcCheckoutPoints"></select></label>
         <label class="checkout-field">Город
           <input id="ozonCity" name="ozonCity" type="text" autocomplete="address-level2" placeholder="Например, Москва">
         </label>
         <label class="checkout-field">Адрес ПВЗ Ozon
           <textarea id="ozonAddress" name="ozonAddress" rows="2" placeholder="Улица, дом или полный адрес пункта выдачи"></textarea>
         </label>
+        <label class="pc-save-point"><input type="checkbox" id="pcRememberPoint"> Сохранить этот ПВЗ как основной на этом устройстве</label>
         <label class="checkout-field">Номер телефона
           <input id="ozonPhone" name="ozonPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="18" placeholder="+7 (999) 123-45-67">
         </label>
@@ -699,8 +706,123 @@ function toggleFavorite(id){id=String(id);if(favorites.has(id))favorites.delete(
 let products=[],activeCategory='Все',cart={},current=null,photos=[],slide=0,selectedQty=10;
 
 /* Local personal cabinet. Store-specific product IDs only; no account or API. */
+
 const pcRecentKey=favoriteKey.replace('.favorites.','.recent.');
 let pcRecent=[],pcTab='favorites',pcStorageOK=true,pcCatalogReady=false;
+/* Order requests and saved Ozon locations. No phone or Telegram credentials in browser storage. */
+const pcOrdersKey=favoriteKey.replace('.favorites.','.orders.');
+const pcPointsKey=favoriteKey.replace('.favorites.','.ozon.');
+function pcRead(key){try{const v=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(v)?v:[]}catch{pcStorageOK=false;return []}}
+function pcWrite(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch{pcStorageOK=false;return false}}
+let pcLocalOrders=pcRead(pcOrdersKey).filter(o=>o&&typeof o.id==='string'&&Array.isArray(o.items)).slice(0,50);
+let pcPoints=pcRead(pcPointsKey).filter(p=>p&&typeof p.id==='string'&&typeof p.city==='string'&&typeof p.address==='string').slice(0,5);
+let pcRemoteOrders=[],pcHistoryState='',pcHistorySeq=0;
+function pcMake(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+function pcButton(text,fn,secondary=false){const b=pcMake('button','pc-action'+(secondary?' secondary':''),text);b.type='button';b.onclick=fn;return b}
+function pcRecordOrder(id,data){
+  const old=pcLocalOrders.find(x=>x.id===id);
+  const items=data.items.map(x=>({id:String(x.id),qty:x.qty,name:products.find(p=>String(p.id)===String(x.id))?.name||'Аромат',pack:!!products.find(p=>String(p.id)===String(x.id)&&isGiftPackaging(p))}));
+  const row={id,at:old?.at||Date.now(),amount:data.amount,method:data.method,set:data.set,items,box:data.box,bottle:data.bottle,recorded:!!old?.recorded};
+  pcLocalOrders=[row,...pcLocalOrders.filter(x=>x.id!==id)].slice(0,50);
+  pcWrite(pcOrdersKey,pcLocalOrders);
+}
+function pcMarkRecorded(id){const row=pcLocalOrders.find(x=>x.id===id);if(row){row.recorded=true;pcWrite(pcOrdersKey,pcLocalOrders)}if($('pcDialog').open&&pcTab==='orders')pcDraw()}
+function pcRefreshHistory(){
+  const seq=++pcHistorySeq;
+  pcRemoteOrders=[];
+  if(!crmInfo?.history||!tg?.initData){pcHistoryState='История на сервере доступна после подключения авторизации Telegram. Пока показаны заявки с этого устройства.';pcDraw();return}
+  pcHistoryState='Загружаем историю из CRM…';pcDraw();
+  contactApi('history',{init:tg.initData}).then(result=>{
+    if(seq!==pcHistorySeq)return;
+    pcRemoteOrders=Array.isArray(result.orders)?result.orders:[];
+    pcHistoryState='История CRM. В неё входят только заявки, сохранённые с вашим согласием.';
+    if($('pcDialog').open&&pcTab==='orders')pcDraw();
+  }).catch(()=>{
+    if(seq!==pcHistorySeq)return;
+    pcHistoryState='Не удалось загрузить историю CRM. Откройте магазин заново через Telegram. Ниже — заявки на этом устройстве.';
+    if($('pcDialog').open&&pcTab==='orders')pcDraw();
+  });
+}
+function pcRepeat(o){
+  if(!pcCatalogReady){alert('Дождитесь загрузки каталога.');return}
+  const items=Array.isArray(o.items)?o.items:[],found=[],missing=[];
+  for(const item of items){
+    const p=products.find(x=>String(x.id)===String(item.id));
+    if(p&&Number.isSafeInteger(item.qty)&&item.qty>0&&item.qty<=1000)found.push({p,qty:item.qty});
+    else missing.push(item.name||'Недоступный товар');
+  }
+  if(!found.length){alert('Товары из этой заявки больше недоступны.');return}
+  if(o.set){
+    if(found.length!==3||missing.length||found.some(x=>x.qty!==10||!isScent(x.p))){alert('Не все ароматы подарочного сета доступны. Соберите новый сет в каталоге.');return}
+    if(!confirm('Восстановить подарочный сет? Проверьте состав, цвета и актуальную цену.'))return;
+    found.forEach((x,i)=>slots[i]=x.p);
+    for(const key of ['box','bottle']){
+      const radio=[...document.querySelectorAll('input[name="set-'+key+'"]')].find(x=>x.value===o[key]);
+      if(radio){radio.checked=true;radio.dispatchEvent(new Event('change'))}
+    }
+    $('pcDialog').close();openBuilder();return;
+  }
+  if(missing.length&&!confirm('Недоступные позиции: '+missing.join(', ')+'. Повторить только доступные?'))return;
+  if(Object.values(cart).some(x=>x>0)&&!confirm('Заменить текущую корзину товарами из этой заявки?'))return;
+  cart=Object.create(null);for(const {p,qty} of found)cart[p.id]=qty;
+  countBasket();$('pcDialog').close();render();
+  alert('Корзина восстановлена. Актуальная сумма: '+totalPrice().toLocaleString('ru-RU')+' ₽. Проверьте её перед оформлением.');
+}
+function pcDrawOrders(list){
+  list.append(pcMake('p','pc-history-note',pcHistoryState||'Заявки на этом устройстве. Переход в Telegram не означает, что сообщение отправлено или заказ подтверждён.'));
+  const remoteIds=new Set(pcRemoteOrders.map(x=>x.id));
+  const rows=[...pcRemoteOrders.map(x=>({...x,remote:true})),...pcLocalOrders.filter(x=>!remoteIds.has(x.id))].sort((a,b)=>b.at-a.at);
+  if(!rows.length){list.append(pcMake('div','pc-empty','Пока нет заявок. После оформления они появятся здесь.'));return}
+  const states={new:'Новая заявка',confirmed:'Подтверждён',sent:'Отправлен',done:'Выполнен',cancelled:'Отменён'};
+  for(const o of rows){
+    const card=pcMake('article','pc-order'),head=pcMake('div','pc-order-head');
+    head.append(pcMake('strong','', '№ '+String(o.id).slice(0,8).toUpperCase()),pcMake('span','pc-order-status',o.remote?(states[o.state]||'Заявка в CRM'):o.recorded?'Заявка записана · статус не обновляется':'Оформление на устройстве'));
+    const date=pcMake('p','pc-small',new Date(o.at).toLocaleString('ru-RU')+' · '+(o.method==='ozon'?'ПВЗ Ozon':'Самовывоз'));
+    const detail=o.detail||o.items.map(x=>(x.name||'Аромат')+' — '+x.qty+(x.pack?' шт.':' мл')).join('\n');
+    card.append(head,date,pcMake('div','pc-order-copy',detail),pcMake('div','pc-order-total',Number(o.amount).toLocaleString('ru-RU')+' ₽'),pcButton('Повторить заказ',()=>pcRepeat(o)));
+    list.append(card);
+  }
+  if(pcLocalOrders.length)list.append(pcButton('Очистить заявки на устройстве',()=>{if(confirm('Удалить только локальные записи? История в CRM останется.')){pcLocalOrders=[];pcWrite(pcOrdersKey,pcLocalOrders);pcDraw()}},true));
+}
+function pcSavePoint(city,address){
+  city=String(city||'').trim();address=String(address||'').trim();
+  if(!city||!address||city.length>100||address.length>250){alert('Введите город и адрес ПВЗ (до 100 и 250 символов).');return false}
+  const old=pcPoints.find(p=>p.city===city&&p.address===address);
+  const point=old||{id:crypto.randomUUID(),city,address};
+  if(!old&&pcPoints.length>=5){alert('Можно сохранить до пяти ПВЗ. Удалите один из старых.');return false}
+  const next=[point,...pcPoints.filter(p=>p.id!==point.id)];
+  if(!pcWrite(pcPointsKey,next)){alert('Не удалось сохранить ПВЗ в браузере.');return false}
+  pcPoints=next;return true;
+}
+function pcDrawPoints(list){
+  list.append(pcMake('p','pc-small','Основной ПВЗ автоматически подставляется при выборе доставки Ozon. Адреса хранятся только на этом устройстве; номер телефона не сохраняется.'));
+  for(const [i,p] of pcPoints.entries()){
+    const card=pcMake('article','pc-pickup-card'),head=pcMake('div','pc-point-head');
+    head.append(pcMake('strong','',p.city));if(i===0)head.append(pcMake('span','pc-primary-label','Основной'));
+    const buttons=pcMake('div','pc-actions');
+    if(i>0)buttons.append(pcButton('Сделать основным',()=>{const next=[p,...pcPoints.filter(x=>x.id!==p.id)];if(pcWrite(pcPointsKey,next)){pcPoints=next;pcDraw()}},true));
+    buttons.append(pcButton('Удалить',()=>{const next=pcPoints.filter(x=>x.id!==p.id);if(pcWrite(pcPointsKey,next)){pcPoints=next;pcDraw()}},true));
+    card.append(head,pcMake('div','pc-order-copy',p.address),buttons);list.append(card);
+  }
+  const form=pcMake('div','pc-pickup-form');
+  const cityLabel=pcMake('label','','Город'),city=pcMake('input');city.type='text';city.maxLength=100;city.placeholder='Например, Москва';cityLabel.append(city);
+  const addressLabel=pcMake('label','','Адрес ПВЗ Ozon'),address=pcMake('textarea');address.maxLength=250;address.rows=2;address.placeholder='Улица, дом';addressLabel.append(address);
+  form.append(cityLabel,addressLabel,pcButton('Сохранить как основной ПВЗ',()=>{if(pcSavePoint(city.value,address.value))pcDraw()}));
+  list.append(form);
+}
+function pcCheckoutOptions(){
+  const sel=$('pcCheckoutPoints');sel.replaceChildren();
+  const blank=pcMake('option','','Другой адрес');blank.value='';sel.append(blank);
+  for(const p of pcPoints){const op=pcMake('option','',p.city+' · '+p.address);op.value=p.id;sel.append(op)}
+  $('pcCheckoutPointsLabel').hidden=!pcPoints.length;sel.value=pcPoints[0]?.id||'';
+}
+function pcFillOzon(force=false){
+  const p=pcPoints.find(x=>x.id===$('pcCheckoutPoints').value);
+  if(p&&(force||(!$('ozonCity').value.trim()&&!$('ozonAddress').value.trim()))){$('ozonCity').value=p.city;$('ozonAddress').value=p.address}
+  else if(force&&!p){$('ozonCity').value='';$('ozonAddress').value=''}
+}
+
+
 try{const raw=JSON.parse(localStorage.getItem(pcRecentKey)||'[]');if(Array.isArray(raw))pcRecent=[...new Set(raw.filter(v=>typeof v==='string'||typeof v==='number').map(String))].slice(0,24)}catch{pcStorageOK=false}
 function pcPersist(){
   try{localStorage.setItem(pcRecentKey,JSON.stringify(pcRecent))}catch{pcStorageOK=false}
@@ -730,11 +852,15 @@ function pcUpdateModal(){
 function pcDraw(){
   $('pcFavTab').setAttribute('aria-pressed',String(pcTab==='favorites'));
   $('pcRecentTab').setAttribute('aria-pressed',String(pcTab==='recent'));
+  $('pcOrdersTab').setAttribute('aria-pressed',String(pcTab==='orders'));
+  $('pcPointsTab').setAttribute('aria-pressed',String(pcTab==='points'));
   $('pcFavCount').textContent=String(pcProducts('favorites').length);
   $('pcRecentCount').textContent=String(pcProducts('recent').length);
   $('pcClear').hidden=pcTab!=='recent'||!pcRecent.length;
-  $('pcStorageNote').textContent=pcStorageOK?'Избранное и история сохраняются на этом устройстве отдельно для каждого магазина. Вход в аккаунт не требуется.':'Хранилище браузера недоступно. Изменения могут не сохраниться после закрытия магазина.';
+  $('pcStorageNote').textContent=pcStorageOK?'Избранное, просмотры, локальные заявки и ПВЗ сохраняются отдельно для каждого магазина на этом устройстве. История CRM требует входа через Telegram.':'Хранилище браузера недоступно. Изменения могут не сохраниться после закрытия магазина.';
   const list=$('pcList');list.replaceChildren();
+  if(pcTab==='orders'){pcDrawOrders(list);return}
+  if(pcTab==='points'){pcDrawPoints(list);return}
   const items=pcProducts(pcTab);
   if(!items.length){
     const block=document.createElement('div');block.className='pc-empty';
@@ -763,7 +889,10 @@ function pcDraw(){
   }
 }
 function pcInit(){
-  $('pcOpen').onclick=()=>{pcDraw();$('pcDialog').showModal();haptic('light')};
+  $('pcOpen').onclick=()=>{pcDraw();$('pcDialog').showModal();if(pcTab==='orders')pcRefreshHistory();haptic('light')};
+  $('pcOrdersTab').onclick=()=>{pcTab='orders';pcRefreshHistory()};
+  $('pcPointsTab').onclick=()=>{pcTab='points';pcDraw()};
+  $('pcCheckoutPoints').onchange=()=>pcFillOzon(true);
   $('pcClose').onclick=()=>$('pcDialog').close();
   $('pcFavTab').onclick=()=>{pcTab='favorites';pcDraw()};
   $('pcRecentTab').onclick=()=>{pcTab='recent';pcDraw()};
@@ -1688,6 +1817,7 @@ function updateDeliveryFields(){
   $('ozonCity').required=isOzon;
   $('ozonAddress').required=isOzon;
   $('ozonPhone').required=isOzon;
+  if(isOzon)pcFillOzon();
   $('checkoutError').hidden=true;
 }
 function formatRussianPhone(value){
@@ -1718,6 +1848,7 @@ function openCheckout(order=null){
   $('setSummary').hidden=!order;
   $('setDetails').textContent=order?order.details:'';
   $('checkoutForm').reset();
+  pcCheckoutOptions();
   updateDeliveryFields();
   $('checkoutOverlay').classList.add('open');
   $('checkoutOverlay').setAttribute('aria-hidden','false');
@@ -1790,6 +1921,7 @@ $('checkoutForm').addEventListener('submit',e=>{
   if(comment){
     message+='\n💬 Комментарий к заказу:\n'+comment+'\n';
   }
+  if(method==='ozon'&&$('pcRememberPoint').checked)pcSavePoint(city,address);
   try{message+=saveRequest(sum,method,phone)}catch{}
   const link='https://t.me/'+ORDER_CHAT+'?text='+encodeURIComponent(message);
   logWeek('checkout',setOrder?Array.from(new Set(setOrder.items)):products.filter(p=>cart[p.id]>0));
@@ -1840,19 +1972,21 @@ function saveRequest(sum,method,phone){
  const items=setOrder?setOrder.items.map(p=>({id:p.id,qty:10})):products.filter(p=>cart[p.id]>0).map(p=>({id:p.id,qty:cart[p.id]}));
  const data={set:!!setOrder,items,amount:sum,method};
  if(setOrder)Object.assign(data,{box:choices.box,bottle:choices.bottle});
- const sig=JSON.stringify(data),now=Date.now();
+ const sig=JSON.stringify([data,!!(crmInfo&&$('crmConsent').checked)]),now=Date.now();
  if(sig!==crmLast||now-crmLastAt>90000){
   crmLast=sig;crmLastAt=now;crmId=crypto.randomUUID();
   countShop('checkout');
   if(!crmOrdered&&crmCart){crmOrdered=true;countShop('cart_checkout')}
  }
+ pcRecordOrder(crmId,data);
  if(!crmConfigured||!crmReady)return '';
  if(crmInfo&&$('crmConsent').checked){
   Object.assign(data,{accept:true,init:crmInfo.bot?tg?.initData||'':'',phone:(method==='ozon'?phone:$('crmPhone').value).replace(/\D/g,'').replace(/^8/,'7'),name:$('crmName').value,gender:$('crmGender').value});
   if(!/^7\d{10}$/.test(data.phone))delete data.phone;
  }
- const request={...data,id:crmId};
- contactApi('order',request).catch(()=>{console.warn('CRM: request not recorded; Telegram checkout remains available.')});
+ const crmIdForRequest=crmId;
+ const request={...data,id:crmIdForRequest};
+ contactApi('order',request).then(()=>pcMarkRecorded(crmIdForRequest)).catch(()=>{console.warn('CRM: request not recorded; Telegram checkout remains available.')});
  return 'Заявка № '+crmId.slice(0,8).toUpperCase()+'\n';
 }
 async function prepareContacts(){
