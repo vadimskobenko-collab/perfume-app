@@ -2252,6 +2252,17 @@ $('checkoutForm').addEventListener('submit',async e=>{
     return;
   }
   let message='🛍 Новый заказ из каталога Gagarin Parfum:\n\n',sum=0;
+  // Display only: the customer reviews and sends this Telegram message.
+  // Never use the unsigned WebApp profile as server-side authentication.
+  const buyer=tg?.initDataUnsafe?.user;
+  if(buyer&&typeof buyer==='object'){
+    const clean=v=>typeof v==='string'?v.replace(/[\r\n\t\u0000-\u001f\u007f]/g,' ').trim().slice(0,128):'';
+    const name=[clean(buyer.first_name),clean(buyer.last_name)].filter(Boolean).join(' ');
+    const username=clean(buyer.username).replace(/^@/,'');
+    const login=/^[A-Za-z0-9_]{1,32}$/.test(username)?'@'+username:'';
+    const contact=[name,login].filter(Boolean).join(' · ');
+    if(contact)message+='👤 Покупатель: '+contact+'\n\n';
+  }
   if(setOrder){
     sum=checkoutPromo?3500:setPrice;
     message+='🎁 Подарочный сет 30 мл (3 × 10 мл)\n'+setOrder.details+'\n';
