@@ -61,25 +61,39 @@ def bot(label):
         print("Only digits. Never enter the secret part.")
 if existing.is_file():
     cfg=json.loads(existing.read_text())
-    print("Using existing public bot IDs and approved notice.")
+    print("Using existing public bot IDs.")
 else:
     g=bot("Gagarin_Parfum_bot")
     m=bot("by_Minina_bot")
     if g==m: sys.exit("The two bot IDs must differ.")
-    operator=bounded("Legal name of data operator (IP/company/full name): ",240)
-    while True:
-        email=bounded("Public privacy contact email: ",160)
-        if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email): break
-        print("Enter a valid contact email.")
-    cfg={"bot_ids":{"gagarin":g,"by_minina":m},"operator":operator,"email":email,"version":"history-v1-"+datetime.date.today().isoformat()}
-    print("Operator:",operator,"; contact:",email)
-    print("The notice covers voluntary saving of Telegram ID, name/login, optional phone/gender and order history, for orders and service. No mailings.")
-    print("This is a basic notice, not legal approval. You are responsible for legal basis, retention and handling requests.")
-    if ask("Approve this notice and activate history? (yes): ").lower()!="yes":sys.exit("Not approved.")
+    cfg={"bot_ids":{"gagarin":g,"by_minina":m}}
+if not isinstance(cfg.get("operators"),dict) or set(cfg["operators"])!={"gagarin","by_minina"}:
+    operators={}
+    for shop,label in [("gagarin","GAGARIN"),("by_minina","Perfume by Minina")]:
+        print("\n--- "+label+" ---")
+        operator=bounded("Legal name ("+label+"): ",240)
+        while True:
+            email=bounded("Public privacy contact email ("+label+"): ",160)
+            if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+",email): break
+            print("Enter a valid contact email.")
+        operators[shop]={"operator":operator,"email":email}
+    cfg["operators"]=operators
+    cfg.pop("operator",None)
+    cfg.pop("email",None)
+    cfg["version"]="history-v2-"+datetime.date.today().isoformat()
+    for shop,label in [("gagarin","GAGARIN"),("by_minina","Perfume by Minina")]:
+        record=operators[shop]
+        print(label+":",record["operator"],"; contact:",record["email"])
+    print("Each store has its own public privacy notice.")
+    print("The notices cover voluntary saving of Telegram ID, name/login, optional phone/gender and order history, for orders and service. No mailings.")
+    print("These are basic notices, not legal approval. You are responsible for legal basis, retention and handling requests.")
+    if ask("Approve both notices and activate history? (yes): ").lower()!="yes":sys.exit("Not approved.")
+else:
+    print("Using previously approved separate privacy notices.")
 (work/"config.json").write_text(json.dumps(cfg,ensure_ascii=False),encoding="utf-8")
 for shop,label in [("gagarin","GAGARIN"),("by_minina","Perfume by Minina")]:
     esc=html.escape
-    page='''<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Обработка данных</title></head><body style="font:16px system-ui;max-width:760px;margin:32px auto;padding:16px;line-height:1.55"><h1>Обработка данных — '''+esc(label)+'''</h1><p>Оператор: '''+esc(cfg["operator"])+'''. Контакт по вопросам обработки данных: '''+esc(cfg["email"])+'''.</p><p>При добровольном согласии на сохранение заказа в личном кабинете магазин обрабатывает подтверждённый Telegram ID, имя и логин Telegram, при указании — телефон и пол, состав, стоимость, дату и статус заявки. Цель — обработка заявок, обслуживание и доступ покупателя к истории заказов и повторному оформлению.</p><p>Без согласия заявка может сохраняться без привязки к профилю; оформить заказ через Telegram можно и без подключения истории. Сохранённые в разделе «Мои ПВЗ Ozon» адреса и телефон остаются на устройстве до удаления пользователем; при оформлении данные доставки передаются продавцу в сообщении Telegram.</p><p>База CRM находится на российском VPS. Доступ к истории предоставляется только после проверки подписи Telegram. Рассылки не включены. Данные не запрашиваются для рекламы.</p><p>Для вопросов о сроках хранения, доступа, исправления, удаления, отзыва согласия и иных обращений свяжитесь с оператором по указанному адресу. Оператор рассматривает обращение в соответствии с применимыми требованиями законодательства.</p><p>Версия: '''+esc(cfg["version"])+'''.</p></body></html>'''
+    page='''<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Обработка данных</title></head><body style="font:16px system-ui;max-width:760px;margin:32px auto;padding:16px;line-height:1.55"><h1>Обработка данных — '''+esc(label)+'''</h1><p>Оператор: '''+esc(cfg["operators"][shop]["operator"])+'''. Контакт по вопросам обработки данных: '''+esc(cfg["operators"][shop]["email"])+'''.</p><p>При добровольном согласии на сохранение заказа в личном кабинете магазин обрабатывает подтверждённый Telegram ID, имя и логин Telegram, при указании — телефон и пол, состав, стоимость, дату и статус заявки. Цель — обработка заявок, обслуживание и доступ покупателя к истории заказов и повторному оформлению.</p><p>Без согласия заявка может сохраняться без привязки к профилю; оформить заказ через Telegram можно и без подключения истории. Сохранённые в разделе «Мои ПВЗ Ozon» адреса и телефон остаются на устройстве до удаления пользователем; при оформлении данные доставки передаются продавцу в сообщении Telegram.</p><p>База CRM находится на российском VPS. Доступ к истории предоставляется только после проверки подписи Telegram. Рассылки не включены. Данные не запрашиваются для рекламы.</p><p>Для вопросов о сроках хранения, доступа, исправления, удаления, отзыва согласия и иных обращений свяжитесь с оператором по указанному адресу. Оператор рассматривает обращение в соответствии с применимыми требованиями законодательства.</p><p>Версия: '''+esc(cfg["version"])+'''.</p></body></html>'''
     (work/(shop+".html")).write_text(page,encoding="utf-8")
 PYCONFIG
 runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -d perfume_crm <<'SQL'
