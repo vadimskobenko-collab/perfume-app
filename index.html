@@ -462,8 +462,10 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
 </style>
 <style id="pc-news-invite-v1">
 #pcNewsInvite[hidden],#pcNewsInviteStatus[hidden]{display:none!important}
-#pcNewsInvite{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:6px}
-#pcNewsInviteButton{width:100%;min-height:44px;font-size:12px;color:var(--gold-dark);border:1px solid var(--line);background:var(--card);border-radius:11px}
+#pcNewsInvite{margin:0 0 14px;display:grid;gap:6px}
+#pcNewsInviteButton{width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;gap:9px;padding:12px 10px;font-size:13px;font-weight:750;line-height:1.35;color:#765627;background:#f1e7d5;border:1px solid #d8c29d;border-radius:12px}
+#pcNewsInviteButton svg{width:19px;height:19px;flex:none}
+#pcNewsInviteButton:active{background:#e8d9bf}
 #pcNewsInviteStatus{text-align:center}
 </style>
 </head>
@@ -478,11 +480,12 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
 </button>
 <dialog id="pcDialog" aria-labelledby="pcTitle">
   <div class="pc-top"><div><div class="pc-kicker">GAGARIN PARFUM</div><h2 id="pcTitle">Моя коллекция</h2></div><button type="button" class="pc-close" id="pcClose" aria-label="Закрыть личный кабинет">×</button></div>
-  <div class="pc-content"><p class="pc-intro">Сохраняйте любимые ароматы и возвращайтесь к тем, которые недавно смотрели.</p>
+  <div class="pc-content">
+    <div id="pcNewsInvite" hidden><button type="button" class="pc-action secondary" id="pcNewsInviteButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg><span>Подписаться на новости магазина</span></button><p class="pc-small" id="pcNewsInviteStatus" role="status" hidden></p></div>
+    <p class="pc-intro">Сохраняйте любимые ароматы и возвращайтесь к тем, которые недавно смотрели.</p>
     <div class="pc-tabs" role="group" aria-label="Разделы личного кабинета"><button class="pc-tab" id="pcFavTab" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8Z"/></svg> Избранное <span id="pcFavCount" class="pc-count"></span></button><button class="pc-tab" id="pcRecentTab" type="button" aria-pressed="false">Недавние <span id="pcRecentCount" class="pc-count"></span></button><button class="pc-tab" id="pcOrdersTab" type="button" aria-pressed="false">Мои заказы</button><button class="pc-tab" id="pcPointsTab" type="button" aria-pressed="false">Мои ПВЗ Ozon</button></div>
     <div id="pcList" class="pc-list" aria-live="polite"></div><button id="pcClear" type="button" class="pc-clear" hidden>Очистить историю просмотров</button>
     <p class="pc-foot" id="pcStorageNote">Избранное и история сохраняются на этом устройстве.</p>
-    <div id="pcNewsInvite" hidden><button type="button" class="pc-action secondary" id="pcNewsInviteButton">Подписаться на новости магазина</button><p class="pc-small" id="pcNewsInviteStatus" role="status" hidden></p></div>
   </div>
 </dialog>
 
