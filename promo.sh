@@ -515,25 +515,47 @@ PYPROMOTEST
 nginx -t
 systemctl restart perfume-crm-orders.service
 systemctl reload nginx
+# Run exhaustive negative-auth checks on loopback; the public Nginx
+# rate limit deliberately rejects bursts and must remain enabled.
 url="https://$domain/api"
+local_url="http://127.0.0.1:8768/api"
 request(){
-  curl --noproxy '*' -sS --max-time 8 --resolve "$domain:443:127.0.0.1" -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Content-Type: application/json' --data "$1" "$url"
+  curl --noproxy '*' -fsS --max-time 8 -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Content-Type: application/json' --data "$1" "$local_url"
+}
+check_config(){
+  python3 -c 'import json,sys; v=json.load(sys.stdin); assert v["history"] is True and v["contacts"] is True and v["mail"] is False and v["accountConsent"] is True and v["customerCancel"] is True and v["promoCodes"] is True'
 }
 ready=0
 for attempt in $(seq 1 10); do
-    if request '{"action":"config","shop":"gagarin"}' 2>/dev/null | python3 -c 'import json,sys; v=json.load(sys.stdin); assert v["history"] is True and v["contacts"] is True and v["mail"] is False and v["accountConsent"] is True and v["customerCancel"] is True and v["promoCodes"] is True' 2>/dev/null; then ready=1;break;fi
+    if request '{"action":"config","shop":"gagarin"}' 2>/dev/null | check_config 2>/dev/null; then ready=1;break;fi
     sleep 2
 done
-[[ "$ready" == 1 ]]
+if [[ "$ready" != 1 ]]; then
+    echo "ERROR: local API failed to start."
+    systemctl status perfume-crm-orders.service --no-pager -n 8 || true
+    exit 1
+fi
+echo "Local API configuration OK"
 for shop in gagarin by_minina; do
-    curl --noproxy '*' -fsS --max-time 8 --resolve "$domain:443:127.0.0.1" "https://$domain/policy/$shop" >/dev/null
-    code=$(curl --noproxy '*' -sS --max-time 8 --resolve "$domain:443:127.0.0.1" -o /dev/null -w '%{http_code}' -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Content-Type: application/json' --data "{\"action\":\"history\",\"shop\":\"$shop\",\"init\":\"fake\"}" "$url")
-    [[ "$code" == 401 ]]
-    for action in account_enable account_disable subscribe unsubscribe customer_cancel; do
-        code=$(curl --noproxy '*' -sS --max-time 8 --resolve "$domain:443:127.0.0.1" -o /dev/null -w '%{http_code}' -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Content-Type: application/json' --data "{\"action\":\"$action\",\"shop\":\"$shop\",\"init\":\"fake\"}" "$url")
-        [[ "$code" == 401 ]]
+    request "{\"action\":\"config\",\"shop\":\"$shop\"}" | check_config
+    curl --noproxy '*' -fsS --max-time 8 --resolve "$domain:443:127.0.0.1" "https://$domain/policy/$shop" >/dev/null || { echo "ERROR: policy route $shop"; exit 1; }
+    for action in history account_enable account_disable subscribe unsubscribe customer_cancel; do
+        code=$(curl --noproxy '*' -sS --max-time 8 -o /dev/null -w '%{http_code}' -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Content-Type: application/json' --data "{\"action\":\"$action\",\"shop\":\"$shop\",\"init\":\"fake\"}" "$local_url")
+        if [[ "$code" != 401 ]]; then echo "ERROR: local auth test $shop/$action returned $code, expected 401"; exit 1; fi
     done
+    echo "Local authorization tests OK: $shop"
 done
+# Verify actual TLS routing once, retrying only while the existing limiter
+# replenishes its quota (or Nginx reload completes).
+ready=0
+for attempt in $(seq 1 8); do
+    code=$(curl --noproxy '*' -sS --max-time 8 --resolve "$domain:443:127.0.0.1" -o "$work/public-check.json" -w '%{http_code}' -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Content-Type: application/json' --data '{"action":"config","shop":"gagarin"}' "$url") || code=000
+    if [[ "$code" == 200 ]] && check_config < "$work/public-check.json"; then ready=1;break;fi
+    echo "Public API check attempt $attempt: HTTP $code"
+    sleep 4
+done
+if [[ "$ready" != 1 ]]; then echo "ERROR: public HTTPS API verification failed"; exit 1; fi
+echo "Public HTTPS API OK"
 changed=0
 echo "CRM PROMO CONNECTED OK"
 echo "One-time account consent and separate subscription preferences enabled. No campaigns sent."
