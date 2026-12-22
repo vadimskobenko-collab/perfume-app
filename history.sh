@@ -44,27 +44,33 @@ from pathlib import Path
 work=Path(sys.argv[1])
 existing=Path(sys.argv[2])/"config.json"
 def ask(label):
-    with open("/dev/tty","w",encoding="utf-8") as out,open("/dev/tty","r",encoding="utf-8") as inp:
-        out.write(label);out.flush()
-        v=inp.readline()
-        if not v: sys.exit("Terminal closed")
-        return v.strip()
+    # Read a single raw terminal line before decoding; never decode buffered
+    # bytes from the next prompt or silently alter an operator's legal name.
+    with open("/dev/tty","wb",buffering=0) as out,open("/dev/tty","rb",buffering=0) as inp:
+        while True:
+            out.write(label.encode("utf-8"))
+            raw=inp.readline()
+            if not raw: sys.exit("Terminal closed")
+            try:
+                return raw.decode("utf-8",errors="strict").strip()
+            except UnicodeDecodeError:
+                out.write(b"Invalid text encoding. Please re-enter this field (UTF-8; check your keyboard layout).\n")
 def bounded(label,n):
     while True:
         v=ask(label)
         if 1<=len(v)<=n and all(ord(c)>=32 for c in v): return v
         print("Check the value.")
-def bot(label):
+def bot(label,default):
     while True:
-        v=ask("Public numeric ID @"+label+" (digits BEFORE colon in BotFather token): ")
+        v=ask("Public numeric ID @"+label+" ["+str(default)+"] (Enter to accept): ") or str(default)
         if re.fullmatch(r"[1-9][0-9]{4,15}",v) and int(v)<2**53:return int(v)
         print("Only digits. Never enter the secret part.")
 if existing.is_file():
     cfg=json.loads(existing.read_text())
     print("Using existing public bot IDs.")
 else:
-    g=bot("Gagarin_Parfum_bot")
-    m=bot("by_Minina_bot")
+    g=bot("Gagarin_Parfum_bot",8893576786)
+    m=bot("by_Minina_bot",8670472550)
     if g==m: sys.exit("The two bot IDs must differ.")
     cfg={"bot_ids":{"gagarin":g,"by_minina":m}}
 if not isinstance(cfg.get("operators"),dict) or set(cfg["operators"])!={"gagarin","by_minina"}:
