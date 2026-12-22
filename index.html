@@ -1698,9 +1698,9 @@ $('checkoutForm').addEventListener('submit',e=>{
 });
 
 document.addEventListener('keydown',e=>{if(builder.open||$('guideDialog').open||$('noteDialog').open)return;if(e.key==='Escape'){if($('checkoutOverlay').classList.contains('open'))closeCheckout();else closeModal()}if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
-const crmShop='gagarin',crmBase='CRM_ENDPOINT';
+const crmShop='gagarin',crmBase='https://perfume-crm.duckdns.org';
 const crmConfigured=crmBase.startsWith('https://');
-let crmInfo=null,crmCart=false,crmOrdered=false,crmLast='',crmLastAt=0,crmId='';
+let crmReady=false,crmInfo=null,crmCart=false,crmOrdered=false,crmLast='',crmLastAt=0,crmId='';
 function countShop(event){
  if(db)Promise.resolve(db.rpc('perfume_count_v1',{p_shop:crmShop,p_event:event})).catch(()=>{});
 }
@@ -1744,18 +1744,20 @@ function saveRequest(sum,method,phone){
   countShop('checkout');
   if(!crmOrdered&&crmCart){crmOrdered=true;countShop('cart_checkout')}
  }
- if(!crmConfigured)return '';
+ if(!crmConfigured||!crmReady)return '';
  if(crmInfo&&$('crmConsent').checked){
   Object.assign(data,{accept:true,init:crmInfo.bot?tg?.initData||'':'',phone:method==='ozon'?phone:$('crmPhone').value.replace(/\D/g,'').replace(/^8/,'7'),name:$('crmName').value,gender:$('crmGender').value});
   if(!/^7\d{10}$/.test(data.phone))delete data.phone;
  }
- contactApi('order',{...data,id:crmId}).catch(()=>{});
+ const request={...data,id:crmId};
+ contactApi('order',request).catch(()=>{console.warn('CRM: request not recorded; Telegram checkout remains available.')});
  return 'Заявка № '+crmId.slice(0,8).toUpperCase()+'\n';
 }
 async function prepareContacts(){
  if(!crmConfigured)return;
  const info=await contactApi('config');
- if(!info.policy?.startsWith('https://'))return;
+ crmReady=info.orders===true;
+ if(info.contacts!==true||!info.policy?.startsWith('https://'))return;
  crmInfo=info;
  $('crmPolicy').href=info.policy;
  $('crmCustomer').hidden=false;
