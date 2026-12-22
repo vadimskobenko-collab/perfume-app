@@ -315,7 +315,7 @@ body:has(#bnDialog[open]){overflow:hidden}
 <summary>Клиенты и аналитика <small> · Два магазина</small></summary>
 <div class="pane">
 <div class="row">
-<select aria-label="Период" id="period"><option value="month" selected>Этот месяц</option><option value="previous">Прошлый месяц</option><option value="1">Сегодня</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select><span id="crmLive" class="crm-live" data-state="loading">Автообновление</span></div>
+<select aria-label="Период" id="period"><option value="month" selected>Этот месяц</option><option value="previous">Прошлый месяц</option><option value="1">Сегодня</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select><button type="button" id="crmSound" aria-pressed="false">🔇 Включить звук</button><span id="crmLive" class="crm-live" data-state="loading">Автообновление</span></div>
 
 <div role="status" id="crmInfo" class="note"></div>
 <div id="crmStats"></div>
@@ -801,7 +801,7 @@ function draw(){
   }catch(e){sel.value=o.state;sel.dataset.state=o.state;alert(e.message);if(shop===source&&root.open)await loadCRM(true,true)}
   finally{crmWrites--;sel.disabled=false}
  };
- return [...row,sel,cancellation||'—',({waiting:'В очереди',sending:'Отправляется',sent:'Отправлено',blocked:'Бот заблокирован / нет доступа',error:'Ошибка отправки',unknown:'Неизвестный результат',skipped:'Нет связанного профиля'})[o.notification]||'—']
+ return [...row,sel,cancellation||'—',({waiting:'В очереди',sending:'Отправляется',sent:'Отправлено',blocked:'Бот заблокирован / нет доступа',error:'Ошибка отправки',unknown:'Неизвестный результат',skipped:'Нет связанного профиля',inbox:'В личном кабинете',read:'Прочитано'})[o.notification]||'—']
  }).filter(Boolean);
  $('crmStatusCount').textContent='Показано '+rows.length+' из '+orders.length;
  table(['Номер','Дата','Клиент','Телефон','Состав','Сумма','Статус','Причина отмены','Уведомление'],rows)
@@ -867,6 +867,25 @@ async function loadCRM(quiet=false,force=false){
   if(seq===version){crmFailures++;liveState('error','Повторяем подключение…');$('crmInfo').textContent='Не удалось обновить данные. Повторим автоматически.'}
  }finally{if(seq===version)crmLoading=false}
 }
+let adminSound=null,adminSoundOn=false,orderSoundBusy=false;
+try{adminSoundOn=localStorage.getItem('crm.orderSound')==='1'}catch{}
+const soundButton=$('crmSound');
+function soundLabel(){soundButton.textContent=adminSoundOn?'🔊 Звук включён':'🔇 Включить звук';soundButton.setAttribute('aria-pressed',String(adminSoundOn))}
+function unlockAdminSound(){if(!adminSoundOn)return;try{adminSound ||= new (window.AudioContext||window.webkitAudioContext)();adminSound.resume().catch(()=>{})}catch{}}
+function adminChime(){if(!adminSoundOn||adminSound?.state!=='running')return;const t=adminSound.currentTime;[523,659,784].forEach((hz,i)=>{const o=adminSound.createOscillator(),g=adminSound.createGain(),at=t+i*.18;o.frequency.value=hz;o.connect(g);g.connect(adminSound.destination);g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.17,at+.025);g.gain.exponentialRampToValueAtTime(.001,at+.23);o.start(at);o.stop(at+.25)})}
+const orderSoundSeen=new Map();
+soundButton.onclick=()=>{adminSoundOn=!adminSoundOn;try{localStorage.setItem('crm.orderSound',adminSoundOn?'1':'0')}catch{};orderSoundSeen.clear();soundLabel();unlockAdminSound();if(adminSoundOn&&adminSound)adminSound.resume().then(adminChime).catch(()=>{})};
+document.addEventListener('pointerdown',unlockAdminSound,{passive:true});document.addEventListener('keydown',unlockAdminSound);soundLabel();
+async function pollOrderSound(){
+ if(!adminSoundOn||orderSoundBusy||!root.open||!configured)return;
+ orderSoundBusy=true;
+ try{const results=await Promise.all(['gagarin','minina'].map(async source=>{try{return [source,await api('dashboard',{},source)]}catch{return [source,null]}}));let fresh=false;
+ if(!adminSoundOn)return;
+ for(const [source,data] of results){if(!Array.isArray(data?.orders))continue;const prior=orderSoundSeen.get(source),ids=new Set(data.orders.map(o=>o.id));if(prior&&data.orders.some(o=>o.state==='new'&&!prior.has(o.id)))fresh=true;orderSoundSeen.set(source,ids)}
+ if(fresh)adminChime();
+ }finally{orderSoundBusy=false}
+}
+setInterval(pollOrderSound,15000);
 function autoCRM(){
  if(!root.open||document.hidden||crmLoading||crmWrites||busy||editingOrder())return;
  const delay=crmFailures?Math.min(60000,10000*2**Math.min(crmFailures,3)):10000;
