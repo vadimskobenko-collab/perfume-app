@@ -223,6 +223,11 @@ body:has(#bnDialog[open]){overflow:hidden}
 #insights .order-status option{background:white;color:#29241f}
 #insights .order-status:focus-visible,#insights #crmStatusFilter:focus-visible{outline:2px solid #a68c66;outline-offset:2px}
 #insights .order-filter-count{font-size:11px;color:#716356;white-space:nowrap}
+#insights .crm-live{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#716356;white-space:nowrap}
+#insights .crm-live::before{content:"";width:7px;height:7px;border-radius:50%;background:#a99d8d}
+#insights .crm-live[data-state="ok"]::before{background:#84a486}
+#insights .crm-live[data-state="error"]::before{background:#c3a16e}
+#insights .crm-live[data-state="loading"]::before{background:#a99d8d}
 #insights .client-count{display:inline-flex;align-items:center;justify-content:center;min-width:32px;padding:5px 9px;border-radius:7px;border:1px solid transparent;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
 #insights .client-count[data-state="new"]{background:#f3e5e3;color:#994d47;border-color:#e4c9c4}
 #insights .client-count[data-state="confirmed"]{background:#f5ebdb;color:#93652f;border-color:#e8d5b9}
@@ -283,7 +288,7 @@ body:has(#bnDialog[open]){overflow:hidden}
 <summary>Клиенты и аналитика <small> · Два магазина</small></summary>
 <div class="pane">
 <div class="row"><button data-store="gagarin" aria-pressed="true">GAGARIN</button><button data-store="minina" aria-pressed="false">Perfume by Minina</button>
-<select aria-label="Период" id="period"><option value="month" selected>Этот месяц</option><option value="previous">Прошлый месяц</option><option value="1">Сегодня</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select><button id="refreshCRM">Обновить</button></div>
+<select aria-label="Период" id="period"><option value="month" selected>Этот месяц</option><option value="previous">Прошлый месяц</option><option value="1">Сегодня</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select><span id="crmLive" class="crm-live" data-state="loading">Автообновление</span></div>
 <div class="row" id="crmTabs"><button aria-pressed="true">Обзор</button><button>Клиенты</button><button>Заказы</button><button>Рассылки</button></div>
 <div role="status" id="crmInfo" class="note"></div>
 <div id="crmStats"></div>
@@ -593,6 +598,7 @@ async function importOldCatalog(){
 const base='https://perfume-crm.duckdns.org',configured=base.startsWith('https://'),$=id=>document.getElementById(id);
 const root=$('insights'),shops={gagarin:'GAGARIN',minina:'Perfume by Minina'},statuses={new:'Новый',confirmed:'Подтверждён',sent:'Отправлен',done:'Выполнен',cancelled:'Отменён'};
 let shop='gagarin',tab=0,version=0,stats=[],crm=null,shown=[],busy=false;
+let crmLoading=false,crmSignature='',crmWrites=0,crmLastSync=0,crmLastAttempt=0,crmFailures=0;
 const fmt=n=>n.toLocaleString('ru-RU')+' ₽',stamp=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),day=t=>new Date(t+10800000).toISOString().slice(0,10);
 const el=(tag,txt)=>{const a=document.createElement(tag);if(txt!=null)a.textContent=txt;return a};
 const note=txt=>{const e=el('div',txt);e.className='note';$('crmStats').append(e)};
@@ -758,7 +764,15 @@ function draw(){
  if(!matches([...row,statuses[o.state]||'',cancellation]))return null;
  const sel=el('select');sel.className='order-status';sel.setAttribute('aria-label','Статус заявки '+o.id.slice(0,8).toUpperCase());for(const [value,title] of Object.entries(statuses))sel.add(new Option(title,value));sel.value=o.state;sel.dataset.state=o.state;
  const source=shop;
- sel.onchange=async()=>{sel.disabled=true;sel.dataset.state=sel.value;try{await api('state',{id:o.id,state:sel.value,previous:o.state},source);if(shop===source)await loadCRM()}catch(e){sel.value=o.state;sel.dataset.state=o.state;alert(e.message)}finally{sel.disabled=false}};
+ sel.onchange=async()=>{
+  if(crmWrites){sel.value=o.state;return}
+  crmWrites++;version++;crmLoading=false;sel.disabled=true;sel.dataset.state=sel.value;
+  try{
+   await api('state',{id:o.id,state:sel.value,previous:o.state},source);
+   if(shop===source&&root.open)await loadCRM(true,true);
+  }catch(e){sel.value=o.state;sel.dataset.state=o.state;alert(e.message);if(shop===source&&root.open)await loadCRM(true,true)}
+  finally{crmWrites--;sel.disabled=false}
+ };
  return [...row,sel,cancellation||'—']
  }).filter(Boolean);
  $('crmStatusCount').textContent='Показано '+rows.length+' из '+orders.length;
@@ -768,36 +782,76 @@ function draw(){
  table(['Дата','Сообщение','Результат','Количество'],crm.jobs.filter(j=>day(j.at)>=start&&day(j.at)<=range.end).map(j=>[stamp(j.at),j.body,codes[j.state],j.n]))
  }
 }
+function liveState(state,label){
+ const e=$('crmLive');e.dataset.state=state;e.textContent=label;
+}
 function clearView(){
- version++;crm=null;stats=[];shown=[];trafficFailed=false;$('crmTools').hidden=true;$('mailBox').hidden=true;$('sendCRM').disabled=true;
+ version++;crmLoading=false;crmSignature='';crmLastSync=0;crmLastAttempt=0;crmFailures=0;
+ crm=null;stats=[];shown=[];trafficFailed=false;
+ $('crmTools').hidden=true;$('mailBox').hidden=true;$('sendCRM').disabled=true;
  $('crmStats').replaceChildren();$('crmData').replaceChildren();$('crmInfo').textContent='';
+ liveState('loading','Автообновление');
 }
-async function loadCRM(){
- clearView();const seq=version;
- $('crmInfo').textContent='Загрузка…';
+function editingOrder(){return !!document.activeElement?.closest('#crmData .order-status')}
+async function loadCRM(quiet=false,force=false){
+ if(!root.open)return;
+ if(quiet&&!force&&(crmLoading||crmWrites||busy||document.hidden||editingOrder()))return;
+ if(!quiet)clearView();
+ const seq=++version,source=shop,range=periodRange(),period=$('period').value;
+ crmLoading=true;crmLastAttempt=Date.now();
+ if(!quiet)$('crmInfo').textContent='Загрузка…';
  try{
- const range=periodRange();
- const [r,extra]=await Promise.all([Promise.resolve(db.rpc('perfume_report_v1',{p_shop:shop,p_days:range.fetchDays})).catch(()=>({error:true})),configured?api('dashboard').catch(()=>null):null]);
- if(seq!==version)return;
- trafficFailed=!!r.error||!Array.isArray(r.data);stats=trafficFailed?[]:r.data;crm=extra;
- if(crm){
- const byId=new Map(crm.people.map(p=>[p.id,Object.assign(p,{n:0,total:0,orderCount:0,counts:Object.fromEntries(Object.keys(statuses).map(k=>[k,0]))})]));
- for(const o of crm.orders){
-  const p=byId.get(o.person);if(!p)continue;
-  p.orderCount++;
-  if(Object.hasOwn(p.counts,o.state))p.counts[o.state]++;
-  if(o.state==='done'){p.n++;p.total+=Number(o.amount)||0}
+ const [r,extra]=await Promise.all([Promise.resolve(db.rpc('perfume_report_v1',{p_shop:source,p_days:range.fetchDays})).catch(()=>({error:true})),configured?api('dashboard',{},source).catch(()=>null):null]);
+ if(seq!==version||shop!==source||$('period').value!==period||!root.open)return;
+ if(quiet&&!force&&editingOrder())return;
+ const badTraffic=!!r.error||!Array.isArray(r.data),badCRM=configured&&!extra;
+ if(badCRM||badTraffic)crmFailures++;else crmFailures=0;
+ // Retain the last confirmed data on temporary failures, never replace with zeroes.
+ const nextStats=badTraffic?stats:r.data;
+ const nextCRM=badCRM?crm:extra;
+ const nextSignature=JSON.stringify([range.start,range.end,nextStats,nextCRM?{...nextCRM,people:nextCRM.people.map(({n,total,orderCount,counts,...p})=>p)}:null,badTraffic,badCRM]);
+ if(nextSignature!==crmSignature||force||!quiet){
+   stats=nextStats;crm=nextCRM;trafficFailed=badTraffic&&!stats.length;
+   if(crm){
+    const byId=new Map(crm.people.map(p=>[p.id,Object.assign(p,{n:0,total:0,orderCount:0,counts:Object.fromEntries(Object.keys(statuses).map(k=>[k,0]))})]));
+    for(const o of crm.orders){
+     const p=byId.get(o.person);if(!p)continue;
+     p.orderCount++;
+     if(Object.hasOwn(p.counts,o.state))p.counts[o.state]++;
+     if(o.state==='done'){p.n++;p.total+=Number(o.amount)||0}
+    }
+   }
+   // The data model is augmented with derived customer counts; fingerprint
+   // the same shape next time by stripping those derived fields.
+   crmSignature=JSON.stringify([range.start,range.end,stats,crm?{...crm,people:crm.people.map(({n,total,orderCount,counts,...p})=>p)}:null,badTraffic,badCRM]);
+   const panel=$('crmData'),y=panel.scrollTop,x=panel.scrollLeft;
+   draw();
+   if(quiet){panel.scrollTop=y;panel.scrollLeft=x}
  }
+ if(!badCRM&&!badTraffic){
+   crmLastSync=Date.now();
+   liveState('ok','Автообновление · '+new Date(crmLastSync).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+ }else{
+   liveState('error',crmLastSync?'Связь прервана · последние данные':'Повторяем подключение…');
  }
- $('crmInfo').textContent=shops[shop]+' · '+(crm?(crm.mail?'Сервер и бот подключены':'Сервер подключён, отправка выключена'):configured?'Сервер клиентов недоступен':'Работают сводные счётчики. Для контактов, заявок и рассылок требуется сервер в РФ.');
- draw()
- }catch(e){if(seq===version)$('crmInfo').textContent=e.message}
+ $('crmInfo').textContent=shops[shop]+' · '+(badCRM?'Сервер временно недоступен. Показаны последние доступные данные.':crm?(crm.mail?'Сервер и бот подключены':'Сервер подключён, отправка выключена'):'Сводные счётчики')+(badTraffic?' · Статистика посещений не обновилась.':'');
+ }catch(e){
+  if(seq===version){crmFailures++;liveState('error','Повторяем подключение…');$('crmInfo').textContent='Не удалось обновить данные. Повторим автоматически.'}
+ }finally{if(seq===version)crmLoading=false}
 }
+function autoCRM(){
+ if(!root.open||document.hidden||crmLoading||crmWrites||busy||editingOrder())return;
+ const delay=crmFailures?Math.min(60000,10000*2**Math.min(crmFailures,3)):10000;
+ if(Date.now()-crmLastAttempt>=delay)loadCRM(true);
+}
+setInterval(autoCRM,2000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
+window.addEventListener('focus',()=>{if(root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
 function wipe(){clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all';$('crmStatusFilter').value='all'}
 root.ontoggle=()=>{if(root.open)loadCRM();else wipe()};
-root.querySelectorAll('[data-store]').forEach(btn=>btn.onclick=()=>{if(busy||shop===btn.dataset.store)return;wipe();shop=btn.dataset.store;root.querySelectorAll('[data-store]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));loadCRM()});
+root.querySelectorAll('[data-store]').forEach(btn=>btn.onclick=()=>{if(busy||crmWrites||shop===btn.dataset.store)return;wipe();shop=btn.dataset.store;root.querySelectorAll('[data-store]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));loadCRM()});
 Array.from($('crmTabs').children).forEach((btn,i)=>btn.onclick=()=>{tab=i;$('crmQuery').value='';for(const b of $('crmTabs').children)b.setAttribute('aria-pressed',String(b===btn));if(stats.length||crm||trafficFailed)draw()});
-$('period').onchange=$('refreshCRM').onclick=loadCRM;
+$('period').onchange=()=>loadCRM();
 $('crmQuery').oninput=draw;$('crmStatusFilter').onchange=draw;$('target').onchange=$('newsletter').oninput=refreshTarget;
 $('csvCRM').onclick=()=>{
  const rows=shown.map(row=>row.map(v=>{let s=String(v??'');if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}).join(';')).join('\r\n');
@@ -813,7 +867,7 @@ $('sendCRM').onclick=async()=>{
  try{
  const photo=file?await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)}):null;
  await api('campaign',{id:crypto.randomUUID(),group,body,photo,count,confirm:shops[source]},source);
- $('newsletter').value='';$('mailImg').value='';alert('В очереди '+count);await loadCRM();
+ $('newsletter').value='';$('mailImg').value='';alert('В очереди '+count);await loadCRM(true,true);
  }catch(e){alert(e.message)}finally{busy=false;refreshTarget()}
 };
 db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN){root.open=false;wipe()}});
