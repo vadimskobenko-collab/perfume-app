@@ -1746,7 +1746,7 @@ function saveRequest(sum,method,phone){
  }
  if(!crmConfigured||!crmReady)return '';
  if(crmInfo&&$('crmConsent').checked){
-  Object.assign(data,{accept:true,init:crmInfo.bot?tg?.initData||'':'',phone:method==='ozon'?phone:$('crmPhone').value.replace(/\D/g,'').replace(/^8/,'7'),name:$('crmName').value,gender:$('crmGender').value});
+  Object.assign(data,{accept:true,init:crmInfo.bot?tg?.initData||'':'',phone:(method==='ozon'?phone:$('crmPhone').value).replace(/\D/g,'').replace(/^8/,'7'),name:$('crmName').value,gender:$('crmGender').value});
   if(!/^7\d{10}$/.test(data.phone))delete data.phone;
  }
  const request={...data,id:crmId};
@@ -1757,7 +1757,7 @@ async function prepareContacts(){
  if(!crmConfigured)return;
  const info=await contactApi('config');
  crmReady=info.orders===true;
- if(info.contacts!==true||!info.policy?.startsWith('https://'))return;
+ if(info.contacts!==true||!info.policy?.startsWith('https://')||!tg?.initData)return;
  crmInfo=info;
  $('crmPolicy').href=info.policy;
  $('crmCustomer').hidden=false;
