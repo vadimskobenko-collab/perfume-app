@@ -223,6 +223,15 @@ body:has(#bnDialog[open]){overflow:hidden}
 #insights .order-status option{background:white;color:#29241f}
 #insights .order-status:focus-visible,#insights #crmStatusFilter:focus-visible{outline:2px solid #a68c66;outline-offset:2px}
 #insights .order-filter-count{font-size:11px;color:#716356;white-space:nowrap}
+#insights .client-count{display:inline-flex;align-items:center;justify-content:center;min-width:32px;padding:5px 9px;border-radius:7px;border:1px solid transparent;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
+#insights .client-count[data-state="new"]{background:#f3e5e3;color:#994d47;border-color:#e4c9c4}
+#insights .client-count[data-state="confirmed"]{background:#f5ebdb;color:#93652f;border-color:#e8d5b9}
+#insights .client-count[data-state="sent"]{background:#e5edf3;color:#4e6d84;border-color:#cadce7}
+#insights .client-count[data-state="done"]{background:#e5eee3;color:#4e7352;border-color:#cddfc9}
+#insights .client-count[data-state="cancelled"]{background:#ecebea;color:#77716d;border-color:#dad7d3}
+#insights .client-count[data-empty="true"]{background:transparent;color:#9a9187;border-color:transparent}
+#insights .clients-table td:nth-child(n+5):nth-child(-n+10),#insights .clients-table th:nth-child(n+5):nth-child(-n+10){text-align:center;min-width:66px;white-space:nowrap}
+#insights .clients-table td:nth-child(11){white-space:nowrap}
 </style>
 <details id="insights">
 <summary>Клиенты и аналитика <small> · Два магазина</small></summary>
@@ -548,13 +557,19 @@ async function api(action,extra={},source=shop){
  const result=await res.json();if(!res.ok)throw Error(result.error||'Ошибка сервера');return result;
 }
 function table(head,rows){
- const t=el('table'),h=t.createTHead().insertRow(),body=t.createTBody();
+ const t=el('table'),h=t.createTHead().insertRow(),body=t.createTBody();if(tab===1)t.className='clients-table';
  head.forEach(x=>h.append(el('th',x)));
  for(const row of rows){const tr=body.insertRow();for(const x of row){const cell=tr.insertCell();if(x instanceof Node)cell.append(x);else cell.textContent=x??'—'}}
  $('crmData').replaceChildren(rows.length?t:el('p','За выбранный период записей пока нет.'));
  shown=[head,...rows.map(row=>row.map(x=>x instanceof HTMLSelectElement?x.selectedOptions[0].textContent:x instanceof Node?x.textContent:x))];
 }
 const sum=(a,f)=>a.reduce((n,x)=>n+Number(f(x)),0);
+function clientCount(p,state){
+ const count=p.counts?.[state]||0,chip=el('span',count);
+ chip.className='client-count';chip.dataset.state=state;chip.dataset.empty=String(count===0);
+ chip.title=statuses[state]+': '+count;
+ return chip;
+}
 function refreshTarget(){
  const group=$('target').value;
  const n=crm?.people.filter(p=>p.sub&&({all:true,buyers:p.n>0,repeat:p.n>=2,visitors:p.n===0})[group]).length||0;
@@ -583,8 +598,15 @@ function draw(){
  if(tab===3){refreshTarget();if(!crm?.mail)note('Отправка выключена. Можно подготовить текст.');}
  if(!crm)return;
  if(tab===1){
- note('База за всё время. Только клиенты, согласившиеся сохранить контакты. Сортировка по сумме выполненных заказов.');
- table(['Клиент','Логин','Телефон','Пол','Покупки','Сумма','Подписка','Последняя активность','ID'],crm.people.slice().sort((a,b)=>b.total-a.total).map(p=>[p.name,p.username?'@'+p.username:'',p.phone,p.gender,p.n,fmt(p.total),p.sub?'Да':'Нет',stamp(p.seen),p.id]).filter(matches))
+ note('Заказы клиентов по всем доступным записям, независимо от выбранного периода. Сумма — только выполненные заказы.'+(crm.orders.length>=1000?' Сервер вернул 1000 последних заявок: более ранние пока не учтены.':''));
+ const states=['new','confirmed','sent','done','cancelled'];
+ const rows=crm.people.slice().sort((a,b)=>b.total-a.total||b.orderCount-a.orderCount).map(p=>{
+  const identity=[p.name,p.username?'@'+p.username:'',p.phone,p.gender];
+  const rest=[fmt(p.total),p.sub?'Да':'Нет',stamp(p.seen),p.id];
+  if(!matches([...identity,p.orderCount,...states.map(k=>p.counts[k]),...rest]))return null;
+  return [...identity,p.orderCount,...states.map(k=>clientCount(p,k)),...rest];
+ }).filter(Boolean);
+ table(['Клиент','Логин','Телефон','Пол','Всего','Новые','Подтверждены','В пути','Выполнены','Отменены','Сумма покупок','Подписка','Последняя активность','ID'],rows)
  }else if(tab===2){
  note('Сверяйте номер заявки с сообщением в Telegram. Новый заказ может быть не отправлен покупателем.');
  const stateFilter=$('crmStatusFilter').value;
@@ -617,8 +639,13 @@ async function loadCRM(){
  if(r.error)throw Error('Не удалось получить статистику');
  stats=r.data;crm=extra;
  if(crm){
- const byId=new Map(crm.people.map(p=>[p.id,Object.assign(p,{n:0,total:0})]));
- for(const o of crm.orders){const p=byId.get(o.person);if(p&&o.state==='done'){p.n++;p.total+=o.amount}}
+ const byId=new Map(crm.people.map(p=>[p.id,Object.assign(p,{n:0,total:0,orderCount:0,counts:Object.fromEntries(Object.keys(statuses).map(k=>[k,0]))})]));
+ for(const o of crm.orders){
+  const p=byId.get(o.person);if(!p)continue;
+  p.orderCount++;
+  if(Object.hasOwn(p.counts,o.state))p.counts[o.state]++;
+  if(o.state==='done'){p.n++;p.total+=Number(o.amount)||0}
+ }
  }
  $('crmInfo').textContent=shops[shop]+' · '+(crm?(crm.mail?'Сервер и бот подключены':'Сервер подключён, отправка выключена'):configured?'Сервер клиентов недоступен':'Работают сводные счётчики. Для контактов, заявок и рассылок требуется сервер в РФ.');
  draw()
