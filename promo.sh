@@ -2,6 +2,9 @@
 # Upgrade existing CRM to voluntary one-time account consent.
 set -Eeuo pipefail
 export LC_ALL=C.UTF-8
+echo 'PROMO INSTALLER V3 — local verification, diagnostics enabled'
+phase=preflight
+trap 'rc=$?; echo "ERROR: phase=$phase line=$LINENO exit=$rc" >&2' ERR
 [[ $EUID -eq 0 ]] || { echo "Run on the VPS as root"; exit 1; }
 cd /
 app=/opt/perfume-crm-orders
@@ -477,6 +480,7 @@ if "# perfume-history-policy" not in src:
     src=src.replace(marker,"    # perfume-history-policy\n    location = /policy/gagarin { alias /etc/perfume-crm-history/public/gagarin.html; default_type text/html; charset utf-8; }\n    location = /policy/by_minina { alias /etc/perfume-crm-history/public/by_minina.html; default_type text/html; charset utf-8; }\n"+marker)
 Path(sys.argv[2]).write_text(src)
 PYNGINX
+phase=install
 changed=1
 install -d -m 0755 "$cfg" "$cfg/public"
 install -o root -g crm_orders -m 0640 "$work/config.json" "$cfg/config.json"
@@ -512,9 +516,23 @@ for args in [([("b",10)],"gagarin","BLIZKIE100",1000),([("a",10)],"by_minina","S
         raise AssertionError("Invalid promo accepted")
 print("Promo pricing tests OK")
 PYPROMOTEST
+phase=nginx-config
 nginx -t
-systemctl restart perfume-crm-orders.service
-systemctl reload nginx
+phase=restart-api
+echo "Restarting orders API..."
+if ! systemctl restart perfume-crm-orders.service; then
+    echo "ERROR: orders service restart failed"
+    systemctl status perfume-crm-orders.service --no-pager -n 8 || true
+    exit 1
+fi
+phase=reload-nginx
+echo "Reloading Nginx..."
+if ! systemctl reload nginx; then
+    echo "ERROR: Nginx reload failed"
+    systemctl status nginx --no-pager -n 8 || true
+    exit 1
+fi
+phase=verify-local
 # Run exhaustive negative-auth checks on loopback; the public Nginx
 # rate limit deliberately rejects bursts and must remain enabled.
 url="https://$domain/api"
@@ -536,6 +554,7 @@ if [[ "$ready" != 1 ]]; then
     exit 1
 fi
 echo "Local API configuration OK"
+phase=verify-auth
 for shop in gagarin by_minina; do
     request "{\"action\":\"config\",\"shop\":\"$shop\"}" | check_config
     curl --noproxy '*' -fsS --max-time 8 --resolve "$domain:443:127.0.0.1" "https://$domain/policy/$shop" >/dev/null || { echo "ERROR: policy route $shop"; exit 1; }
@@ -545,6 +564,7 @@ for shop in gagarin by_minina; do
     done
     echo "Local authorization tests OK: $shop"
 done
+phase=verify-public
 # Verify actual TLS routing once, retrying only while the existing limiter
 # replenishes its quota (or Nginx reload completes).
 ready=0
@@ -556,6 +576,7 @@ for attempt in $(seq 1 8); do
 done
 if [[ "$ready" != 1 ]]; then echo "ERROR: public HTTPS API verification failed"; exit 1; fi
 echo "Public HTTPS API OK"
+phase=complete
 changed=0
 echo "CRM PROMO CONNECTED OK"
 echo "One-time account consent and separate subscription preferences enabled. No campaigns sent."
