@@ -436,7 +436,7 @@ body .bn-off,body .bn-custom>svg,#bannerSet.bn-off,#buildSet.bn-off,#saleButton.
   <div class="pc-content"><p class="pc-intro">Сохраняйте любимые ароматы и возвращайтесь к тем, которые недавно смотрели.</p>
     <div class="pc-tabs" role="group" aria-label="Разделы личного кабинета"><button class="pc-tab" id="pcFavTab" type="button" aria-pressed="true">♡ Избранное <span id="pcFavCount" class="pc-count"></span></button><button class="pc-tab" id="pcRecentTab" type="button" aria-pressed="false">Недавние <span id="pcRecentCount" class="pc-count"></span></button><button class="pc-tab" id="pcOrdersTab" type="button" aria-pressed="false">Мои заказы</button><button class="pc-tab" id="pcPointsTab" type="button" aria-pressed="false">Мои ПВЗ Ozon</button></div>
     <div id="pcList" class="pc-list" aria-live="polite"></div><button id="pcClear" type="button" class="pc-clear" hidden>Очистить историю просмотров</button>
-    <p class="pc-foot" id="pcStorageNote">Избранное и история сохраняются на этом устройстве отдельно для каждого магазина. Вход в аккаунт не требуется.</p>
+    <p class="pc-foot" id="pcStorageNote">Избранное и история сохраняются на этом устройстве.</p>
   </div>
 </dialog>
 
@@ -864,7 +864,7 @@ function pcDraw(){
   $('pcFavCount').textContent=String(pcProducts('favorites').length);
   $('pcRecentCount').textContent=String(pcProducts('recent').length);
   $('pcClear').hidden=pcTab!=='recent'||!pcRecent.length;
-  $('pcStorageNote').textContent=pcStorageOK?'Избранное, просмотры, локальные заявки и ПВЗ сохраняются отдельно для каждого магазина на этом устройстве. История CRM требует входа через Telegram.':'Хранилище браузера недоступно. Изменения могут не сохраниться после закрытия магазина.';
+  $('pcStorageNote').textContent=pcStorageOK?'Избранное, история просмотров и сохранённые данные доступны на этом устройстве.':'Хранилище браузера недоступно. Изменения могут не сохраниться после закрытия магазина.';
   const list=$('pcList');list.replaceChildren();
   if(pcTab==='orders'){pcDrawOrders(list);return}
   if(pcTab==='points'){pcDrawPoints(list);return}
