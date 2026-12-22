@@ -711,7 +711,7 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
     <div class="pc-actions"><button type="button" class="pc-action secondary" id="pcCancelKeep">Оставить заказ</button><button type="submit" class="pc-action pc-cancel-action" id="pcCancelSubmit">Отменить заказ</button></div>
   </form>
 </dialog>
-<dialog id="pcConsentDialog" aria-labelledby="pcConsentTitle"><h2 id="pcConsentTitle" tabindex="-1" autofocus></h2><p id="pcConsentText"></p><a id="pcConsentPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><div class="pc-actions"><button id="pcConsentCancel" type="button" class="pc-action secondary">Не сейчас</button><button id="pcConsentConfirm" type="button" class="pc-action"></button></div></dialog>
+<dialog id="pcConsentDialog" aria-labelledby="pcConsentTitle"><h2 id="pcConsentTitle" tabindex="-1" autofocus></h2><p id="pcConsentText"></p><form id="pcProfileForm" hidden style="display:none;gap:10px;margin:12px 0"><label class="checkout-field">Имя *<input id="pcFirstName" autocomplete="given-name" required maxlength="100"></label><label class="checkout-field">Фамилия *<input id="pcLastName" autocomplete="family-name" required maxlength="100"></label><label class="checkout-field">Отчество (необязательно)<input id="pcPatronymic" autocomplete="additional-name" maxlength="100"></label><label class="checkout-field">Дата рождения *<input id="pcBirthDate" type="date" autocomplete="bday" min="1900-01-01" required><small>🎁 В день рождения вас будет ждать персональный промокод!</small></label><label class="checkout-field">Номер телефона *<input id="pcProfilePhone" type="tel" autocomplete="tel" maxlength="18" placeholder="+7 (999) 123-45-67" required><small>Только для уточнения деталей заказа.</small></label></form><a id="pcConsentPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><div class="pc-actions"><button id="pcConsentCancel" type="button" class="pc-action secondary">Не сейчас</button><button id="pcConsentConfirm" type="button" class="pc-action"></button></div></dialog>
 <div class="cartbar" id="cartbar"><div class="cart-progress" id="cartProgress" hidden><div class="cart-progress-label" id="cartProgressLabel" aria-live="polite"></div><div class="cart-progress-track" id="cartProgressTrack" role="progressbar" aria-label="Объём до скидки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="cart-progress-fill" id="cartProgressFill"></div></div></div><div class="cart-meta"><div class="cart-volume" id="cartVolume">0 мл</div><div class="cart-total" id="cartTotal">0 ₽</div></div><button class="cart-submit" id="checkout">Перейти к заказу →</button></div>
 <div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close" id="close" aria-label="Закрыть">×</button><button type="button" id="scentBack" hidden>Назад<span id="scentPrevious"></span></button><div class="product-scroll"><div class="modal-gallery"><img id="modalImg" alt=""><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle" aria-live="polite"></h2><button type="button" class="pc-modal-heart" id="pcModalHeart" aria-pressed="false" hidden>♡ В избранное</button><div class="modal-meta" id="modalMeta" hidden></div><p class="modal-desc" id="modalDesc"></p><div class="modal-notes" id="modalNotes" hidden></div><div class="qty-line"><span class="qty-label" id="qtyLabel">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">10 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div><section id="similarScents" aria-labelledby="similarTitle" hidden><h3 id="similarTitle">Похожие ароматы</h3><div id="similarItems"></div></section></div></div></section></div>
 
@@ -812,8 +812,10 @@ let pcPoints=pcRead(pcPointsKey).filter(p=>p&&typeof p.id==='string'&&typeof p.c
 let pcRemoteOrders=[],pcHistoryState='',pcHistorySeq=0;
 
 let pcAccountActive=false,pcSubscribed=false,pcAccountBusy=false,pcAccountMessage='',pcAccountSeq=0;
+let pcProfile=null,pcNeedsProfile=false;
 function pcUseStatus(data){
-  pcAccountActive=data.active===true;
+  if(crmInfo?.accountProfile&&Object.prototype.hasOwnProperty.call(data,'profile')){pcProfile=data.profile||null;pcNeedsProfile=data.active===true&&!pcProfile;}
+  pcAccountActive=data.active===true&&!pcNeedsProfile;
   pcSubscribed=data.sub===true;
   pcUpdateEntry();
 }
@@ -856,7 +858,8 @@ function pcDrawAccount(){
     const button=pcButton(label,()=>pcAskAccount(action),secondary);
     button.disabled=pcAccountBusy;return button;
   };
-  body.append(makeAction(pcAccountActive?'Отключить личный кабинет':'Подключить личный кабинет',pcAccountActive?'account_disable':'account_enable',true));
+  if(pcAccountActive&&crmInfo.accountProfile)body.append(makeAction('Редактировать личные данные','account_enable',true));
+  body.append(makeAction(pcAccountActive?'Отключить личный кабинет':pcNeedsProfile?'Заполнить личные данные':'Подключить личный кабинет',pcAccountActive?'account_disable':'account_enable',true));
   if(crmInfo.subscriptionConsent)body.append(makeAction(pcSubscribed?'Отписаться от новостей':'Подписаться на новости магазина',pcSubscribed?'unsubscribe':'subscribe',true));
   const policy=pcMake('a','pc-small','Условия обработки данных');policy.href=crmInfo.policy;policy.target='_blank';policy.rel='noopener noreferrer';body.append(policy);
   if(pcAccountMessage)body.append(pcMake('p','pc-small',pcAccountMessage));
@@ -869,6 +872,9 @@ function pcAskAccount(action){
   if(pcAccountBusy||!crmInfo?.accountConsent)return;
   if(action!=='account_enable'&&action!=='subscribe'){pcAccountAction(action);return}
   const isAccount=action==='account_enable';
+  const showProfile=isAccount&&crmInfo.accountProfile===true;
+  const form=$('pcProfileForm');form.hidden=!showProfile;form.style.display=showProfile?'grid':'none';
+  if(showProfile){form.reset();$('pcFirstName').value=pcProfile?.firstName||'';$('pcLastName').value=pcProfile?.lastName||'';$('pcPatronymic').value=pcProfile?.patronymic||'';$('pcBirthDate').value=pcProfile?.birthDate||'';$('pcBirthDate').max=new Date().toLocaleDateString('sv-SE');$('pcProfilePhone').value=pcProfile?.phone?formatRussianPhone(pcProfile.phone):'';}
   pcPendingConsent=action;
   $('pcConsentTitle').textContent=isAccount?'Подключить личный кабинет':'Подписаться на новости';
   $('pcConsentText').textContent=isAccount?'Согласен на сохранение истории заказов и обработку данных согласно условиям.':'Согласен получать новости и рекламные предложения магазина в Telegram согласно условиям.';
@@ -909,13 +915,14 @@ async function pcSubmitCancel(e){
     $('pcCancelStatus').hidden=false;
   }finally{pcCancelBusy=false;controls.forEach(b=>b.disabled=false)}
 }
-async function pcAccountAction(action){
+async function pcAccountAction(action,profile){
   if(pcAccountBusy||!crmInfo?.accountConsent||!tg?.initData)return;
   if(action==='account_disable'&&!confirm('Отключить историю в аккаунте? Связь сохранённых заказов с аккаунтом будет удалена. Локальные заявки и отдельная подписка сохранятся.'))return;
   pcAccountBusy=true;pcAccountMessage='';++pcAccountSeq;++pcHistorySeq;pcDrawAccount();
   try{
     const extra={init:tg.initData};
     if(action==='account_enable'||action==='subscribe')Object.assign(extra,{accept:true,version:crmInfo.policyVersion});
+    if(action==='account_enable'&&crmInfo.accountProfile)extra.profile=profile;
     const result=await contactApi(action,extra);
     pcUseStatus(result);
     pcAccountMessage=({account_enable:'Личный кабинет подключён.',account_disable:'Сохранение истории отключено.',subscribe:'Подписка сохранена.',unsubscribe:'Вы отписались.'})[action]||'';
@@ -1183,7 +1190,18 @@ function pcInit(){
   $('pcCancelForm').onsubmit=pcSubmitCancel;
   $('pcConsentCancel').onclick=()=>{pcPendingConsent='';$('pcConsentDialog').close()};
   $('pcConsentDialog').addEventListener('cancel',()=>{pcPendingConsent=''});
-  $('pcConsentConfirm').onclick=()=>{const action=pcPendingConsent;pcPendingConsent='';$('pcConsentDialog').close();if(action)pcAccountAction(action)};
+  $('pcProfileForm').onsubmit=e=>{e.preventDefault();$('pcConsentConfirm').click()};
+  $('pcProfilePhone').oninput=()=>{$('pcProfilePhone').value=formatRussianPhone($('pcProfilePhone').value);$('pcProfilePhone').setCustomValidity('')};
+  $('pcConsentConfirm').onclick=()=>{const action=pcPendingConsent;let profile;
+    if(action==='account_enable'&&crmInfo?.accountProfile){
+      const phone=$('pcProfilePhone'),digits=phone.value.replace(/\D/g,'');
+      phone.setCustomValidity(/^7\d{10}$/.test(digits)?'':'Введите полный номер телефона.');
+      for(const id of ['pcFirstName','pcLastName'])$(''+id).value=$(id).value.trim();
+      if(!$('pcProfileForm').reportValidity())return;
+      profile={firstName:$('pcFirstName').value.trim(),lastName:$('pcLastName').value.trim(),patronymic:$('pcPatronymic').value.trim(),birthDate:$('pcBirthDate').value,phone:digits};
+    }
+    pcPendingConsent='';$('pcConsentDialog').close();if(action)pcAccountAction(action,profile)
+  };
   $('pcOrdersTab').onclick=()=>{pcTab='orders';pcRefreshHistory()};
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('pcDialog').open&&pcTab==='orders'&&pcAccountActive)pcRefreshHistory(true)});
   setInterval(()=>{if(!document.hidden&&$('pcDialog').open&&pcTab==='orders'&&pcAccountActive&&!pcAccountBusy&&!pcCancelBusy&&!$('pcConsentDialog').open&&!$('pcCancelDialog').open)pcRefreshHistory(true)},30000);
@@ -2204,7 +2222,7 @@ function openCheckout(order=null){
   $('checkoutForm').reset();
   resetCheckoutPromo();
   pcCheckoutOptions();
-  $('ozonPhone').value=pcPoints.find(p=>p.phone)?.phone||'';
+  $('ozonPhone').value=pcProfile?.phone?formatRussianPhone(pcProfile.phone):(pcPoints.find(p=>p.phone)?.phone||'');
   $('ozonPhone').setCustomValidity('');
   updateDeliveryFields();
   $('checkoutOverlay').classList.add('open');
