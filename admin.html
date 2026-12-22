@@ -232,12 +232,58 @@ body:has(#bnDialog[open]){overflow:hidden}
 #insights .client-count[data-empty="true"]{background:transparent;color:#9a9187;border-color:transparent}
 #insights .clients-table td:nth-child(n+5):nth-child(-n+10),#insights .clients-table th:nth-child(n+5):nth-child(-n+10){text-align:center;min-width:66px;white-space:nowrap}
 #insights .clients-table td:nth-child(11){white-space:nowrap}
+#insights .dash-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:17px 0 11px}
+#insights .dash-heading h2{font-size:19px;margin:0;font-weight:750;letter-spacing:-.3px}
+#insights .dash-period{font-size:11px;color:#716356}
+#insights .dash-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+#insights .dash-kpi{min-width:0;background:#f8f6f2;border:1px solid #e9e3da;border-radius:13px;padding:14px;display:grid;gap:6px;align-content:start}
+#insights .dash-kpi.hero{background:#35291d;color:#fae3b8;border-color:#35291d}
+#insights .dash-kpi .k-label{font-size:11px;font-weight:650;line-height:1.4}
+#insights .dash-kpi .k-value{font-size:clamp(18px,2.4vw,25px);line-height:1.2;font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#insights .dash-kpi .k-hint{font-size:10px;color:#817568;line-height:1.45}
+#insights .dash-kpi.hero .k-hint{color:#e0cba6}
+#insights .dash-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin:12px 0}
+#insights .dash-panel{border:1px solid #e9e3da;border-radius:13px;padding:14px;background:white;min-width:0}
+#insights .dash-panel h3{margin:0 0 4px;font-size:14px;font-weight:750}
+#insights .dash-panel .dash-sub{font-size:11px;line-height:1.5;color:#817568;margin:0 0 12px}
+#insights .dash-chart-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#insights .dash-toggle{display:flex;gap:4px}
+#insights .dash-toggle button{font-size:11px;padding:6px 9px}
+#insights .dash-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:10px;color:#716356;margin:10px 0}
+#insights .dash-legend span{display:inline-flex;align-items:center;gap:5px}
+#insights .dash-legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
+#insights .dash-plot{display:flex;align-items:stretch;gap:6px}
+#insights .dash-axis{width:48px;flex:none;height:156px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;font-size:10px;color:#817568;padding:0 3px 0 0;font-variant-numeric:tabular-nums}
+#insights .dash-scroll{overflow-x:auto;min-width:0;flex:1}
+#insights .dash-bars{height:179px;display:flex;align-items:flex-end;gap:3px;background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),#eee8df calc(25% - 1px),#eee8df 25%);background-size:100% 156px;background-repeat:no-repeat}
+#insights .dash-day{flex:1 0 15px;display:grid;grid-template-rows:156px 23px;min-width:0;align-items:end;text-align:center;cursor:default}
+#insights .dash-stack{height:100%;display:flex;flex-direction:column-reverse;align-items:stretch;justify-content:flex-start;padding:0 1px;overflow:hidden}
+#insights .dash-stack span{display:block;min-height:0;border-radius:3px 3px 0 0}
+#insights .dash-day-label{font-size:9px;color:#817568;line-height:23px;white-space:nowrap}
+#insights .dash-state-list{display:grid;gap:8px}
+#insights .dash-state{display:grid;gap:5px;padding:8px 0;border-bottom:1px solid #f1ede6}
+#insights .dash-state:last-child{border-bottom:0}
+#insights .dash-state-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px}
+#insights .dash-state-name{display:flex;gap:6px;align-items:center}
+#insights .dash-state-name i{width:9px;height:9px;border-radius:3px}
+#insights .dash-state-track{height:5px;background:#f2eee8;border-radius:6px;overflow:hidden}
+#insights .dash-state-track b{height:100%;display:block;border-radius:6px}
+#insights .dash-state-amount{font-size:10px;color:#817568;text-align:right}
+#insights .dash-bottom{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:10px 0}
+#insights .dash-mini{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #f1ede6;font-size:12px}
+#insights .dash-mini:last-child{border-bottom:0}
+#insights .dash-mini strong{font-variant-numeric:tabular-nums}
+#insights .dash-warning{border-left:3px solid #b58a4d;background:#faf5eb;padding:10px 12px;border-radius:7px;font-size:11px;color:#765627;line-height:1.55;margin:10px 0}
+#insights .dash-table-title{font-size:13px;font-weight:750;margin:16px 0 8px}
+#insights .dash-download{font-size:11px;padding:7px 10px}
+@media(max-width:760px){#insights .dash-layout{grid-template-columns:1fr}#insights .dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){#insights .dash-kpis{grid-template-columns:1fr}}
 </style>
 <details id="insights">
 <summary>Клиенты и аналитика <small> · Два магазина</small></summary>
 <div class="pane">
 <div class="row"><button data-store="gagarin" aria-pressed="true">GAGARIN</button><button data-store="minina" aria-pressed="false">Perfume by Minina</button>
-<select aria-label="Период" id="period"><option value="1">Сегодня</option><option value="7" selected>7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select><button id="refreshCRM">Обновить</button></div>
+<select aria-label="Период" id="period"><option value="month" selected>Этот месяц</option><option value="previous">Прошлый месяц</option><option value="1">Сегодня</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select><button id="refreshCRM">Обновить</button></div>
 <div class="row" id="crmTabs"><button aria-pressed="true">Обзор</button><button>Клиенты</button><button>Заказы</button><button>Рассылки</button></div>
 <div role="status" id="crmInfo" class="note"></div>
 <div id="crmStats"></div>
@@ -564,6 +610,113 @@ function table(head,rows){
  shown=[head,...rows.map(row=>row.map(x=>x instanceof HTMLSelectElement?x.selectedOptions[0].textContent:x instanceof Node?x.textContent:x))];
 }
 const sum=(a,f)=>a.reduce((n,x)=>n+Number(f(x)),0);
+
+let chartMode='count',trafficFailed=false;
+const dashColors={new:'#bb827b',confirmed:'#c3a16e',sent:'#86a2b7',done:'#84a486',cancelled:'#b6b0a9'};
+const DAY=86400000;
+function periodRange(){
+ const today=day(Date.now()),endToday=Date.parse(today+'T00:00:00Z');
+ const current=new Date(endToday),first=Date.UTC(current.getUTCFullYear(),current.getUTCMonth(),1),choice=$('period').value;
+ let from=first,to=endToday;
+ if(choice==='previous'){from=Date.UTC(current.getUTCFullYear(),current.getUTCMonth()-1,1);to=first-DAY}
+ else if(choice!=='month'){from=endToday-(Number(choice)-1)*DAY}
+ const dates=[];for(let t=from;t<=to;t+=DAY)dates.push(new Date(t).toISOString().slice(0,10));
+ return {start:dates[0],end:dates.at(-1),dates,fetchDays:Math.min(90,Math.round((endToday-from)/DAY)+1)};
+}
+function shortDay(d){return d.slice(8,10)+'.'+d.slice(5,7)}
+function money(n){return fmt(Math.round(Number(n)||0))}
+function dashboardCard(grid,label,value,hint,hero=false){
+ const box=el('div');box.className='dash-kpi'+(hero?' hero':'');
+ const a=el('div',label),b=el('div',value),c=el('div',hint);
+ a.className='k-label';b.className='k-value';c.className='k-hint';box.append(a,b,c);grid.append(box);
+}
+function dashPanel(title,sub){
+ const p=el('section');p.className='dash-panel';p.append(el('h3',title));if(sub){const e=el('p',sub);e.className='dash-sub';p.append(e)}return p;
+}
+function dashMini(panel,label,value){const row=el('div');row.className='dash-mini';row.append(el('span',label),el('strong',value));panel.append(row)}
+function dashWarning(message){const p=el('p',message);p.className='dash-warning';$('crmStats').append(p)}
+function dashOverview(range,orders){
+ const container=$('crmStats'),states=Object.keys(statuses);
+ const heading=el('div');heading.className='dash-heading';
+ const dateLabel=el('span',shortDay(range.start)+' — '+shortDay(range.end)+' · '+range.end.slice(0,4));dateLabel.className='dash-period';heading.append(el('h2','Сводка магазина'),dateLabel);container.append(heading);
+ const traffic=stats.filter(x=>x.day>=range.start&&x.day<=range.end);
+ const visits=sum(traffic,x=>x.visits||0),carts=sum(traffic,x=>x.carts||0),checkouts=sum(traffic,x=>x.checkouts||0);
+ const grid=el('div');grid.className='dash-kpis';container.append(grid);
+ if(!crm){
+   dashWarning('Сервер заказов недоступен. Финансовые показатели и статусы не подменяются нулями.');
+   dashboardCard(grid,'Посещения',trafficFailed?'—':visits,'Сумма посещений по дням');
+   dashboardCard(grid,'Корзины',trafficFailed?'—':carts,'Сессии с корзиной');
+   dashboardCard(grid,'Переходы к заказу',trafficFailed?'—':checkouts,'Не подтверждённые покупки');
+   table(['Дата','Посещения','С корзиной','К оформлению'],traffic.map(x=>[x.day,x.visits,x.carts,x.checkouts]));return;
+ }
+ const buckets=Object.fromEntries(states.map(k=>[k,{n:0,amount:0}]));
+ const days=new Map(range.dates.map(d=>[d,Object.fromEntries(states.map(k=>[k,{n:0,amount:0}]))]));
+ for(const o of orders){
+   if(!Object.hasOwn(buckets,o.state))continue;
+   const amount=Number(o.amount)||0,k=o.state;
+   buckets[k].n++;buckets[k].amount+=amount;
+   const entry=days.get(day(o.at))?.[k];if(entry){entry.n++;entry.amount+=amount}
+ }
+ const gross=sum(states,k=>buckets[k].amount),completed=buckets.done.amount,active=sum(['new','confirmed','sent'],k=>buckets[k].amount),activeCount=sum(['new','confirmed','sent'],k=>buckets[k].n);
+ dashboardCard(grid,'Сумма всех заявок',money(gross),'Включая отменённые',true);
+ dashboardCard(grid,'Выполненные заказы',money(completed),buckets.done.n+' заказов · по дате оформления');
+ dashboardCard(grid,'В работе',money(active),activeCount+' новых, подтверждённых и в пути');
+ dashboardCard(grid,'Всего заявок',orders.length,'Все статусы за период');
+ dashboardCard(grid,'Средний чек',buckets.done.n?money(completed/buckets.done.n):'—','Только выполненные');
+ dashboardCard(grid,'Отменено',money(buckets.cancelled.amount),buckets.cancelled.n+' заявок'+(orders.length?' · '+(100*buckets.cancelled.n/orders.length).toFixed(0)+'%':''));
+ if(crm.orders.length>=1000)dashWarning('Сервер возвращает не более 1000 последних заявок. При больших объёмах показатели за этот период могут быть неполными.');
+ const layout=el('div');layout.className='dash-layout';container.append(layout);
+ const plot=dashPanel('Заказы по дням','По дате оформления и текущему статусу.');
+ const top=el('div');top.className='dash-chart-head';const toggle=el('div');toggle.className='dash-toggle';
+ for(const [key,label] of [['count','Количество'],['amount','Сумма, ₽']]){
+   const btn=el('button',label);btn.type='button';btn.setAttribute('aria-pressed',String(chartMode===key));btn.onclick=()=>{chartMode=key;draw()};toggle.append(btn)
+ }
+ top.append(toggle);plot.append(top);
+ const legend=el('div');legend.className='dash-legend';
+ for(const k of states){const item=el('span'),dot=el('i');dot.style.background=dashColors[k];item.append(dot,document.createTextNode(k==='sent'?'В пути':statuses[k]));legend.append(item)}
+ plot.append(legend);
+ const chart=el('div');chart.className='dash-plot';const axis=el('div');axis.className='dash-axis';
+ const prop=chartMode==='amount'?'amount':'n';
+ const max=Math.max(0,...[...days.values()].map(row=>sum(states,k=>row[k][prop])));
+ const step=Math.max(1,Math.ceil(max/4));const ceiling=step*4;
+ for(let i=4;i>=0;i--){const v=i*step;axis.append(el('span',chartMode==='amount'&&v>=1000?(v/1000).toLocaleString('ru-RU',{maximumFractionDigits:1})+'к':String(v)))}
+ const scroll=el('div');scroll.className='dash-scroll';const bars=el('div');bars.className='dash-bars';
+ bars.style.minWidth=Math.max(220,range.dates.length*19)+'px';
+ const order=['done','sent','confirmed','new','cancelled'];
+ range.dates.forEach((d,i)=>{
+   const values=days.get(d),col=el('div');col.className='dash-day';const stack=el('div');stack.className='dash-stack';
+   const total=sum(states,k=>values[k][prop]);col.title=shortDay(d)+' · '+(chartMode==='amount'?money(total):total+' заявок')+'\n'+states.map(k=>statuses[k]+': '+(chartMode==='amount'?money(values[k].amount):values[k].n)).join('\n');
+   col.setAttribute('aria-label',col.title);
+   for(const k of order){const v=values[k][prop];if(v<=0)continue;const bar=el('span');bar.style.height=(100*v/ceiling)+'%';bar.style.background=dashColors[k];stack.append(bar)}
+   const stride=range.dates.length>45?7:range.dates.length>14?5:1;
+   const label=el('span',i===0||i===range.dates.length-1||i%stride===0?shortDay(d):'');label.className='dash-day-label';col.append(stack,label);bars.append(col);
+ });
+ scroll.append(bars);chart.append(axis,scroll);plot.append(chart);layout.append(plot);
+ const distribution=dashPanel('Статусы заказов','Количество и сумма за выбранный период.');const stateList=el('div');stateList.className='dash-state-list';
+ for(const k of states){
+   const b=buckets[k],row=el('div');row.className='dash-state';const line=el('div');line.className='dash-state-top';
+   const name=el('span');name.className='dash-state-name';const dot=el('i');dot.style.background=dashColors[k];name.append(dot,document.createTextNode(k==='sent'?'В пути':statuses[k]));
+   line.append(name,el('strong',b.n));const track=el('div');track.className='dash-state-track';const fill=el('b');fill.style.width=(orders.length?100*b.n/orders.length:0)+'%';fill.style.background=dashColors[k];track.append(fill);
+   const amount=el('div',money(b.amount));amount.className='dash-state-amount';row.append(line,track,amount);stateList.append(row)
+ }
+ distribution.append(stateList);layout.append(distribution);
+ const bottom=el('div');bottom.className='dash-bottom';container.append(bottom);
+ const trafficPanel=dashPanel('Активность в магазине','За выбранный период · не равно продажам.');
+ dashMini(trafficPanel,'Посещения по дням',trafficFailed?'—':visits);dashMini(trafficPanel,'Корзины',trafficFailed?'—':carts);dashMini(trafficPanel,'Переходы к оформлению',trafficFailed?'—':checkouts);
+ dashMini(trafficPanel,'Корзины без оформления',trafficFailed?'—':Math.max(0,carts-sum(traffic,x=>x.converted||0)));bottom.append(trafficPanel);
+ const clients=dashPanel('Клиентская база','На момент обновления · за всё время.');
+ dashMini(clients,'Клиентов в базе',crm.people.length);dashMini(clients,'Подписчики новостей',crm.people.filter(p=>p.sub).length);
+ dashMini(clients,'С выполненными заказами',crm.people.filter(p=>p.n>0).length);dashMini(clients,'Повторные покупатели',crm.people.filter(p=>p.n>=2).length);bottom.append(clients);
+ const expl=el('p','Сумма заявок не означает оплату. Сумма выполненных рассчитывается по текущему статусу и дате оформления заявки, а не дате оплаты. Даты по Москве. Посещения суммируются по дням, повторные визиты могут учитываться несколько раз.');expl.className='note';container.append(expl);
+ if(trafficFailed)dashWarning('Статистика посещений сейчас недоступна. Данные заказов показаны отдельно.');
+ const dailyHead=el('div');dailyHead.className='dash-heading';const title=el('div','Детализация по дням');title.className='dash-table-title';
+ const download=el('button','Скачать сводку CSV');download.type='button';download.className='dash-download';download.onclick=()=>$('csvCRM').click();dailyHead.append(title,download);container.append(dailyHead);
+ const visitMap=new Map(traffic.map(x=>[x.day,x]));
+ table(['Дата','Заявки','Сумма заявок, ₽','Выполнено','Сумма выполненных, ₽','Отменено','Посещения'],range.dates.slice().reverse().map(d=>{
+   const b=days.get(d);return [d,sum(states,k=>b[k].n),Math.round(sum(states,k=>b[k].amount)),b.done.n,Math.round(b.done.amount),b.cancelled.n,trafficFailed?'—':visitMap.get(d)?.visits||0]
+ }));
+}
+
 function clientCount(p,state){
  const count=p.counts?.[state]||0,chip=el('span',count);
  chip.className='client-count';chip.dataset.state=state;chip.dataset.empty=String(count===0);
@@ -579,22 +732,10 @@ function refreshTarget(){
 function draw(){
  $('crmStats').replaceChildren();$('crmData').replaceChildren();
  $('crmTools').hidden=!(tab===1||tab===2)||!crm;$('mailBox').hidden=tab!==3;$('crmStatusFilter').hidden=tab!==2||!crm;$('crmStatusCount').hidden=tab!==2||!crm;
- const start=stats.at(-1)?.day,orders=(crm?.orders||[]).filter(o=>day(o.at)>=start),done=orders.filter(x=>x.state==='done');
+ const range=periodRange(),start=range.start,orders=(crm?.orders||[]).filter(o=>day(o.at)>=start&&day(o.at)<=range.end);
  const people=new Map((crm?.people||[]).map(p=>[p.id,p]));
  const matches=row=>row.join(' ').toLowerCase().includes($('crmQuery').value.toLowerCase().trim());
- if(tab===0){
- const visitors=sum(stats,x=>x.devices),carts=sum(stats,x=>x.carts);
- const nums=[['Уникальные посетители',visitors],['Сессии с корзиной',carts],['Переходы к заказу',sum(stats,x=>x.checkouts)],['Корзины без оформления',Math.max(0,carts-sum(stats,x=>x.converted))]];
- if(crm){
- const revenue=sum(done,x=>x.amount);
- nums.push(['Заявки',orders.length],['Выполнено',done.length],['Выручка',fmt(revenue)],['Средний чек',done.length?fmt(Math.round(revenue/done.length)):'—'],['Выполнено на 100 посетителей',visitors?(100*done.length/visitors).toFixed(1):'—']);
- }
- const grid=el('div');grid.className='metrics';for(const [k,v] of nums){const box=el('div',k);box.append(el('strong',v));grid.append(box)}
- $('crmStats').append(grid);
- note('За период посетитель учитывается один раз. В Telegram учитывается дата предыдущего визита у бота, в браузере — на устройстве. Дни по Москве. Корзины без оформления — оценка по сессиям. Переход в Telegram не означает отправку сообщения. Выручка по выполненным заказам за дату создания.');
- const max=Math.max(1,...stats.map(x=>x.visits));
- table(['Дата','Уникальные за день','С корзиной','К оформлению'],stats.map(x=>{const num=el('div',x.visits),bar=el('span');bar.className='bar';bar.style.width=(x.visits/max*65)+'%';num.append(bar);return [x.day,num,x.carts,x.checkouts]}));return
- }
+ if(tab===0){dashOverview(range,orders);return}
  if(tab===3){refreshTarget();if(!crm?.mail)note('Отправка выключена. Можно подготовить текст.');}
  if(!crm)return;
  if(tab===1){
@@ -624,21 +765,21 @@ function draw(){
  table(['Номер','Дата','Клиент','Состав','Сумма','Статус','Причина отмены'],rows)
  }else{
  const codes={sent:'Принято Telegram',waiting:'В очереди',sending:'Отправляется',error:'Ошибка',unknown:'Неизвестно',skipped:'Пропущено'};
- table(['Дата','Сообщение','Результат','Количество'],crm.jobs.filter(j=>day(j.at)>=start).map(j=>[stamp(j.at),j.body,codes[j.state],j.n]))
+ table(['Дата','Сообщение','Результат','Количество'],crm.jobs.filter(j=>day(j.at)>=start&&day(j.at)<=range.end).map(j=>[stamp(j.at),j.body,codes[j.state],j.n]))
  }
 }
 function clearView(){
- version++;crm=null;stats=[];shown=[];$('crmTools').hidden=true;$('mailBox').hidden=true;$('sendCRM').disabled=true;
+ version++;crm=null;stats=[];shown=[];trafficFailed=false;$('crmTools').hidden=true;$('mailBox').hidden=true;$('sendCRM').disabled=true;
  $('crmStats').replaceChildren();$('crmData').replaceChildren();$('crmInfo').textContent='';
 }
 async function loadCRM(){
  clearView();const seq=version;
  $('crmInfo').textContent='Загрузка…';
  try{
- const [r,extra]=await Promise.all([db.rpc('perfume_report_v1',{p_shop:shop,p_days:+$('period').value}),configured?api('dashboard').catch(()=>null):null]);
+ const range=periodRange();
+ const [r,extra]=await Promise.all([Promise.resolve(db.rpc('perfume_report_v1',{p_shop:shop,p_days:range.fetchDays})).catch(()=>({error:true})),configured?api('dashboard').catch(()=>null):null]);
  if(seq!==version)return;
- if(r.error)throw Error('Не удалось получить статистику');
- stats=r.data;crm=extra;
+ trafficFailed=!!r.error||!Array.isArray(r.data);stats=trafficFailed?[]:r.data;crm=extra;
  if(crm){
  const byId=new Map(crm.people.map(p=>[p.id,Object.assign(p,{n:0,total:0,orderCount:0,counts:Object.fromEntries(Object.keys(statuses).map(k=>[k,0]))})]));
  for(const o of crm.orders){
@@ -655,12 +796,12 @@ async function loadCRM(){
 function wipe(){clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all';$('crmStatusFilter').value='all'}
 root.ontoggle=()=>{if(root.open)loadCRM();else wipe()};
 root.querySelectorAll('[data-store]').forEach(btn=>btn.onclick=()=>{if(busy||shop===btn.dataset.store)return;wipe();shop=btn.dataset.store;root.querySelectorAll('[data-store]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));loadCRM()});
-Array.from($('crmTabs').children).forEach((btn,i)=>btn.onclick=()=>{tab=i;$('crmQuery').value='';for(const b of $('crmTabs').children)b.setAttribute('aria-pressed',String(b===btn));if(stats.length)draw()});
+Array.from($('crmTabs').children).forEach((btn,i)=>btn.onclick=()=>{tab=i;$('crmQuery').value='';for(const b of $('crmTabs').children)b.setAttribute('aria-pressed',String(b===btn));if(stats.length||crm||trafficFailed)draw()});
 $('period').onchange=$('refreshCRM').onclick=loadCRM;
 $('crmQuery').oninput=draw;$('crmStatusFilter').onchange=draw;$('target').onchange=$('newsletter').oninput=refreshTarget;
 $('csvCRM').onclick=()=>{
  const rows=shown.map(row=>row.map(v=>{let s=String(v??'');if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}).join(';')).join('\r\n');
- const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows],{type:'text/csv;charset=utf-8'}));a.download=shop+(tab===1?'-clients.csv':'-orders.csv');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows],{type:'text/csv;charset=utf-8'}));a.download=shop+(tab===0?'-dashboard-'+periodRange().start+'-'+periodRange().end+'.csv':tab===1?'-clients.csv':'-orders.csv');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 };
 $('sendCRM').onclick=async()=>{
  if(busy||!crm?.mail)return;
