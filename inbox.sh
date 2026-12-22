@@ -109,13 +109,13 @@ if ! systemctl restart perfume-crm-orders.service; then
 fi
 ok=0
 for attempt in $(seq 1 10); do
- if curl --noproxy '*' -fsS --max-time 4 -H 'Content-Type: application/json' --data '{"action":"config","shop":"gagarin"}' http://127.0.0.1:8768/api | python3 -c 'import json,sys; assert json.load(sys.stdin)["inbox"] is True'; then ok=1;break;fi
+ if curl --noproxy '*' -fsS --max-time 4 -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Content-Type: application/json' --data '{"action":"config","shop":"gagarin"}' http://127.0.0.1:8768/api > "$work/config-check.json" && python3 -c 'import json,sys; assert json.load(sys.stdin)["inbox"] is True' < "$work/config-check.json"; then ok=1;break;fi
  sleep 1
 done
 if [[ "$ok" != 1 ]]; then cp -a "$backup/orders.py" "$app/orders.py";systemctl restart perfume-crm-orders.service;exit 1;fi
 for shop in gagarin by_minina; do
  for action in inbox inbox_read; do
- code=$(curl --noproxy '*' -sS --max-time 5 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' --data "{\"action\":\"$action\",\"shop\":\"$shop\",\"init\":\"fake\"}" http://127.0.0.1:8768/api)
+ code=$(curl --noproxy '*' -sS --max-time 5 -o /dev/null -w '%{http_code}' -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Content-Type: application/json' --data "{\"action\":\"$action\",\"shop\":\"$shop\",\"init\":\"fake\"}" http://127.0.0.1:8768/api)
  [[ "$code" == 401 ]] || { echo "Auth check failed: $shop/$action ($code)"; exit 1; }
  done
 done
