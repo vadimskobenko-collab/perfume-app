@@ -468,6 +468,10 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
 #pcNewsInviteButton:active{background:#e8d9bf}
 #pcNewsInviteStatus{text-align:center}
 </style>
+<style id="pc-consent-initial-focus-v1">
+#pcConsentTitle:focus,#pcConsentTitle:focus-visible{outline:none!important;box-shadow:none!important}
+#pcConsentCancel{-webkit-tap-highlight-color:transparent}
+</style>
 </head>
 <body>
 <header class="store-banner-wrap" data-banner-slot="hero">
@@ -683,7 +687,7 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
     <div class="pc-actions"><button type="button" class="pc-action secondary" id="pcCancelKeep">Оставить заказ</button><button type="submit" class="pc-action pc-cancel-action" id="pcCancelSubmit">Отменить заказ</button></div>
   </form>
 </dialog>
-<dialog id="pcConsentDialog" aria-labelledby="pcConsentTitle"><h2 id="pcConsentTitle"></h2><p id="pcConsentText"></p><a id="pcConsentPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><div class="pc-actions"><button id="pcConsentCancel" type="button" class="pc-action secondary" autofocus>Не сейчас</button><button id="pcConsentConfirm" type="button" class="pc-action"></button></div></dialog>
+<dialog id="pcConsentDialog" aria-labelledby="pcConsentTitle"><h2 id="pcConsentTitle" tabindex="-1" autofocus></h2><p id="pcConsentText"></p><a id="pcConsentPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><div class="pc-actions"><button id="pcConsentCancel" type="button" class="pc-action secondary">Не сейчас</button><button id="pcConsentConfirm" type="button" class="pc-action"></button></div></dialog>
 <div class="cartbar" id="cartbar"><div class="cart-progress" id="cartProgress" hidden><div class="cart-progress-label" id="cartProgressLabel" aria-live="polite"></div><div class="cart-progress-track" id="cartProgressTrack" role="progressbar" aria-label="Объём до скидки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="cart-progress-fill" id="cartProgressFill"></div></div></div><div class="cart-meta"><div class="cart-volume" id="cartVolume">0 мл</div><div class="cart-total" id="cartTotal">0 ₽</div></div><button class="cart-submit" id="checkout">Перейти к заказу →</button></div>
 <div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close" id="close" aria-label="Закрыть">×</button><button type="button" id="scentBack" hidden>Назад<span id="scentPrevious"></span></button><div class="product-scroll"><div class="modal-gallery"><img id="modalImg" alt=""><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle" aria-live="polite"></h2><button type="button" class="pc-modal-heart" id="pcModalHeart" aria-pressed="false" hidden>♡ В избранное</button><div class="modal-meta" id="modalMeta" hidden></div><p class="modal-desc" id="modalDesc"></p><div class="modal-notes" id="modalNotes" hidden></div><div class="qty-line"><span class="qty-label" id="qtyLabel">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">10 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div><section id="similarScents" aria-labelledby="similarTitle" hidden><h3 id="similarTitle">Похожие ароматы</h3><div id="similarItems"></div></section></div></div></section></div>
 
@@ -839,7 +843,7 @@ function pcAskAccount(action){
   $('pcConsentText').textContent=isAccount?'Согласен на сохранение истории заказов и обработку данных согласно условиям.':'Согласен получать новости и рекламные предложения магазина в Telegram согласно условиям.';
   $('pcConsentPolicy').href=crmInfo.policy;
   $('pcConsentConfirm').textContent=isAccount?'Подключить':'Подписаться';
-  if(!$('pcConsentDialog').open)$('pcConsentDialog').showModal();
+  if(!$('pcConsentDialog').open){$('pcConsentDialog').showModal();$('pcConsentTitle').focus({preventScroll:true})}
 }
 let pcCancelTarget=null,pcCancelBusy=false;
 function pcOpenCancel(order){
