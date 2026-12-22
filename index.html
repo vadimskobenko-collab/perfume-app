@@ -480,10 +480,10 @@ body:has(#pcWelcomeDialog[open]),body:has(#pcCancelDialog[open]){overflow:hidden
 <div class="app">
 
 <button type="button" class="pc-entry" id="pcOpen" aria-haspopup="dialog">
-  <span class="pc-entry-main"><span class="pc-entry-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a7.5 7.5 0 0 1 15 0V20"/></svg></span><span><strong>Личный кабинет</strong><small id="pcEntryCaption">Моя коллекция</small></span></span><span class="pc-entry-arrow" aria-hidden="true">›</span>
+  <span class="pc-entry-main"><span class="pc-entry-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a7.5 7.5 0 0 1 15 0V20"/></svg></span><span><strong>Личный кабинет</strong><small id="pcEntryCaption">Избранное и заказы</small></span></span><span class="pc-entry-arrow" aria-hidden="true">›</span>
 </button>
 <dialog id="pcDialog" aria-labelledby="pcTitle">
-  <div class="pc-top"><div><div class="pc-kicker">GAGARIN PARFUM</div><h2 id="pcTitle">Моя коллекция</h2></div><button type="button" class="pc-close" id="pcClose" aria-label="Закрыть личный кабинет">×</button></div>
+  <div class="pc-top"><div><div class="pc-kicker">GAGARIN PARFUM</div><h2 id="pcTitle">Личный кабинет</h2></div><button type="button" class="pc-close" id="pcClose" aria-label="Закрыть личный кабинет">×</button></div>
   <div class="pc-content">
     <div id="pcNewsInvite" hidden><button type="button" class="pc-action secondary" id="pcNewsInviteButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg><span>Подписаться на новости магазина</span></button><p class="pc-small" id="pcNewsInviteStatus" role="status" hidden></p></div>
     <p class="pc-intro">Сохраняйте любимые ароматы и возвращайтесь к тем, которые недавно смотрели.</p>
@@ -1048,7 +1048,7 @@ function pcProducts(tab){
 }
 function pcUpdateEntry(){
   const n=pcProducts('favorites').length;
-  $('pcEntryCaption').textContent=pcAccountActive?(n?'Избранное: '+n+' · История просмотров':'Избранное и история просмотров'):'Моя коллекция';
+  $('pcEntryCaption').textContent=pcAccountActive?(n?'Избранное: '+n+' · История просмотров':'Избранное и история просмотров'):'Избранное и заказы';
 }
 const PC_HEART_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
 function pcUpdateModal(){
