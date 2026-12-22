@@ -19,6 +19,12 @@ from urllib.request import urlopen
 from urllib.error import URLError
 from pathlib import Path
 path=Path("/etc/perfume-crm/config.json")
+def prompt(label):
+    with open("/dev/tty","r+") as tty:
+        tty.write(label);tty.flush()
+        value=tty.readline()
+        if not value: sys.exit("Terminal closed")
+        return value.rstrip("\r\n")
 if path.exists():
     print("Existing CRM configuration found.")
     with open(path) as f: cfg=json.load(f)
@@ -41,7 +47,7 @@ else:
             break
     def ask(label,maxlen):
         while True:
-            v=input(label).strip()
+            v=prompt(label).strip()
             if 1<=len(v)<=maxlen and all(ord(c)>=32 for c in v): return v
     cfg["operator"]=ask("Legal name of operator / IP / company: ",240)
     while True:
@@ -52,7 +58,7 @@ else:
     print("Public notice: "+cfg["operator"]+"; privacy contact: "+cfg["email"])
     print("The notice describes Telegram ID, optional name/phone/gender, order history and separate opt-in messages.")
     print("It is a generated basic notice, not a legal review. Confirm only if the details and purposes are correct.")
-    if input("Approve publication and activation (yes): ").strip().lower()!="yes":
+    if prompt("Approve publication and activation (yes): ").strip().lower()!="yes":
         sys.exit("Not approved; no customer collection enabled.")
     cfg["policy_version"]="v1"
     fd,tmp=tempfile.mkstemp(dir=str(path.parent))
@@ -375,7 +381,7 @@ def notice(shop):
 
 PYCONTACTS
 cat > /opt/perfume-crm-orders/orders.py <<'PYORDERS'
-"""Live-catalog CRM orders; personal data and messaging intentionally disabled."""
+"""Live-catalog CRM with consent-based contacts and mailing."""
 import json
 import re
 import uuid
@@ -787,7 +793,7 @@ server {
         proxy_set_header Authorization $http_authorization;
         proxy_set_header Origin $http_origin;
     }
-    location ~ ^/(policy/(gagarin|by_minina)|unsubscribe/[A-Za-z0-9_-]{43})$ {
+    location ~ "^/(policy/(gagarin|by_minina)|unsubscribe/[A-Za-z0-9_-]{43})$" {
         access_log off;
         client_max_body_size 1k;
         proxy_pass http://127.0.0.1:8768;
@@ -806,6 +812,8 @@ if ! curl --noproxy '*' -fsS --max-time 10 --resolve "$domain:443:127.0.0.1" -H 
 code=$(curl --noproxy '*' -sS --max-time 10 --resolve "$domain:443:127.0.0.1" -o /dev/null -w '%{http_code}' -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Content-Type: application/json' --data '{"action":"dashboard","shop":"gagarin"}' "$url")
 if [[ "$code" != 401 ]]; then rollback; echo "Admin authorization check failed"; exit 1; fi
 systemctl enable --now perfume-crm-backup.timer certbot.timer
+systemctl is-active --quiet perfume-crm-mail.service
+curl --noproxy '*' -fsS --max-time 10 --resolve "$domain:443:127.0.0.1" "https://$domain/policy/gagarin" >/dev/null
 echo "CRM ALL CONNECTED OK"
 echo "Orders, Telegram contacts, opt-in subscriptions and campaign queue enabled."
 echo "No campaign sent by the installer."
