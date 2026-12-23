@@ -407,7 +407,7 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./supabase-config.js?v=3"></script>
 <script src="./assets/banner-admin-v1.js?v=2" defer></script>
-<script src="./assets/pos-admin-v1.js?v=1"></script>
+<script src="./assets/pos-admin-v1.js?v=2"></script>
 <script>
 (function(){
 'use strict';
@@ -678,11 +678,31 @@ let crmLoading=false,crmSignature='',crmWrites=0,crmLastSync=0,crmLastAttempt=0,
 const fmt=n=>n.toLocaleString('ru-RU')+' ₽',stamp=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),day=t=>new Date(t+10800000).toISOString().slice(0,10);
 const el=(tag,txt)=>{const a=document.createElement(tag);if(txt!=null)a.textContent=txt;return a};
 const note=txt=>{const e=el('div',txt);e.className='note';$('crmStats').append(e)};
+function posOnlineOrder(o){
+ const raw=typeof o.at==='number'?o.at:typeof o.at==='string'&&/^\d+$/.test(o.at)?Number(o.at):Date.parse(o.at);
+ const amount=o.amount==null||o.amount===''?null:Number(o.amount);
+ return {id:String(o.id||''),orderNo:String(o.orderNo||''),state:o.state,amount:Number.isFinite(amount)?amount:null,created_ms:Number.isFinite(raw)?raw:null};
+}
+async function posOnlineRPC(source,action,payload){
+ const r=await db.rpc('perfume_pos_online_v1',{p_shop:source,p_action:action,p_data:payload});
+ if(r.error)throw Error(r.error.message);return r.data;
+}
+async function posRecordState(o,next,source){
+ return posOnlineRPC(source,'confirmed',{order:{...posOnlineOrder(o),previous:o.state,state:next}});
+}
 async function api(action,extra={},source=shop){
+ const snapshotStartedAt=new Date().toISOString();
  const {data}=await db.auth.getSession();
  if(!data.session)throw Error('Войдите в кабинет');
  const res=await fetch(base+'/api',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action,shop:source,...extra})});
- const result=await res.json();if(!res.ok)throw Error(result.error||'Ошибка сервера');return result;
+ const result=await res.json();if(!res.ok)throw Error(result.error||'Ошибка сервера');
+ if(action==='dashboard'&&Array.isArray(result.orders)){
+  let report=null, syncError=null;
+  try{report=await posOnlineRPC(source,'observe',{snapshot_started_at:snapshotStartedAt,orders:result.orders.map(posOnlineOrder)})}
+  catch(e){syncError=e.message;console.warn('POS online sync',syncError)}
+  Object.defineProperties(result,{posOnlineReport:{value:report},posOnlineSyncError:{value:syncError}});
+ }
+ return result;
 }
 const ccDialog=$('crmCustomerDialog'),ccBody=$('ccBody'),ccStatus=$('ccStatus');
 let ccSeq=0,ccCurrent=null,ccSaving=false,ccPaging=false,ccDraft=null,ccBaseline='';
@@ -917,6 +937,7 @@ function draw(){
   crmWrites++;version++;crmLoading=false;sel.disabled=true;sel.dataset.state=sel.value;
   try{
    await api('state',{id:o.id,state:sel.value,previous:o.state},source);
+   try{await posRecordState(o,sel.value,source)}catch(e){console.warn('POS online status sync',e.message);alert('Статус заказа изменён. Не удалось сразу записать его в операционный день; данные будут сверены при обновлении.')}
    if(shop===source&&root.open)await loadCRM(true,true);
   }catch(e){sel.value=o.state;sel.dataset.state=o.state;alert(e.message);if(shop===source&&root.open)await loadCRM(true,true)}
   finally{crmWrites--;sel.disabled=false}
