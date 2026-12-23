@@ -743,10 +743,18 @@ input,textarea,select,button,a,summary,[role="button"],[tabindex]{-webkit-tap-hi
 :where(input,textarea,select,button,a,summary,[role="button"],[tabindex]):focus-visible{outline:2px solid var(--gold-dark);outline-offset:2px}
 html body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="hidden"]):focus,
 html body textarea:focus,html body select:focus{
- outline:none!important;box-shadow:none!important;border-color:var(--gold-dark)!important
+ outline:none!important;box-shadow:none!important;border-color:var(--field-focus-color,var(--gold-dark))!important
 }
 html body :is(input[type="checkbox"],input[type="radio"],input[type="range"]){accent-color:var(--gold-dark)}
 #scHeading:focus{outline:none;box-shadow:none}
+</style>
+<style id="store-required-fields-v1">
+:root{--field-error:#b7473f}
+html body :is(input,textarea,select)[data-fv-error]{--field-focus-color:var(--field-error);border-color:var(--field-error)!important;box-shadow:none!important}
+html body :is(input,textarea)[data-fv-error="missing"]::placeholder{color:var(--field-error)!important;opacity:1}
+html body select[data-fv-error="missing"]{color:var(--field-error)!important}
+fieldset[data-fv-group]{border:1px solid var(--field-error)!important;border-radius:11px;padding:8px!important;min-width:0}
+.fv-message{display:block;color:var(--field-error);font-size:11px;line-height:1.4;margin:5px 0 0;font-weight:500}
 </style>
 </head>
 <body class="v2-home">
@@ -967,7 +975,7 @@ html body :is(input[type="checkbox"],input[type="radio"],input[type="range"]){ac
 </dialog>
 <dialog id="pcCancelDialog" aria-labelledby="pcCancelTitle">
   <div class="pc-welcome-head"><h2 id="pcCancelTitle">Отменить заказ</h2><button type="button" class="pc-close" id="pcCancelClose" aria-label="Закрыть">×</button></div>
-  <form id="pcCancelForm">
+  <form novalidate id="pcCancelForm">
     <p class="pc-small" id="pcCancelOrderNo"></p>
     <label>Причина отмены<select id="pcCancelReason" required><option value="">Выберите причину</option><option>Передумал(а)</option><option>Ошибка при оформлении</option><option>Изменились планы</option><option>Хочу изменить состав заказа</option><option>Не подходит доставка</option><option value="other">Другая причина</option></select></label>
     <label id="pcCancelOtherLabel" hidden>Укажите причину<input id="pcCancelOther" type="text" maxlength="250" placeholder="Причина отмены"></label>
@@ -976,7 +984,7 @@ html body :is(input[type="checkbox"],input[type="radio"],input[type="range"]){ac
     <div class="pc-actions"><button type="button" class="pc-action secondary" id="pcCancelKeep">Оставить заказ</button><button type="submit" class="pc-action pc-cancel-action" id="pcCancelSubmit">Отменить заказ</button></div>
   </form>
 </dialog>
-<dialog id="pcConsentDialog" aria-labelledby="pcConsentTitle"><h2 id="pcConsentTitle" tabindex="-1" autofocus></h2><p id="pcConsentText"></p><form id="pcProfileForm" hidden style="display:none;gap:10px;margin:12px 0"><label class="checkout-field">Имя *<input id="pcFirstName" autocomplete="given-name" required maxlength="100"></label><label class="checkout-field">Фамилия *<input id="pcLastName" autocomplete="family-name" required maxlength="100"></label><label class="checkout-field">Отчество (необязательно)<input id="pcPatronymic" autocomplete="additional-name" maxlength="100"></label><label class="checkout-field">Дата рождения *<input id="pcBirthDate" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="ДД.ММ.ГГГГ" aria-label="Дата рождения в формате ДД.ММ.ГГГГ" required><small>🎁 В день рождения вас будет ждать персональный промокод!</small></label><label class="checkout-field">Номер телефона *<input id="pcProfilePhone" type="tel" autocomplete="tel" maxlength="18" placeholder="+7 (999) 123-45-67" required><small>Только для уточнения деталей заказа.</small></label></form><a id="pcConsentPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><div class="pc-actions"><button id="pcConsentCancel" type="button" class="pc-action secondary">Не сейчас</button><button id="pcConsentConfirm" type="button" class="pc-action"></button></div></dialog>
+<dialog id="pcConsentDialog" aria-labelledby="pcConsentTitle"><h2 id="pcConsentTitle" tabindex="-1" autofocus></h2><p id="pcConsentText"></p><form novalidate id="pcProfileForm" hidden style="display:none;gap:10px;margin:12px 0"><label class="checkout-field">Имя *<input id="pcFirstName" autocomplete="given-name" required maxlength="100"></label><label class="checkout-field">Фамилия *<input id="pcLastName" autocomplete="family-name" required maxlength="100"></label><label class="checkout-field">Отчество (необязательно)<input id="pcPatronymic" autocomplete="additional-name" maxlength="100"></label><label class="checkout-field">Дата рождения *<input id="pcBirthDate" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="ДД.ММ.ГГГГ" aria-label="Дата рождения в формате ДД.ММ.ГГГГ" required><small>🎁 В день рождения вас будет ждать персональный промокод!</small></label><label class="checkout-field">Номер телефона *<input id="pcProfilePhone" type="tel" autocomplete="tel" maxlength="18" placeholder="+7 (999) 123-45-67" required><small>Только для уточнения деталей заказа.</small></label></form><a id="pcConsentPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><div class="pc-actions"><button id="pcConsentCancel" type="button" class="pc-action secondary">Не сейчас</button><button id="pcConsentConfirm" type="button" class="pc-action"></button></div></dialog>
 <nav id="v2Nav" aria-label="Разделы магазина"><button type="button" data-v2-tab="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11H3z"/><path d="M9 21v-8h6v8"/></svg><span>Главная</span></button><button type="button" data-v2-tab="catalog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Каталог</span></button><button type="button" data-v2-tab="favorites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span>Избранное</span></button><button type="button" data-v2-tab="cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span>Корзина</span><span id="v2NavCartCount" hidden></span></button><button type="button" data-v2-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a7.5 7.5 0 0 1 15 0V20"/></svg><span>Профиль</span></button></nav><div id="v2Toast" hidden role="status"></div>
 <dialog id="shareCollectionDialog" aria-labelledby="scHeading"><div class="share-heading"><h2 id="scHeading" tabindex="-1" autofocus>Создать подборку</h2><button type="button" class="pc-close" id="scClose" aria-label="Закрыть">×</button></div><p>Выберите от 2 до 12 ароматов. Одна ссылка для Instagram, Telegram и других приложений.</p><label class="sc-field" for="scTitle">Название подборки</label><input id="scTitle" type="text" maxlength="70" placeholder="Например, Зимний гардероб" autocomplete="off"><label class="sc-field" for="scSearch">Поиск ароматов</label><input id="scSearch" type="search" placeholder="Название или бренд" autocomplete="off"><p id="scCount" aria-live="polite"></p><div id="scSelected"></div><div id="scList"></div><div class="share-actions"><button type="button" class="pc-action" id="scShare" disabled>Поделиться подборкой</button><button type="button" class="pc-action secondary" id="scCopy" disabled>Скопировать ссылку</button><button type="button" class="pc-action secondary" id="scClear">Очистить выбор</button></div><input id="scLink" type="text" readonly hidden aria-label="Ссылка на подборку"><p id="scStatus" role="status"></p></dialog>
 <dialog id="aromaShareDialog" aria-labelledby="shareAromaTitle"><div class="share-heading"><h2 id="shareAromaTitle">Поделиться ароматом</h2><button type="button" class="pc-close" id="shareAromaClose" aria-label="Закрыть">×</button></div><div class="share-card"><img id="shareAromaPhoto" alt="" hidden><div class="share-card-copy"><strong id="shareAromaName"></strong><small id="shareAromaShop"></small></div></div><div class="share-actions"><button type="button" id="shareAromaTelegram" class="pc-action">Отправить в Telegram</button><button type="button" id="shareAromaCopy" class="pc-action secondary">Скопировать ссылку</button><button type="button" id="shareAromaNative" class="pc-action secondary" hidden>Другие приложения</button></div><input id="shareAromaLink" aria-label="Ссылка на аромат" type="text" readonly hidden><p id="shareAromaStatus" role="status"></p></dialog>
@@ -998,7 +1006,7 @@ html body :is(input[type="checkbox"],input[type="radio"],input[type="range"]){ac
       <div id="setDetails"></div>
       <div class="set-total"><span>Итого за 30 мл</span><strong id="setCheckoutTotal">4 900 ₽</strong></div>
     </section>
-    <form id="checkoutForm">
+    <form novalidate id="checkoutForm">
 <fieldset class="delivery-options">
         <legend class="checkout-label">Способ получения</legend>
         <label class="delivery-option">
@@ -1063,6 +1071,89 @@ const favoriteKey='gagarin.catalog.favorites.v1';
 let favorites=new Set();
 try{const saved=JSON.parse(localStorage.getItem(favoriteKey)||'[]');if(Array.isArray(saved))favorites=new Set(saved.map(String))}catch(e){}
 function toggleFavorite(id){id=String(id);if(favorites.has(id))favorites.delete(id);else favorites.add(id);try{localStorage.setItem(favoriteKey,JSON.stringify([...favorites]))}catch(e){pcStorageOK=false}haptic('light');renderCategories();render();pcUpdateModal();if($('pcDialog').open)pcDraw()}
+
+
+// Shared inline validation: do not put error text into actual submitted values.
+const fvFields=new WeakMap(),fvGroups=new WeakMap();
+const fvMissing='Обязательное поле';
+let fvMessageSeq=0;
+function fvVisible(f){return !f.disabled&&!f.closest('[hidden]')&&f.getClientRects().length>0}
+function fvPhone(f){return f.type==='tel'&&(f.required||f.hasAttribute('data-fv-phone'))}
+function fvIssue(f){
+ if(!fvVisible(f)||!f.willValidate)return null;
+ const value=String(f.value||'').trim();
+ const digits=fvPhone(f)?value.replace(/\D/g,''):'';
+ const missing=f.required&&(f.type==='radio'||f.type==='checkbox'?f.validity.valueMissing:!value||(fvPhone(f)&&/^[78]?$/.test(digits)));
+ if(missing)return {kind:'missing',message:fvMissing};
+ if(fvPhone(f)&&value){
+  const valid=f.required?/^7\d{10}$/.test(digits):/^(?:\d{10}|[78]\d{10})$/.test(digits);
+  if(!valid)return {kind:'format',message:'Введите полный номер телефона'};
+ }
+ if(!f.validity.valid)return {kind:'format',message:f.validity.customError?f.validationMessage:'Проверьте правильность заполнения'};
+ return null;
+}
+function fvClear(f){
+ const old=fvFields.get(f);if(!old)return;
+ if(old.placeholder===null)f.removeAttribute('placeholder');else f.setAttribute('placeholder',old.placeholder);
+ if(old.option)old.option.textContent=old.optionText;
+ if(old.described===null)f.removeAttribute('aria-describedby');else f.setAttribute('aria-describedby',old.described);
+ if(old.invalid===null)f.removeAttribute('aria-invalid');else f.setAttribute('aria-invalid',old.invalid);
+ old.note?.remove();f.removeAttribute('data-fv-error');fvFields.delete(f);
+}
+function fvGroupClear(group){
+ const old=fvGroups.get(group);if(!old)return;
+ old.note.remove();group.removeAttribute('data-fv-group');
+ if(old.described===null)group.removeAttribute('aria-describedby');else group.setAttribute('aria-describedby',old.described);
+ for(const [radio,previous] of old.radios){if(previous===null)radio.removeAttribute('aria-invalid');else radio.setAttribute('aria-invalid',previous)}
+ fvGroups.delete(group);
+}
+function fvMark(f,issue){
+ if(f.type==='radio'||f.type==='checkbox'){
+  const group=f.closest('fieldset');if(group){
+   fvGroupClear(group);
+   const note=document.createElement('span');note.className='fv-message';note.id='fv-message-'+(++fvMessageSeq);note.textContent=issue.message;note.setAttribute('role','status');
+   const described=group.getAttribute('aria-describedby'),radios=[...group.querySelectorAll('input[type="radio"],input[type="checkbox"]')].map(r=>[r,r.getAttribute('aria-invalid')]);
+   for(const [r] of radios)r.setAttribute('aria-invalid','true');
+   group.append(note);group.setAttribute('data-fv-group','');group.setAttribute('aria-describedby',[described,note.id].filter(Boolean).join(' '));fvGroups.set(group,{note,described,radios});return group;
+  }
+ }
+ fvClear(f);
+ const old={placeholder:f.getAttribute('placeholder'),invalid:f.getAttribute('aria-invalid'),described:f.getAttribute('aria-describedby')};
+ fvFields.set(f,old);f.setAttribute('data-fv-error',issue.kind);f.setAttribute('aria-invalid','true');
+ if(issue.kind==='missing'&&(f.tagName==='INPUT'||f.tagName==='TEXTAREA')&&f.type!=='checkbox'&&f.type!=='radio'){
+  if(!String(f.value||'').trim()||(fvPhone(f)&&/^[78]?$/.test(f.value.replace(/\D/g,''))))f.value='';
+  f.placeholder=fvMissing;
+ }else if(issue.kind==='missing'&&f.tagName==='SELECT'&&f.value===''){
+  const option=[...f.options].find(o=>o.value==='');if(option){old.option=option;old.optionText=option.textContent;option.textContent=fvMissing}
+ }else{
+  const note=document.createElement('span');note.className='fv-message';note.id='fv-message-'+(++fvMessageSeq);note.textContent=issue.message;note.setAttribute('role','status');f.after(note);old.note=note;f.setAttribute('aria-describedby',[old.described,note.id].filter(Boolean).join(' '));
+ }
+ return f;
+}
+function fvReset(root){
+ root.querySelectorAll('[data-fv-error]').forEach(fvClear);
+ root.querySelectorAll('[data-fv-group]').forEach(fvGroupClear);
+}
+function fvRefresh(root){
+ root.querySelectorAll('[data-fv-error]').forEach(f=>{if(!fvIssue(f))fvClear(f)});
+ root.querySelectorAll('[data-fv-group]').forEach(g=>{if(![...g.querySelectorAll('input')].some(f=>fvIssue(f)))fvGroupClear(g)});
+}
+function fvValidate(form){
+ fvReset(form);
+ let first=null;const groups=new Set();
+ for(const f of form.elements){
+  if(!f.matches('input,textarea,select'))continue;
+  const issue=fvIssue(f);if(!issue)continue;
+  const group=(f.type==='radio'||f.type==='checkbox')?f.closest('fieldset'):null;
+  if(group&&groups.has(group))continue;if(group)groups.add(group);
+  const target=fvMark(f,issue);if(!first)first=target;
+ }
+ if(first){first.scrollIntoView({block:'nearest',behavior:'auto'});return false}
+ return true;
+}
+document.addEventListener('input',e=>{if(e.target.matches('input,textarea,select'))fvClear(e.target)});
+document.addEventListener('change',e=>{if(e.target.matches('input,textarea,select')){fvClear(e.target);if(e.target.form)fvRefresh(e.target.form)}});
+document.addEventListener('reset',e=>fvReset(e.target));
 
 let products=[],activeCategory='Все',cart={},current=null,photos=[],slide=0,selectedQty=10;
 let scActiveIds=[],scActiveTitle='';
@@ -1168,7 +1259,7 @@ function pcAskAccount(action){
   const isAccount=action==='account_enable';
   const showProfile=isAccount&&crmInfo.accountProfile===true;
   const form=$('pcProfileForm');form.hidden=!showProfile;form.style.display=showProfile?'grid':'none';
-  if(showProfile){form.reset();$('pcFirstName').value=pcProfile?.firstName||'';$('pcLastName').value=pcProfile?.lastName||'';$('pcPatronymic').value=pcProfile?.patronymic||'';$('pcBirthDate').value=displayBirthDate(pcProfile?.birthDate);$('pcBirthDate').setCustomValidity('');$('pcProfilePhone').value=pcProfile?.phone?formatRussianPhone(pcProfile.phone):'';}
+  if(showProfile){form.reset();$('pcFirstName').value=pcProfile?.firstName||'';$('pcLastName').value=pcProfile?.lastName||'';$('pcPatronymic').value=pcProfile?.patronymic||'';$('pcBirthDate').value=displayBirthDate(pcProfile?.birthDate);$('pcBirthDate').setCustomValidity('');$('pcProfilePhone').value=pcProfile?.phone?formatRussianPhone(pcProfile.phone):'';$('pcProfilePhone').setCustomValidity('');}
   pcPendingConsent=action;
   $('pcConsentTitle').textContent=isAccount?'Подключить личный кабинет':'Подписаться на новости';
   $('pcConsentText').textContent=isAccount?'Согласен на сохранение истории заказов и обработку данных согласно условиям.':'Согласен получать новости и рекламные предложения магазина в Telegram согласно условиям.';
@@ -1190,6 +1281,7 @@ function pcCloseCancel(){if(!pcCancelBusy){$('pcCancelDialog').close();pcCancelT
 async function pcSubmitCancel(e){
   e.preventDefault();
   if(pcCancelBusy||!pcCancelTarget||!pcAccountActive||!tg?.initData)return;
+  if(!fvValidate($('pcCancelForm')))return;
   const selected=$('pcCancelReason').value;
   const reason=selected==='other'?$('pcCancelOther').value.trim():selected;
   if(!reason||reason.length>250)return;
@@ -1367,11 +1459,11 @@ function pcPreferredPhone(fallback=''){
 }
 function pcDrawPoints(list){
   list.append(pcMake('p','pc-small','Выберите сохранённый ПВЗ при оформлении заказа. Адреса хранятся на этом устройстве.'));
-  const form=pcMake('form','pc-pickup-form');form.hidden=true;
+  const form=pcMake('form','pc-pickup-form');form.noValidate=true;form.hidden=true;
   const heading=pcMake('strong','pc-point-form-title','Добавить ПВЗ');
   const cityLabel=pcMake('label','','Город'),city=pcMake('input');city.type='text';city.maxLength=100;city.placeholder='Например, Москва';city.autocomplete='address-level2';city.required=true;cityLabel.append(city);
   const addressLabel=pcMake('label','','Адрес ПВЗ Ozon'),address=pcMake('textarea');address.maxLength=250;address.rows=2;address.placeholder='Улица, дом';address.required=true;addressLabel.append(address);
-  const phoneLabel=pcMake('label','','Телефон получателя (необязательно)'),phone=pcMake('input');phone.type='tel';phone.inputMode='tel';phone.maxLength=18;phone.autocomplete='tel';phone.placeholder='+7 (999) 123-45-67';phoneLabel.append(phone);
+  const phoneLabel=pcMake('label','','Телефон получателя (необязательно)'),phone=pcMake('input');phone.type='tel';phone.setAttribute('data-fv-phone','');phone.inputMode='tel';phone.maxLength=18;phone.autocomplete='tel';phone.placeholder='+7 (999) 123-45-67';phoneLabel.append(phone);
   phone.addEventListener('input',()=>{phone.value=phone.value?formatRussianPhone(phone.value):''});
   let editingId=null;
   const add=pcButton('+ Добавить ПВЗ',()=>openForm(),true);add.classList.add('pc-point-add');
@@ -1379,7 +1471,7 @@ function pcDrawPoints(list){
   const cancel=pcButton('Отмена',()=>{form.hidden=true;add.hidden=false;editingId=null;add.focus()},true);
   function openForm(p=null){
     if(!p&&pcPoints.length>=5){alert('Можно сохранить до пяти ПВЗ. Удалите один из старых.');return}
-    editingId=p?.id||null;
+    fvReset(form);editingId=p?.id||null;
     heading.textContent=p?'Изменить ПВЗ':'Добавить ПВЗ';
     city.value=p?.city||'';address.value=p?.address||'';
     phone.value=p?.phone?formatRussianPhone(p.phone):pcPreferredPhone(pcPoints.find(x=>x.phone)?.phone);
@@ -1387,7 +1479,7 @@ function pcDrawPoints(list){
     form.hidden=false;add.hidden=true;
     form.scrollIntoView({block:'nearest'});
   }
-  form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;if(pcSavePoint(city.value,address.value,phone.value,editingId))pcDraw()});
+  form.addEventListener('submit',e=>{e.preventDefault();if(!fvValidate(form))return;if(pcSavePoint(city.value,address.value,phone.value,editingId))pcDraw()});
   const actions=pcMake('div','pc-actions');actions.append(cancel,save);form.append(heading,cityLabel,addressLabel,phoneLabel,actions);
   for(const [i,p] of pcPoints.entries()){
     const card=pcMake('article','pc-pickup-card'),head=pcMake('div','pc-point-head');
@@ -1647,7 +1739,7 @@ function pcInit(){
       for(const id of ['pcFirstName','pcLastName'])$(''+id).value=$(id).value.trim();
       const birthField=$('pcBirthDate'),birthDate=parseBirthDate(birthField.value);
       birthField.setCustomValidity(birthDate?'':'Введите действительную дату рождения в формате ДД.ММ.ГГГГ (не ранее 1900 года и не в будущем).');
-      if(!$('pcProfileForm').reportValidity())return;
+      if(!fvValidate($('pcProfileForm')))return;
       profile={firstName:$('pcFirstName').value.trim(),lastName:$('pcLastName').value.trim(),patronymic:$('pcPatronymic').value.trim(),birthDate,phone:digits};
     }
     pcPendingConsent='';$('pcConsentDialog').close();if(action)pcAccountAction(action,profile)
@@ -1657,7 +1749,7 @@ function pcInit(){
   setInterval(()=>{if(!document.hidden&&$('pcDialog').open&&pcTab==='orders'&&pcAccountActive&&!pcAccountBusy&&!pcCancelBusy&&!$('pcConsentDialog').open&&!$('pcCancelDialog').open)pcRefreshHistory(true)},30000);
   $('pcPointsTab').onclick=()=>{pcTab='points';pcDraw();$('pcPanelHeading').scrollIntoView({block:'nearest'})};
   $('pcPointsBack').onclick=()=>{pcTab=pcLastPrimaryTab;if(pcTab==='orders')pcRefreshHistory();else pcDraw()};
-  $('pcCheckoutPoints').onchange=()=>pcFillOzon(true);
+  $('pcCheckoutPoints').onchange=()=>{pcFillOzon(true);fvRefresh($('checkoutForm'))};
   $('pcClose').onclick=()=>$('pcDialog').close();
   $('pcFavTab').onclick=()=>{pcTab='favorites';pcDraw()};
   $('pcRecentTab').onclick=()=>{pcTab='recent';pcDraw()};
@@ -2744,7 +2836,7 @@ function updateDeliveryFields(){
   $('ozonFields').hidden=!isOzon;
   $('pickupNote').hidden=method!=='pickup';
   $('ozonPhone').required=true;
-  pcFillOzon();
+  pcFillOzon();fvRefresh($('checkoutForm'));
   $('checkoutError').hidden=true;
 }
 function formatRussianPhone(value){
@@ -2864,10 +2956,11 @@ $('checkoutForm').addEventListener('submit',async e=>{
   if(promoEligible()&&$('promoCode').value.trim()&&!checkoutPromo){promoNotice('Сначала примените промокод или очистите поле.',true);return}
   if(checkoutPromo&&Math.abs(promoTotal()-promoQuoteTotal)>0.001){resetCheckoutPromo();promoNotice('Состав или цена заказа изменились. Примените промокод заново.',true);return}
   const form=$('checkoutForm');
+  $('checkoutError').hidden=true;
+  if(!fvValidate(form))return;
   const method=new FormData(form).get('deliveryMethod');
   if(!method){$('checkoutError').textContent='Выберите способ получения заказа.';$('checkoutError').hidden=false;return}
   if(method==='ozon'&&pcPoints.length&&!$('pcCheckoutPoints').querySelector('input:checked')){$('checkoutError').textContent='Выберите ПВЗ для доставки.';$('checkoutError').hidden=false;return;}
-  if(!form.reportValidity())return;
   const ml=setOrder?30:totalMl();
   const hasItems=setOrder||products.some(p=>(cart[p.id]||0)>0);
   if(!hasItems)return;
@@ -2885,7 +2978,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
   const phoneDigits=phone.replace(/\D/g,'');
   if(phoneDigits.length!==11||!phoneDigits.startsWith('7')){
     phoneInput.setCustomValidity('Введите полный номер в формате +7 (999) 123-45-67.');
-    phoneInput.reportValidity();
+    fvValidate(form);
     return;
   }
   let message='🛍 Новый заказ из каталога Gagarin Parfum:\n\n',sum=0;
