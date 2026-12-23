@@ -435,7 +435,7 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./supabase-config.js?v=3"></script>
 <script src="./assets/banner-admin-v1.js?v=2" defer></script>
 <script src="./assets/pos-excel-v1.js?v=3"></script>
-<script src="./assets/pos-admin-v1.js?v=24"></script>
+<script src="./assets/pos-admin-v1.js?v=25"></script>
 <script>
 (function(){
 'use strict';
@@ -1175,7 +1175,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&root.open
 window.addEventListener('focus',()=>{if(root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
 function wipe(){ccClose(true);clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all';$('crmStatusFilter').value='all'}
 let activeSection='overview',lastStoreSection='overview',switchingStore=false;
-const pos=window.createPerfumePOS?.({root:$('adminPOS'),db,products:()=>productsForShop(shop),image:url,orders:source=>api('dashboard',{},source),savePayment:posSaveOrderPayment,saveDelivery:posSaveOrderDelivery,changeOrderState:posChangeOrderState,statuses});
+const pos=window.createPerfumePOS?.({root:$('adminPOS'),db,products:()=>productsForShop(shop),refreshPricing:readMerchSettings,image:url,orders:source=>api('dashboard',{},source),savePayment:posSaveOrderPayment,saveDelivery:posSaveOrderDelivery,changeOrderState:posChangeOrderState,statuses});
 document.addEventListener('admin:catalog',()=>pos?.updateCatalog());
 const mixStockPane=$('adminPOS').querySelector('[data-pos-pane="stock"]');
 if(mixStockPane){const tools=document.createElement('details');tools.id='mixStockTools';const label=document.createElement('summary');label.textContent='Калькулятор смешивания';tools.append(label,$('adminMix'));$('adminMix').hidden=false;const anchor=$('posStockQuery');mixStockPane.insertBefore(tools,anchor);}
