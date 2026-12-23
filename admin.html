@@ -168,7 +168,7 @@ body:has(#bnDialog[open]){overflow:hidden}
 <section id="dashboard" class="hidden">
 <div class="admin-navigation">
   <nav id="adminSections" aria-label="Разделы панели управления">
-    <button type="button" data-admin-section="overview" aria-pressed="true">Обзор</button><button type="button" data-admin-section="clients" aria-pressed="false">Клиенты</button><button type="button" data-admin-section="orders" aria-pressed="false">Заказы</button><button type="button" data-admin-section="mail" aria-pressed="false">Рассылки</button><button type="button" data-admin-section="catalog" aria-pressed="false">Каталог</button><button type="button" data-admin-section="banners" aria-pressed="false">Баннеры</button><button type="button" data-admin-section="week" aria-pressed="false">Топ-3</button><button type="button" data-admin-section="bots" aria-pressed="false">Боты</button>
+    <button type="button" data-admin-section="overview" aria-pressed="true">Обзор</button><button type="button" data-admin-section="pos" aria-pressed="false">Касса</button><button type="button" data-admin-section="clients" aria-pressed="false">Клиенты</button><button type="button" data-admin-section="orders" aria-pressed="false">Заказы</button><button type="button" data-admin-section="mail" aria-pressed="false">Рассылки</button><button type="button" data-admin-section="catalog" aria-pressed="false">Каталог</button><button type="button" data-admin-section="banners" aria-pressed="false">Баннеры</button><button type="button" data-admin-section="week" aria-pressed="false">Топ-3</button><button type="button" data-admin-section="bots" aria-pressed="false">Боты</button>
   </nav>
   <div class="admin-store-row"><div id="adminStores" role="group" aria-label="Магазин"><button type="button" data-store="gagarin" aria-pressed="true">GAGARIN</button><button type="button" data-store="minina" aria-pressed="false">Perfume by Minina</button></div><span id="adminScope">Данные выбранного магазина</span></div>
 </div>
@@ -218,6 +218,7 @@ body:has(#bnDialog[open]){overflow:hidden}
  </dialog>
 </details>
 
+<section id="adminPOS" class="panel" hidden><p>Загрузка кассового модуля…</p></section>
 <section id="adminBots" class="panel" hidden><h2>Управление ботами</h2><p id="adminBotsUnavailable" class="muted" hidden>Проверка настроек бота GAGARIN пока не подключена.</p><div id="adminMininaBot" hidden><p>Проверка подключения и текущих настроек Telegram. Без изменения бота.</p><button class="btn" id="mininaBotInspect" type="button">Проверить подключение</button><pre id="mininaBotResult" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div></section>
 <style>
 #insights{margin:18px 0;background:white;border:1px solid #e6dfd6;border-radius:17px;font-size:13px;color:#29241f;overflow:hidden}
@@ -406,6 +407,7 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./supabase-config.js?v=3"></script>
 <script src="./assets/banner-admin-v1.js?v=2" defer></script>
+<script src="./assets/pos-admin-v1.js?v=1"></script>
 <script>
 (function(){
 'use strict';
@@ -540,7 +542,7 @@ el('pcat').addEventListener('input',updatePriceLabel);
 async function check(session){if(!session||!session.user){signedOut();return}if(session.user.id!==ADMIN){await db.auth.signOut();signedOut();notice('loginNotice','У этой учётной записи нет доступа к панели.','error');return}signedIn(session.user);await load()}
 el('loginForm').addEventListener('submit',async e=>{e.preventDefault();clear('loginNotice');el('loginBtn').disabled=true;el('loginBtn').textContent='Входим…';const r=await db.auth.signInWithPassword({email:el('mail').value.trim(),password:el('pass').value});el('loginBtn').disabled=false;el('loginBtn').textContent='Войти';if(r.error){notice('loginNotice','Не удалось войти: '+r.error.message,'error');return}await check(r.data.session)});
 el('logout').addEventListener('click',async()=>{await db.auth.signOut();signedOut()});
-async function load(){el('list').innerHTML='<div class="empty">Загрузка…</div>';const r=await db.from('products').select('id,name,category,description,price_per_ml,is_active,week_slot,sort_order,created_at,product_images(id,storage_path,alt_text,sort_order)').order('sort_order').order('created_at',{ascending:false});if(r.error){el('list').textContent='Ошибка загрузки: '+r.error.message;return}products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return {...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)}});render();const categories=[...new Set([...products.map(p=>p.category).filter(Boolean),'Подарочная упаковка'])];el('cats').replaceChildren(...categories.map(v=>{const o=document.createElement('option');o.value=v;if(v==='Подарочная упаковка')o.label='ПОДАРОЧНАЯ УПАКОВКА';return o}))}
+async function load(){el('list').innerHTML='<div class="empty">Загрузка…</div>';const r=await db.from('products').select('id,name,category,description,price_per_ml,is_active,week_slot,sort_order,created_at,product_images(id,storage_path,alt_text,sort_order)').order('sort_order').order('created_at',{ascending:false});if(r.error){el('list').textContent='Ошибка загрузки: '+r.error.message;return}products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return {...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)}});render();document.dispatchEvent(new Event('admin:catalog'));const categories=[...new Set([...products.map(p=>p.category).filter(Boolean),'Подарочная упаковка'])];el('cats').replaceChildren(...categories.map(v=>{const o=document.createElement('option');o.value=v;if(v==='Подарочная упаковка')o.label='ПОДАРОЧНАЯ УПАКОВКА';return o}))}
 function render(){drawWeekSelection();const q=el('search').value.toLowerCase().trim(),rows=products.filter(p=>{const m=p.filterMeta||normalizeFilterMeta({});return (p.name+' '+p.category+' '+(p.description||'')+' '+m.brand+' '+m.gender+' '+m.family+' '+(m.notes||[]).join(' ')).toLowerCase().includes(q)});el('count').textContent='· '+products.length;el('list').replaceChildren();if(!rows.length){const d=document.createElement('div');d.className='empty';d.textContent=products.length?'Ничего не найдено.':'Пока нет ароматов. Нажми «Новый аромат».';el('list').append(d);return}rows.forEach(p=>{const row=document.createElement('div');row.className='item';const img=document.createElement('img');img.className='thumb';img.alt=p.name;img.src=p.product_images[0]?url(p.product_images[0].storage_path):'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="70" height="90"%3E%3Crect width="100%25" height="100%25" fill="%23eeeae2"/%3E%3C/svg%3E';const info=document.createElement('div'),name=document.createElement('div'),meta=document.createElement('div');name.className='name';name.textContent=p.name;meta.className='meta';const m=p.filterMeta||normalizeFilterMeta({});if(m.sale){const tag=document.createElement('span');tag.style.cssText='color:#ba0c29;font-weight:800';tag.textContent=' · SALE 100 ₽/мл';name.append(tag)}meta.textContent=(p.category==='Подарочная упаковка'?'ПОДАРОЧНАЯ УПАКОВКА':p.category)+' · '+Number(p.price_per_ml).toLocaleString('ru-RU')+' ₽/'+(p.category==='Подарочная упаковка'?'упаковку':'мл')+' · '+(p.is_active?'Активен':'Скрыт')+' · '+p.product_images.length+' фото'+[m.brand,m.gender,m.family].filter(Boolean).map(x=>' · '+x).join('');info.append(name,meta);addWeekCheckbox(info,p);const actions=document.createElement('div');actions.className='actions';const edit=document.createElement('button');edit.className='btn light small';edit.textContent='Изменить';edit.onclick=()=>open(p);const del=document.createElement('button');del.className='btn danger small';del.textContent='Удалить';del.onclick=()=>removeProduct(p);actions.append(edit,del);row.append(img,info,actions);el('list').append(row)})}
 function reset(){gallery.forEach(im=>{if(im.pending&&im.previewUrl)URL.revokeObjectURL(im.previewUrl)});el('productForm').reset();el('pid').value='';el('active').checked=true;gallery=[];renderImages();el('files').value='';el('fileStatus').textContent='Фотографии ещё не выбраны.';clear('formNotice');el('editorTitle').textContent='Новый аромат';el('saveBtn').textContent='Сохранить аромат';updatePriceLabel()}
 function open(p){reset();if(p){el('pid').value=p.id;el('pname').value=p.name;el('pcat').value=p.category;el('price').value=p.price_per_ml;el('desc').value=p.description||'';const meta=p.filterMeta||normalizeFilterMeta({});el('pbrand').value=meta.brand;el('pgender').value=meta.gender;el('pfamily').value=meta.family;el('pnotes').value=(meta.notes||[]).join(', ');el('sale').checked=meta.sale;el('weekPick').checked=p.week_slot!=null;el('active').checked=p.is_active;gallery=p.product_images.slice();el('editorTitle').textContent='Редактировать аромат';el('saveBtn').textContent='Сохранить изменения';renderImages()}updatePriceLabel();el('editor').classList.remove('hidden');el('pname').focus()}
@@ -1014,6 +1016,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&root.open
 window.addEventListener('focus',()=>{if(root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
 function wipe(){ccClose(true);clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all';$('crmStatusFilter').value='all'}
 let activeSection='overview',switchingStore=false;
+const pos=window.createPerfumePOS?.({root:$('adminPOS'),db,products:()=>products,image:url,orders:source=>api('dashboard',{},source),statuses});
+document.addEventListener('admin:catalog',()=>pos?.updateCatalog());
 const crmSections=['overview','clients','orders','mail'];
 const navButtons=[...$('adminSections').querySelectorAll('[data-admin-section]')],storeButtons=[...$('adminStores').querySelectorAll('[data-store]')];
 function adminScope(){
@@ -1023,7 +1027,7 @@ function adminScope(){
  $('adminBotsUnavailable').hidden=shop!=='gagarin';
 }
 function selectSection(next){
- if(switchingStore||!navButtons.some(b=>b.dataset.adminSection===next))return;
+ if(switchingStore||pos?.isBusy()||!navButtons.some(b=>b.dataset.adminSection===next))return;
  activeSection=next;
  for(const btn of navButtons)btn.setAttribute('aria-pressed',String(btn.dataset.adminSection===next));
  const index=crmSections.indexOf(next),isCRM=index>=0,wasOpen=root.open;
@@ -1032,6 +1036,8 @@ function selectSection(next){
  $('adminCatalog').hidden=next!=='catalog';
  $('weekAdmin').hidden=next!=='week';
  $('adminBots').hidden=next!=='bots';
+ $('adminPOS').hidden=next!=='pos';
+ if(next==='pos')pos?.show(shop);else pos?.hide();
  adminScope();
  if(isCRM){
    tab=index;
@@ -1044,7 +1050,7 @@ root.ontoggle=()=>{if(!root.open)clearView();else if(!$('dashboard').classList.c
 for(const btn of navButtons)btn.onclick=()=>selectSection(btn.dataset.adminSection);
 for(const btn of storeButtons)btn.onclick=async()=>{
  const next=btn.dataset.store;
- if(switchingStore||busy||crmWrites||next===shop)return;
+ if(switchingStore||busy||crmWrites||pos?.isBusy()||next===shop)return;
  switchingStore=true;
  storeButtons.forEach(b=>b.disabled=true);
  try{
@@ -1054,6 +1060,7 @@ for(const btn of storeButtons)btn.onclick=async()=>{
    storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)));
    adminScope();
    if(root.open)loadCRM();
+   if(activeSection==='pos')pos?.show(shop);
  }finally{switchingStore=false;storeButtons.forEach(b=>b.disabled=false)}
 };
 document.addEventListener('admin:ready',()=>selectSection(activeSection));
@@ -1076,7 +1083,7 @@ $('sendCRM').onclick=async()=>{
  $('newsletter').value='';$('mailImg').value='';alert('В очереди '+count);await loadCRM(true,true);
  }catch(e){alert(e.message)}finally{busy=false;refreshTarget()}
 };
-db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN){root.open=false;wipe();shop='gagarin';activeSection='overview';storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)))}});
+db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN){root.open=false;pos?.reset();$('adminPOS').hidden=true;wipe();shop='gagarin';activeSection='overview';storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)))}});
 })();
 
 el('mininaBotInspect').onclick=async()=>{const b=el('mininaBotInspect'),o=el('mininaBotResult');b.disabled=true;o.textContent='Проверяем…';try{const {data,error}=await db.functions.invoke('minina-bot-admin',{body:{action:'inspect'}});if(error)throw error;if(data.error)throw Error(data.error);o.textContent='Подключён: @'+data.bot.username+'\nWebhook: '+(data.webhook.configured?data.webhook.host:'не настроен')+'\nОписание: '+(data.description.description||'—')+'\nКраткое описание: '+(data.shortDescription.short_description||'—')+'\nКнопка: '+JSON.stringify(data.menu)+'\nКоманды: '+JSON.stringify(data.commands);}catch(e){o.textContent='Ошибка подключения: '+e.message;}finally{b.disabled=false;}};
