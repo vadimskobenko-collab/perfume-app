@@ -1946,12 +1946,13 @@ function changeQty(p,delta){if(delta>0)countBasket();if(delta>0&&!cart[p.id])log
 const scentTrail=[];
 // Public, product-specific share links. No customer data is included.
 const aromaShareShop="gagarin",aromaShareBrand="GAGARIN PARFUM",aromaStoreBase="https://vadimskobenko-collab.github.io/perfume-app/";
-const aromaShareBase=aromaStoreBase+'aroma-previews-v3/';
+const aromaShareBase=aromaStoreBase+'aroma-previews-v4/';
+const aromaShareStableBase=aromaStoreBase+'aroma-previews-v3/';
 const aromaShareDialog=$('aromaShareDialog');
 let aromaShareProduct=null,aromaShareReadyUrl='',aromaShareRequest=0,aromaDeepLinkConsumed=false;
 function aromaValidId(value){return /^[A-Za-z0-9_-]{1,80}$/.test(String(value||''))}
-async function aromaCheckPreview(p){
- const url=aromaShareBase+encodeURIComponent(String(p.id))+'.html';
+async function aromaCheckPreviewVersion(p,base){
+ const url=base+encodeURIComponent(String(p.id))+'.html';
  const c=new AbortController(),timer=setTimeout(()=>c.abort(),12000);
  try{
   const r=await fetch(url,{credentials:'omit',cache:'no-store',signal:c.signal});
@@ -1959,15 +1960,20 @@ async function aromaCheckPreview(p){
   const html=new DOMParser().parseFromString(await r.text(),'text/html');
   const get=key=>html.querySelector('meta[property="'+key+'"]')?.content||'';
   const image=get('og:image');
-  if(!get('og:title')||!image||!image.startsWith(aromaShareBase)||get('og:image:type')!=='image/jpeg')return '';
+  if(!get('og:title')||!image||!image.startsWith(base)||get('og:image:type')!=='image/jpeg')return '';
   const ir=await fetch(image,{credentials:'omit',cache:'no-store',signal:c.signal});
   if(!ir.ok||!ir.headers.get('content-type')?.toLowerCase().includes('image/jpeg'))return '';
   const blob=await ir.blob();
   if(blob.size<100)return '';
-  const bitmap=await createImageBitmap(blob);
-  const valid=bitmap.width===200&&bitmap.height===200;bitmap.close();
+  const objectUrl=URL.createObjectURL(blob);
+  let valid=false;
+  try{const img=new Image();img.src=objectUrl;await img.decode();valid=img.naturalWidth===200&&img.naturalHeight===200}finally{URL.revokeObjectURL(objectUrl)}
   return valid?url:'';
  }catch{return ''}finally{clearTimeout(timer)}
+}
+async function aromaCheckPreview(p){
+ const latest=await aromaCheckPreviewVersion(p,aromaShareBase);
+ return latest||await aromaCheckPreviewVersion(p,aromaShareStableBase);
 }
 function aromaShareStatus(message){$('shareAromaStatus').textContent=message}
 $('shareAroma').onclick=()=>{
