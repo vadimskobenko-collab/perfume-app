@@ -1947,57 +1947,61 @@ const scentTrail=[];
 // Public, product-specific share links. No customer data is included.
 const aromaShareShop="gagarin",aromaShareBrand="GAGARIN PARFUM",aromaStoreBase="https://vadimskobenko-collab.github.io/perfume-app/";
 const aromaShareBase=aromaStoreBase+'aroma-previews-v3/';
-const aromaShareV2Base=aromaStoreBase+'aroma-previews-v2/';
-const aromaShareLegacyBase=aromaStoreBase+'aroma-previews/';
 const aromaShareDialog=$('aromaShareDialog');
-let aromaShareProduct=null,aromaShareManifest=null,aromaShareV2Manifest=null,aromaShareLegacyManifest=null,aromaShareManifestTask=null,aromaDeepLinkConsumed=false;
+let aromaShareProduct=null,aromaShareReadyUrl='',aromaShareRequest=0,aromaDeepLinkConsumed=false;
 function aromaValidId(value){return /^[A-Za-z0-9_-]{1,80}$/.test(String(value||''))}
-function aromaDirectUrl(p){const u=new URL(aromaStoreBase);u.searchParams.set('aroma',String(p.id));return u.href}
-function aromaShareUrl(p){
- const id=String(p.id);
- return aromaShareManifest?.[aromaShareShop]?.includes(id)?aromaShareBase+encodeURIComponent(id)+'.html':aromaShareV2Manifest?.[aromaShareShop]?.includes(id)?aromaShareV2Base+encodeURIComponent(id)+'.html':aromaShareLegacyManifest?.[aromaShareShop]?.includes(id)?aromaShareLegacyBase+encodeURIComponent(id)+'.html':aromaDirectUrl(p);
-}
-function aromaCheckPreview(){
- if(aromaShareManifestTask)return aromaShareManifestTask;
- const load=async base=>{const c=new AbortController(),timer=setTimeout(()=>c.abort(),7000);try{const r=await fetch(base+'manifest.json',{credentials:'omit',cache:'no-store',signal:c.signal});if(!r.ok)return null;const data=await r.json();return data?.version===1&&Array.isArray(data[aromaShareShop])?data:null}catch{return null}finally{clearTimeout(timer)}};
- aromaShareManifestTask=Promise.all([load(aromaShareBase),load(aromaShareV2Base),load(aromaShareLegacyBase)]).then(([latest,v2,legacy])=>{if(latest)aromaShareManifest=latest;if(v2)aromaShareV2Manifest=v2;if(legacy)aromaShareLegacyManifest=legacy}).finally(()=>{aromaShareManifestTask=null});
- return aromaShareManifestTask;
+async function aromaCheckPreview(p){
+ const url=aromaShareBase+encodeURIComponent(String(p.id))+'.html';
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),12000);
+ try{
+  const r=await fetch(url,{credentials:'omit',cache:'no-store',signal:c.signal});
+  if(!r.ok||r.redirected)return '';
+  const html=new DOMParser().parseFromString(await r.text(),'text/html');
+  const get=key=>html.querySelector('meta[property="'+key+'"]')?.content||'';
+  const image=get('og:image');
+  if(!get('og:title')||!image||!image.startsWith(aromaShareBase)||get('og:image:type')!=='image/jpeg')return '';
+  const ir=await fetch(image,{credentials:'omit',cache:'no-store',signal:c.signal});
+  if(!ir.ok||!ir.headers.get('content-type')?.toLowerCase().includes('image/jpeg'))return '';
+  const blob=await ir.blob();
+  if(blob.size<100)return '';
+  const bitmap=await createImageBitmap(blob);
+  const valid=bitmap.width===200&&bitmap.height===200;bitmap.close();
+  return valid?url:'';
+ }catch{return ''}finally{clearTimeout(timer)}
 }
 function aromaShareStatus(message){$('shareAromaStatus').textContent=message}
-function aromaShareUpdateLink(){
- if(!aromaShareProduct)return;
- $('shareAromaLink').value=aromaShareUrl(aromaShareProduct);
-}
 $('shareAroma').onclick=()=>{
  if(!current||isGiftPackaging(current)||!aromaValidId(current.id))return;
- aromaShareProduct=current;$('shareAromaName').textContent=current.name;$('shareAromaShop').textContent=aromaShareBrand;
- const photo=$('shareAromaPhoto'),path=current.product_images?.[0]?.storage_path;
+ const p=current,request=++aromaShareRequest;
+ aromaShareProduct=p;aromaShareReadyUrl='';$('shareAromaName').textContent=p.name;$('shareAromaShop').textContent=aromaShareBrand;
+ const photo=$('shareAromaPhoto'),path=p.product_images?.[0]?.storage_path;
  photo.hidden=!path;if(path){photo.onerror=()=>photo.hidden=true;photo.src=imageUrl(path)}
- $('shareAromaLink').hidden=true;$('shareAromaNative').hidden=typeof navigator.share!=='function';
- aromaShareStatus('Проверяем ссылку с превью…');aromaShareUpdateLink();aromaShareDialog.showModal();
+ $('shareAromaLink').value='';$('shareAromaLink').hidden=true;$('shareAromaNative').hidden=typeof navigator.share!=='function';
  const actions=['shareAromaCopy','shareAromaTelegram','shareAromaNative'].map($);
  actions.forEach(b=>b.disabled=true);
- const p=aromaShareProduct;aromaCheckPreview().then(()=>{
-  if(!aromaShareDialog.open||aromaShareProduct!==p)return;
-  aromaShareUpdateLink();actions.forEach(b=>b.disabled=false);
-  aromaShareStatus((aromaShareManifest?.[aromaShareShop]?.includes(String(p.id))||aromaShareV2Manifest?.[aromaShareShop]?.includes(String(p.id))||aromaShareLegacyManifest?.[aromaShareShop]?.includes(String(p.id)))?'Ссылка с превью аромата готова':'Превью пока недоступно. Можно поделиться прямой ссылкой без превью.');
+ aromaShareStatus('Проверяем карточку и фотографию…');aromaShareDialog.showModal();
+ aromaCheckPreview(p).then(url=>{
+  if(!aromaShareDialog.open||request!==aromaShareRequest)return;
+  aromaShareReadyUrl=url;$('shareAromaLink').value=url;
+  actions.forEach(b=>b.disabled=!url);
+  aromaShareStatus(url?'Ссылка с компактным превью готова':'Превью недоступно. Закройте окно и попробуйте снова.');
  });
 };
 $('shareAromaClose').onclick=()=>aromaShareDialog.close();
-aromaShareDialog.addEventListener('close',()=>{aromaShareProduct=null});
+aromaShareDialog.addEventListener('close',()=>{aromaShareProduct=null;aromaShareReadyUrl='';aromaShareRequest++});
 $('shareAromaCopy').onclick=async()=>{
- const p=aromaShareProduct;if(!p)return;
+ const p=aromaShareProduct;if(!p||!aromaShareReadyUrl)return;
  const link=$('shareAromaLink').value;
  try{await navigator.clipboard.writeText(link);if(aromaShareDialog.open&&aromaShareProduct===p)aromaShareStatus('Ссылка скопирована')}
  catch{const input=$('shareAromaLink');input.hidden=false;input.focus();input.select();input.setSelectionRange(0,input.value.length);try{if(document.execCommand('copy')){aromaShareStatus('Ссылка скопирована');return}}catch{}aromaShareStatus('Выделите ссылку и скопируйте вручную.')}
 };
 $('shareAromaTelegram').onclick=()=>{
- const p=aromaShareProduct;if(!p)return;
+ const p=aromaShareProduct;if(!p||!aromaShareReadyUrl)return;
  const url=new URL('https://t.me/share/url');url.searchParams.set('url',$('shareAromaLink').value);url.searchParams.set('text',p.name+' · '+aromaShareBrand);
  if(tg?.initData&&typeof tg.openTelegramLink==='function')tg.openTelegramLink(url.href);else window.open(url.href,'_blank','noopener,noreferrer');
 };
 $('shareAromaNative').onclick=async()=>{
- const p=aromaShareProduct;if(!p||typeof navigator.share!=='function')return;
+ const p=aromaShareProduct;if(!p||!aromaShareReadyUrl||typeof navigator.share!=='function')return;
  try{await navigator.share({title:p.name,text:p.name+' · '+aromaShareBrand,url:$('shareAromaLink').value})}catch(e){if(e.name!=='AbortError')aromaShareStatus('Не удалось открыть меню. Можно скопировать ссылку.')}
 };
 function aromaReadDeepLink(){
