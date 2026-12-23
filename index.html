@@ -683,6 +683,23 @@ body,body.cart-progress-visible{padding-bottom:calc(var(--v2-nav-height,76px) + 
 .sort-control #collectionSort{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;font-size:16px!important;z-index:1}
 .sort-control:focus-within{outline:2px solid var(--gold-dark);outline-offset:2px}
 </style>
+<style id="aroma-share-v1">
+#shareAroma{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--gold-dark);font:inherit;font-size:12px;font-weight:750;margin:0 6px 12px 0}
+#shareAroma svg{width:17px;height:17px;flex:none}
+#shareAroma[hidden]{display:none}
+#aromaShareDialog{box-sizing:border-box;width:min(420px,calc(100% - 24px));max-height:88dvh;overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:0 20px 70px #0005}
+#aromaShareDialog::backdrop{background:#1714119c;backdrop-filter:blur(2px)}
+#aromaShareDialog [hidden]{display:none!important}
+#aromaShareDialog .share-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+#aromaShareDialog h2{font:600 22px/1.2 Georgia,serif;margin:0}
+.share-card{display:flex;gap:12px;align-items:center;padding:11px;border:1px solid var(--line);border-radius:13px;background:var(--card);margin-bottom:14px}
+.share-card img{width:64px;height:78px;border-radius:8px;object-fit:contain;background:white;flex:none}
+.share-card-copy{display:grid;gap:5px;min-width:0}.share-card-copy strong{font-size:14px;overflow-wrap:anywhere}.share-card-copy small{color:var(--muted);font-size:11px}
+.share-actions{display:grid;gap:8px}.share-actions button{width:100%;min-height:46px;font-size:13px}
+#shareAromaLink{width:100%;min-width:0;box-sizing:border-box;background:var(--card);color:var(--ink);font:inherit;font-size:16px;border:1px solid var(--line);border-radius:9px;padding:10px;margin:9px 0 0}
+#shareAromaStatus{font-size:11px;line-height:1.5;color:var(--muted);margin:10px 0 0}
+@media(max-width:600px){#aromaShareDialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:100%;border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}}
+</style>
 </head>
 <body class="v2-home">
 <header class="store-banner-wrap" data-banner-slot="hero">
@@ -913,8 +930,9 @@ body,body.cart-progress-visible{padding-bottom:calc(var(--v2-nav-height,76px) + 
 </dialog>
 <dialog id="pcConsentDialog" aria-labelledby="pcConsentTitle"><h2 id="pcConsentTitle" tabindex="-1" autofocus></h2><p id="pcConsentText"></p><form id="pcProfileForm" hidden style="display:none;gap:10px;margin:12px 0"><label class="checkout-field">Имя *<input id="pcFirstName" autocomplete="given-name" required maxlength="100"></label><label class="checkout-field">Фамилия *<input id="pcLastName" autocomplete="family-name" required maxlength="100"></label><label class="checkout-field">Отчество (необязательно)<input id="pcPatronymic" autocomplete="additional-name" maxlength="100"></label><label class="checkout-field">Дата рождения *<input id="pcBirthDate" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="ДД.ММ.ГГГГ" aria-label="Дата рождения в формате ДД.ММ.ГГГГ" required><small>🎁 В день рождения вас будет ждать персональный промокод!</small></label><label class="checkout-field">Номер телефона *<input id="pcProfilePhone" type="tel" autocomplete="tel" maxlength="18" placeholder="+7 (999) 123-45-67" required><small>Только для уточнения деталей заказа.</small></label></form><a id="pcConsentPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><div class="pc-actions"><button id="pcConsentCancel" type="button" class="pc-action secondary">Не сейчас</button><button id="pcConsentConfirm" type="button" class="pc-action"></button></div></dialog>
 <nav id="v2Nav" aria-label="Разделы магазина"><button type="button" data-v2-tab="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11H3z"/><path d="M9 21v-8h6v8"/></svg><span>Главная</span></button><button type="button" data-v2-tab="catalog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Каталог</span></button><button type="button" data-v2-tab="favorites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span>Избранное</span></button><button type="button" data-v2-tab="cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span>Корзина</span><span id="v2NavCartCount" hidden></span></button><button type="button" data-v2-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a7.5 7.5 0 0 1 15 0V20"/></svg><span>Профиль</span></button></nav><div id="v2Toast" hidden role="status"></div>
+<dialog id="aromaShareDialog" aria-labelledby="shareAromaTitle"><div class="share-heading"><h2 id="shareAromaTitle">Поделиться ароматом</h2><button type="button" class="pc-close" id="shareAromaClose" aria-label="Закрыть">×</button></div><div class="share-card"><img id="shareAromaPhoto" alt="" hidden><div class="share-card-copy"><strong id="shareAromaName"></strong><small id="shareAromaShop"></small></div></div><div class="share-actions"><button type="button" id="shareAromaTelegram" class="pc-action">Отправить в Telegram</button><button type="button" id="shareAromaCopy" class="pc-action secondary">Скопировать ссылку</button><button type="button" id="shareAromaNative" class="pc-action secondary" hidden>Другие приложения</button></div><input id="shareAromaLink" aria-label="Ссылка на аромат" type="text" readonly hidden><p id="shareAromaStatus" role="status"></p></dialog>
 <div class="cartbar" id="cartbar"><div class="cart-progress" id="cartProgress" hidden><div class="cart-progress-label" id="cartProgressLabel" aria-live="polite"></div><div class="cart-progress-track" id="cartProgressTrack" role="progressbar" aria-label="Объём до скидки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="cart-progress-fill" id="cartProgressFill"></div></div></div><div class="cart-meta"><div class="cart-volume" id="cartVolume">0 мл</div><div class="cart-total" id="cartTotal">0 ₽</div></div><button class="cart-submit" id="checkout">Перейти к заказу →</button></div>
-<div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close" id="close" aria-label="Закрыть">×</button><button type="button" id="scentBack" hidden>Назад<span id="scentPrevious"></span></button><div class="product-scroll"><div class="modal-gallery"><img id="modalImg" alt=""><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle" aria-live="polite"></h2><button type="button" class="pc-modal-heart" id="pcModalHeart" aria-pressed="false" hidden>♡ В избранное</button><div class="modal-meta" id="modalMeta" hidden></div><p class="modal-desc" id="modalDesc"></p><div class="modal-notes" id="modalNotes" hidden></div><div class="qty-line"><span class="qty-label" id="qtyLabel">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">10 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div id="v2Volumes" aria-label="Быстрый выбор объёма"><button type="button" data-ml="10" aria-pressed="false">10 мл</button><button type="button" data-ml="20" aria-pressed="false">20 мл</button><button type="button" data-ml="30" aria-pressed="false">30 мл</button><button type="button" data-ml="50" aria-pressed="false">50 мл</button></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div><section id="similarScents" aria-labelledby="similarTitle" hidden><h3 id="similarTitle">Похожие ароматы</h3><div id="similarItems"></div></section></div></div></section></div>
+<div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close" id="close" aria-label="Закрыть">×</button><button type="button" id="scentBack" hidden>Назад<span id="scentPrevious"></span></button><div class="product-scroll"><div class="modal-gallery"><img id="modalImg" alt=""><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle" aria-live="polite"></h2><button type="button" id="shareAroma" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13H3v8h18v-8h-2"/></svg>Поделиться ароматом</button><button type="button" class="pc-modal-heart" id="pcModalHeart" aria-pressed="false" hidden>♡ В избранное</button><div class="modal-meta" id="modalMeta" hidden></div><p class="modal-desc" id="modalDesc"></p><div class="modal-notes" id="modalNotes" hidden></div><div class="qty-line"><span class="qty-label" id="qtyLabel">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">10 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div id="v2Volumes" aria-label="Быстрый выбор объёма"><button type="button" data-ml="10" aria-pressed="false">10 мл</button><button type="button" data-ml="20" aria-pressed="false">20 мл</button><button type="button" data-ml="30" aria-pressed="false">30 мл</button><button type="button" data-ml="50" aria-pressed="false">50 мл</button></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div><section id="similarScents" aria-labelledby="similarTitle" hidden><h3 id="similarTitle">Похожие ароматы</h3><div id="similarItems"></div></section></div></div></section></div>
 
 <div class="checkout-overlay" id="checkoutOverlay" aria-hidden="true">
   <section class="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
@@ -1725,7 +1743,7 @@ async function load(){
   if(r.error){state('Не удалось загрузить каталог. Попробуй обновить страницу. ('+r.error.message+')',true);return}
   pcCatalogReady=true;
   products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return {...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)}});
-  renderCategories();renderAttributeFilters();scentGuide.refresh();render();loadWeek();if(builder.open)displaySet();
+  renderCategories();renderAttributeFilters();scentGuide.refresh();render();loadWeek();if(builder.open)displaySet();aromaOpenDeepLink();
 }
 function toggleSale(enabled){
   v2SetPage('catalog',false);
@@ -1926,6 +1944,71 @@ function productCard(p,weekly=false){
 }
 function changeQty(p,delta){if(delta>0)countBasket();if(delta>0&&!cart[p.id])logWeek('add',[p]);haptic('light');const n=(cart[p.id]||0)+delta;if(n<=0)delete cart[p.id];else cart[p.id]=n;render()}
 const scentTrail=[];
+// Public, product-specific share links. No customer data is included.
+const aromaShareShop="gagarin",aromaShareBrand="GAGARIN PARFUM",aromaStoreBase="https://vadimskobenko-collab.github.io/perfume-app/";
+const aromaShareBase='https://perfume-crm.duckdns.org/aroma/';
+const aromaShareDialog=$('aromaShareDialog');
+let aromaShareProduct=null,aromaShareManifest=null,aromaShareManifestTask=null,aromaDeepLinkConsumed=false;
+function aromaValidId(value){return /^[A-Za-z0-9_-]{1,80}$/.test(String(value||''))}
+function aromaDirectUrl(p){const u=new URL(aromaStoreBase);u.searchParams.set('aroma',String(p.id));return u.href}
+function aromaShareUrl(p){
+ const id=String(p.id);
+ return aromaShareManifest?.[aromaShareShop]?.includes(id)?aromaShareBase+aromaShareShop+'/'+encodeURIComponent(id)+'.html':aromaDirectUrl(p);
+}
+function aromaCheckPreview(){
+ if(aromaShareManifestTask)return aromaShareManifestTask;
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),3500);
+ aromaShareManifestTask=fetch(aromaShareBase+'manifest.json',{credentials:'omit',cache:'no-store',signal:c.signal}).then(r=>{if(!r.ok)throw Error('preview unavailable');return r.json()}).then(data=>{
+   if(data?.version===1&&Array.isArray(data.gagarin)&&Array.isArray(data.minina))aromaShareManifest=data;
+ }).catch(()=>{}).finally(()=>{clearTimeout(timer);aromaShareManifestTask=null});
+ return aromaShareManifestTask;
+}
+function aromaShareStatus(message){$('shareAromaStatus').textContent=message}
+function aromaShareUpdateLink(){
+ if(!aromaShareProduct)return;
+ $('shareAromaLink').value=aromaShareUrl(aromaShareProduct);
+}
+$('shareAroma').onclick=()=>{
+ if(!current||isGiftPackaging(current)||!aromaValidId(current.id))return;
+ aromaShareProduct=current;$('shareAromaName').textContent=current.name;$('shareAromaShop').textContent=aromaShareBrand;
+ const photo=$('shareAromaPhoto'),path=current.product_images?.[0]?.storage_path;
+ photo.hidden=!path;if(path){photo.onerror=()=>photo.hidden=true;photo.src=imageUrl(path)}
+ $('shareAromaLink').hidden=true;$('shareAromaNative').hidden=typeof navigator.share!=='function';
+ aromaShareStatus('');aromaShareUpdateLink();aromaShareDialog.showModal();
+ // Freeze the link after the user acts; until then a live preview can replace the fallback.
+ const p=aromaShareProduct;aromaCheckPreview().then(()=>{if(aromaShareDialog.open&&aromaShareProduct===p&&!$('shareAromaLink').hidden)return;if(aromaShareDialog.open&&aromaShareProduct===p)aromaShareUpdateLink()});
+};
+$('shareAromaClose').onclick=()=>aromaShareDialog.close();
+aromaShareDialog.addEventListener('close',()=>{aromaShareProduct=null});
+$('shareAromaCopy').onclick=async()=>{
+ const p=aromaShareProduct;if(!p)return;
+ const link=$('shareAromaLink').value;
+ try{await navigator.clipboard.writeText(link);if(aromaShareDialog.open&&aromaShareProduct===p)aromaShareStatus('Ссылка скопирована')}
+ catch{const input=$('shareAromaLink');input.hidden=false;input.focus();input.select();input.setSelectionRange(0,input.value.length);try{if(document.execCommand('copy')){aromaShareStatus('Ссылка скопирована');return}}catch{}aromaShareStatus('Выделите ссылку и скопируйте вручную.')}
+};
+$('shareAromaTelegram').onclick=()=>{
+ const p=aromaShareProduct;if(!p)return;
+ const url=new URL('https://t.me/share/url');url.searchParams.set('url',$('shareAromaLink').value);url.searchParams.set('text',p.name+' · '+aromaShareBrand);
+ if(tg?.initData&&typeof tg.openTelegramLink==='function')tg.openTelegramLink(url.href);else window.open(url.href,'_blank','noopener,noreferrer');
+};
+$('shareAromaNative').onclick=async()=>{
+ const p=aromaShareProduct;if(!p||typeof navigator.share!=='function')return;
+ try{await navigator.share({title:p.name,text:p.name+' · '+aromaShareBrand,url:$('shareAromaLink').value})}catch(e){if(e.name!=='AbortError')aromaShareStatus('Не удалось открыть меню. Можно скопировать ссылку.')}
+};
+function aromaReadDeepLink(){
+ const q=new URLSearchParams(location.search),hash=new URLSearchParams(location.hash.slice(1));
+ const direct=q.get('aroma')||hash.get('aroma');
+ if(direct&&aromaValidId(direct))return direct;
+ const start=tg?.initDataUnsafe?.start_param||q.get('tgWebAppStartParam')||hash.get('tgWebAppStartParam')||'';
+ const m=/^aroma_([A-Za-z0-9_-]{1,80})$/.exec(start);return m?.[1]||'';
+}
+function aromaOpenDeepLink(){
+ if(aromaDeepLinkConsumed)return;
+ const id=aromaReadDeepLink();if(!id)return;aromaDeepLinkConsumed=true;
+ const p=products.find(x=>String(x.id)===id&&!isGiftPackaging(x));
+ if(p)openModal(p);else v2Toast('Этот аромат сейчас недоступен');
+}
+
 function openModal(p){
   scentTrail.length=0;
   showProductModal(p);
@@ -1938,6 +2021,7 @@ function showProductModal(p,restore){
   $('scentPrevious').textContent=previous?previous.p.name:'';
   $('scentBack').setAttribute('aria-label',previous?'Назад к '+previous.p.name:'Назад');
   current=p;
+  $('shareAroma').hidden=isGiftPackaging(p)||!aromaValidId(p.id);
   pcUpdateModal();
   photos=p.product_images.map(x=>imageUrl(x.storage_path));
   if(!photos.length)photos=['data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="600" height="750"%3E%3Crect width="100%25" height="100%25" fill="%23eeece7"/%3E%3C/svg%3E'];
@@ -2718,7 +2802,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
   haptic('heavy');
 });
 
-document.addEventListener('keydown',e=>{if($('pcCancelDialog').open||$('pcWelcomeDialog').open||$('pcConsentDialog').open||$('pcDialog').open||builder.open||$('guideDialog').open||$('noteDialog').open)return;if(e.key==='Escape'){if($('checkoutOverlay').classList.contains('open'))closeCheckout();else closeModal()}if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
+document.addEventListener('keydown',e=>{if($('aromaShareDialog').open||$('pcCancelDialog').open||$('pcWelcomeDialog').open||$('pcConsentDialog').open||$('pcDialog').open||builder.open||$('guideDialog').open||$('noteDialog').open)return;if(e.key==='Escape'){if($('checkoutOverlay').classList.contains('open'))closeCheckout();else closeModal()}if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
 // Store v2 navigation and cart.
 let v2Page='home',v2ToastTimer=0;
 function v2Toast(message){const t=$('v2Toast');t.textContent=message;t.hidden=false;clearTimeout(v2ToastTimer);v2ToastTimer=setTimeout(()=>t.hidden=true,3200)}
