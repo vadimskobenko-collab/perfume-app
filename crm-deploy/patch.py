@@ -1,97 +1,102 @@
 import ast,sys
 from pathlib import Path
 src=Path(sys.argv[1]).read_text()
-if 'def _quote_before_samples_v1(' in src:
-    print('Sample patch already present',file=sys.stderr)
-    sys.stdout.write(src) if sys.argv[2]=="/dev/stdout" else Path(sys.argv[2]).write_text(src)
-    sys.exit(0)
-tree=ast.parse(src)
-q=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='quote')
-old=ast.get_source_segment(src,q)
-assert 'Duplicate product' in old and 'volume>=100' in old and 'Invalid quantity' in old and 'check_amount=True' in old, 'Unexpected quote version; stopped without modifying CRM'
-new=r'''
+if 'def _quote_before_samples_v1(' not in src:
+    raise RuntimeError('Install samples V1 before gift upgrade')
+if 'def _quote_before_gift_v1(' not in src:
+    tree=ast.parse(src)
+    q=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='quote')
+    old=ast.get_source_segment(src,q)
+    new=r'''
 def quote(data,catalog,shop,check_amount=True):
+    if data.get("sampleGiftV1") is not True:
+        return _quote_before_gift_v1(data,catalog,shop,check_amount)
+    from decimal import Decimal
+    def validate(total,detail):
+        amount=data.get("amount")
+        if check_amount and (type(amount) not in (int,float) or not Decimal(str(amount)).is_finite() or Decimal(str(amount))!=total):
+            raise Bad(409,"Catalog price mismatch")
+        return total,detail
     items=data.get("items")
-    if data.get("set") is True or not isinstance(items,list):
-        return _quote_before_samples_v1(data,catalog,shop,check_amount)
+    if not isinstance(items,list):
+        return _quote_before_gift_v1(data,catalog,shop,check_amount)
+    if data.get("set") is True:
+        if len(items)==3:
+            return _quote_before_gift_v1(data,catalog,shop,check_amount)
+        if len(items)!=4:
+            raise Bad(400,"Invalid gift set")
+        gift=items[3]
+        if not isinstance(gift,dict) or set(gift)!={"id","qty"} or type(gift["id"]) not in (str,int) or type(gift["qty"]) is not int or gift["qty"]!=3:
+            raise Bad(400,"Invalid sample")
+        p=catalog.get(str(gift["id"]))
+        if p is None or (p.get("category") or "").strip().casefold()=="подарочная упаковка":
+            raise Bad(400,"Invalid sample")
+        total,detail=_quote_before_gift_v1(dict(data,items=items[:3]),catalog,shop,False)
+        rate=Decimal(str(p["price_per_ml"]))
+        if not rate.is_finite() or rate<0:
+            raise Bad(400,"Invalid catalog price")
+        if sale_flag(p):
+            rate=Decimal(100)
+        elif data.get("promo"):
+            rate=min(rate,Decimal(100))
+        free=total>=4500
+        return validate(total+(0 if free else 3*rate),detail+f", {p['name']}: 3 ml (пробник"+(", подарок)" if free else ")"))
+    total,detail=_quote_before_gift_v1(data,catalog,shop,False)
     normal=[]
     samples=[]
-    regular_ids=set()
+    volume=0
     for item in items:
-        if not isinstance(item,dict) or set(item)!={"id","qty"} or type(item["id"]) not in (str,int) or type(item["qty"]) is not int:
-            return _quote_before_samples_v1(data,catalog,shop,check_amount)
-        key=str(item["id"])
-        p=catalog.get(key)
-        if p is None:
-            return _quote_before_samples_v1(data,catalog,shop,check_amount)
-        pack=(p.get("category") or "").strip().casefold()=="подарочная упаковка"
-        qty=item["qty"]
-        if not pack and qty==3:
-            samples.append(item)
-        else:
-            if key in regular_ids:
-                raise Bad(400,"Duplicate product")
-            regular_ids.add(key)
-            normal.append(item)
-    if not samples:
-        return _quote_before_samples_v1(data,catalog,shop,check_amount)
-    if not 1<=len(items)<=100:
-        raise Bad(400,"Invalid items")
-    # Existing quote still validates catalog, promo, quantities and final amount.
-    merged={}
-    for item in normal+samples:
-        key=str(item["id"])
-        if not 1<=item["qty"]<=1000:
-            raise Bad(400,"Invalid quantity")
-        merged[key]=merged.get(key,0)+item["qty"]
-    aggregate=dict(data,items=[{"id":k,"qty":v} for k,v in merged.items()])
-    total,_=_quote_before_samples_v1(aggregate,catalog,shop,check_amount)
-    volume=sum(q for k,q in merged.items() if (catalog[k].get("category") or "").strip().casefold()!="подарочная упаковка")
-    main=Decimal(0)
-    detail=[]
-    for item in normal:
         p=catalog[str(item["id"])]
-        q=item["qty"]
-        pack=(p.get("category") or "").strip().casefold()=="подарочная упаковка"
+        if (p.get("category") or "").strip().casefold()=="подарочная упаковка":
+            continue
+        volume+=item["qty"]
+        (samples if item["qty"]==3 else normal).append((item,p))
+    def rate(p):
         price=Decimal(str(p["price_per_ml"]))
-        sale=sale_flag(p) and not pack
-        rate=Decimal(100) if sale or (volume>=100 and not pack and price==150) else min(price,Decimal(100)) if data.get("promo") and not pack else price
-        if not pack:
-            main+=q*rate
-        detail.append(f"{p['name']}: {q} {'pcs' if pack else 'ml'}")
-    if main<1500:
-        raise Bad(400,"Пробники доступны при заказе от 1 500 ₽")
-    for item in samples:
-        detail.append(f"{catalog[str(item['id'])]['name']}: 3 ml (пробник)")
-    if data.get("promo"):
-        detail.append("Промокод: "+data["promo"])
-    return total,", ".join(detail)
+        return Decimal(100) if sale_flag(p) or (volume>=100 and price==150) else min(price,Decimal(100)) if data.get("promo") else price
+    main=sum((item["qty"]*rate(p) for item,p in normal),Decimal(0))
+    if samples and main>=4500:
+        gift=max(samples,key=lambda x:rate(x[1]))
+        total-=3*rate(gift[1])
+        marker=f"{gift[1]['name']}: 3 ml (пробник)"
+        assert marker in detail
+        detail=detail.replace(marker,marker[:-1]+", подарок)",1)
+    return validate(total,detail)
 '''
-src=src.replace(old,old.replace('def quote(','def _quote_before_samples_v1(',1)+'\n\n'+new,1)
-import re
-src,n=re.subn(r'("promoCodes"\s*:\s*True)',r'\1,"samplesV1":True',src,count=1)
-assert n==1,'CRM config capability not found'
+    src=src.replace(old,old.replace('def quote(','def _quote_before_gift_v1(',1)+'\n\n'+new,1)
+    import re
+    src,n=re.subn(r'("samplesV1"\s*:\s*True)',r'\1,"sampleGiftV1":True',src,count=1)
+    assert n==1,'CRM config capability not found'
+    # Accept new flag only for the two price-validation actions.
+    for action in ('order','promo_quote'):
+        pattern=r'("'+action+r'"\s*:\s*\{[^\n{}]*)(\})'
+        src,n=re.subn(pattern,r'\1,"sampleGiftV1"\2',src,count=1)
+        assert n==1,'Missing request schema '+action
+    src=src.replace('("items","method","set","box","bottle","promo")','("items","method","set","box","bottle","promo","sampleGiftV1")')
 compile(src,'orders.py','exec')
-sys.stdout.write(src) if sys.argv[2]=="/dev/stdout" else Path(sys.argv[2]).write_text(src)
-# Run isolated quote functions from the patched source, without importing server code.
 from decimal import Decimal
 class Bad(Exception):
     pass
 ns=dict(Decimal=Decimal,Bad=Bad,PROMOS={'gagarin':('TEST',)},sale_flag=lambda p: p.get('sale',False))
 tree=ast.parse(src)
-funcs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('_quote_before_samples_v1','quote')]
+funcs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('_quote_before_samples_v1','_quote_before_gift_v1','quote')]
 exec(compile(ast.Module(body=funcs,type_ignores=[]),'quote-test','exec'),ns)
-catalog={'a':{'name':'A','price_per_ml':150},'b':{'name':'B','price_per_ml':100},'p':{'name':'P','price_per_ml':1000,'category':'Подарочная упаковка'}}
-def test(items,total,promo=None):
-    data=dict(items=[dict(id=k,qty=q) for k,q in items],method='pickup',set=False,amount=total)
+catalog={'a':{'name':'A','price_per_ml':150},'b':{'name':'B','price_per_ml':100},'c':{'name':'C','price_per_ml':200},'p':{'name':'P','price_per_ml':1000,'category':'Подарочная упаковка'}}
+def test(items,total,promo=None,flag=True,**kw):
+    data=dict(items=[dict(id=k,qty=q) for k,q in items],method='pickup',set=False,amount=total,sampleGiftV1=flag)
+    data.update(kw)
     if promo:data['promo']=promo
     return ns['quote'](data,catalog,'gagarin')
-assert test([('a',10),('a',3)],1950)[0]==1950
-assert test([('a',10),('b',3),('b',3)],2100)[0]==2100
-assert test([('a',10)],1500)[0]==1500
-assert test([('a',20),('a',3)],2300,'TEST')[0]==2300
-for items,total in [([('a',3)],450),([('b',10),('a',3)],1450),([('b',10),('p',1),('a',3)],2450)]:
+assert test([('a',30),('a',3)],4500)[0]==4500
+assert test([('a',30),('a',3),('c',3)],4950)[0]==4950
+assert test([('a',30),('a',3)],4950,flag=False)[0]==4950
+assert test([('a',20),('a',3)],3450)[0]==3450
+assert test([('a',30),('a',3)],3300,'TEST')[0]==3300
+assert test([('a',10),('a',10),('b',10),('c',3)],4900,set=True,box='Красный',bottle='Белый')[0]==4900
+assert test([('a',10),('a',10),('b',10),('c',3)],3800,'TEST',set=True,box='Красный',bottle='Белый')[0]==3800
+for items,total in [([('a',3)],0),([('a',20),('p',2),('a',3)],5000),([('a',30),('a',3),('a',3)],4500)]:
     try:test(items,total)
     except Bad:pass
-    else:raise AssertionError('Sample threshold bypass')
-print('Sample quote tests passed',file=sys.stderr)
+    else:raise AssertionError('Sample threshold/amount bypass')
+print('Gift quote tests passed',file=sys.stderr)
+sys.stdout.write(src) if sys.argv[2]=="/dev/stdout" else Path(sys.argv[2]).write_text(src)
