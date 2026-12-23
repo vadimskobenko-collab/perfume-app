@@ -645,8 +645,7 @@ body,body.cart-progress-visible{padding-bottom:calc(var(--v2-nav-height,76px) + 
    Keep pinch zoom available; do not restrict the viewport scale. */
 #pcProfileForm .checkout-field{min-width:0;font-size:13px;font-weight:650}
 #pcProfileForm input{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:46px;font-size:16px;line-height:1.35;scroll-margin-block:16px}
-#pcProfileForm input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
-#pcProfileForm input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.35em}
+#pcBirthDate{font-variant-numeric:tabular-nums}
 #pcProfileForm small{display:block;font-size:11px;font-weight:400;line-height:1.45;margin-top:5px;color:var(--muted)}
 @media(max-width:760px),(pointer:coarse){
  .search,.checkout-field input,.checkout-field textarea,.pc-pickup-form input,.pc-pickup-form textarea,#pcCheckoutPoints,#promoCode,.filter-field select,.filter-field input,#collectionSort{font-size:16px!important}
@@ -883,7 +882,7 @@ body,body.cart-progress-visible{padding-bottom:calc(var(--v2-nav-height,76px) + 
     <div class="pc-actions"><button type="button" class="pc-action secondary" id="pcCancelKeep">Оставить заказ</button><button type="submit" class="pc-action pc-cancel-action" id="pcCancelSubmit">Отменить заказ</button></div>
   </form>
 </dialog>
-<dialog id="pcConsentDialog" aria-labelledby="pcConsentTitle"><h2 id="pcConsentTitle" tabindex="-1" autofocus></h2><p id="pcConsentText"></p><form id="pcProfileForm" hidden style="display:none;gap:10px;margin:12px 0"><label class="checkout-field">Имя *<input id="pcFirstName" autocomplete="given-name" required maxlength="100"></label><label class="checkout-field">Фамилия *<input id="pcLastName" autocomplete="family-name" required maxlength="100"></label><label class="checkout-field">Отчество (необязательно)<input id="pcPatronymic" autocomplete="additional-name" maxlength="100"></label><label class="checkout-field">Дата рождения *<input id="pcBirthDate" type="date" autocomplete="bday" min="1900-01-01" required><small>🎁 В день рождения вас будет ждать персональный промокод!</small></label><label class="checkout-field">Номер телефона *<input id="pcProfilePhone" type="tel" autocomplete="tel" maxlength="18" placeholder="+7 (999) 123-45-67" required><small>Только для уточнения деталей заказа.</small></label></form><a id="pcConsentPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><div class="pc-actions"><button id="pcConsentCancel" type="button" class="pc-action secondary">Не сейчас</button><button id="pcConsentConfirm" type="button" class="pc-action"></button></div></dialog>
+<dialog id="pcConsentDialog" aria-labelledby="pcConsentTitle"><h2 id="pcConsentTitle" tabindex="-1" autofocus></h2><p id="pcConsentText"></p><form id="pcProfileForm" hidden style="display:none;gap:10px;margin:12px 0"><label class="checkout-field">Имя *<input id="pcFirstName" autocomplete="given-name" required maxlength="100"></label><label class="checkout-field">Фамилия *<input id="pcLastName" autocomplete="family-name" required maxlength="100"></label><label class="checkout-field">Отчество (необязательно)<input id="pcPatronymic" autocomplete="additional-name" maxlength="100"></label><label class="checkout-field">Дата рождения *<input id="pcBirthDate" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="ДД.ММ.ГГГГ" aria-label="Дата рождения в формате ДД.ММ.ГГГГ" required><small>🎁 В день рождения вас будет ждать персональный промокод!</small></label><label class="checkout-field">Номер телефона *<input id="pcProfilePhone" type="tel" autocomplete="tel" maxlength="18" placeholder="+7 (999) 123-45-67" required><small>Только для уточнения деталей заказа.</small></label></form><a id="pcConsentPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><div class="pc-actions"><button id="pcConsentCancel" type="button" class="pc-action secondary">Не сейчас</button><button id="pcConsentConfirm" type="button" class="pc-action"></button></div></dialog>
 <nav id="v2Nav" aria-label="Разделы магазина"><button type="button" data-v2-tab="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11H3z"/><path d="M9 21v-8h6v8"/></svg><span>Главная</span></button><button type="button" data-v2-tab="catalog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Каталог</span></button><button type="button" data-v2-tab="favorites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span>Избранное</span></button><button type="button" data-v2-tab="cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span>Корзина</span><span id="v2NavCartCount" hidden></span></button><button type="button" data-v2-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a7.5 7.5 0 0 1 15 0V20"/></svg><span>Профиль</span></button></nav><div id="v2Toast" hidden role="status"></div>
 <div class="cartbar" id="cartbar"><div class="cart-progress" id="cartProgress" hidden><div class="cart-progress-label" id="cartProgressLabel" aria-live="polite"></div><div class="cart-progress-track" id="cartProgressTrack" role="progressbar" aria-label="Объём до скидки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="cart-progress-fill" id="cartProgressFill"></div></div></div><div class="cart-meta"><div class="cart-volume" id="cartVolume">0 мл</div><div class="cart-total" id="cartTotal">0 ₽</div></div><button class="cart-submit" id="checkout">Перейти к заказу →</button></div>
 <div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close" id="close" aria-label="Закрыть">×</button><button type="button" id="scentBack" hidden>Назад<span id="scentPrevious"></span></button><div class="product-scroll"><div class="modal-gallery"><img id="modalImg" alt=""><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle" aria-live="polite"></h2><button type="button" class="pc-modal-heart" id="pcModalHeart" aria-pressed="false" hidden>♡ В избранное</button><div class="modal-meta" id="modalMeta" hidden></div><p class="modal-desc" id="modalDesc"></p><div class="modal-notes" id="modalNotes" hidden></div><div class="qty-line"><span class="qty-label" id="qtyLabel">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">10 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div id="v2Volumes" aria-label="Быстрый выбор объёма"><button type="button" data-ml="10" aria-pressed="false">10 мл</button><button type="button" data-ml="20" aria-pressed="false">20 мл</button><button type="button" data-ml="30" aria-pressed="false">30 мл</button><button type="button" data-ml="50" aria-pressed="false">50 мл</button></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div><section id="similarScents" aria-labelledby="similarTitle" hidden><h3 id="similarTitle">Похожие ароматы</h3><div id="similarItems"></div></section></div></div></section></div>
@@ -1046,13 +1045,32 @@ function pcDrawAccount(){
     if(pcTab==='orders')pcRefreshHistory();
   }
 }
+function formatBirthDateInput(value){
+ const digits=String(value||'').replace(/\D/g,'').slice(0,8);
+ return [digits.slice(0,2),digits.slice(2,4),digits.slice(4,8)].filter(Boolean).join('.');
+}
+function displayBirthDate(iso){
+ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||''));
+ return m?m[3]+'.'+m[2]+'.'+m[1]:'';
+}
+function parseBirthDate(value,today=new Date()){
+ const m=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value);
+ if(!m)return '';
+ const d=Number(m[1]),month=Number(m[2]),y=Number(m[3]);
+ if(y<1900||month<1||month>12||d<1||d>31)return '';
+ const date=new Date(y,month-1,d);
+ if(date.getFullYear()!==y||date.getMonth()!==month-1||date.getDate()!==d)return '';
+ const limit=new Date(today.getFullYear(),today.getMonth(),today.getDate());
+ if(date>limit)return '';
+ return m[3]+'-'+m[2]+'-'+m[1];
+}
 function pcAskAccount(action){
   if(pcAccountBusy||!crmInfo?.accountConsent)return;
   if(action!=='account_enable'&&action!=='subscribe'){pcAccountAction(action);return}
   const isAccount=action==='account_enable';
   const showProfile=isAccount&&crmInfo.accountProfile===true;
   const form=$('pcProfileForm');form.hidden=!showProfile;form.style.display=showProfile?'grid':'none';
-  if(showProfile){form.reset();$('pcFirstName').value=pcProfile?.firstName||'';$('pcLastName').value=pcProfile?.lastName||'';$('pcPatronymic').value=pcProfile?.patronymic||'';$('pcBirthDate').value=pcProfile?.birthDate||'';$('pcBirthDate').max=new Date().toLocaleDateString('sv-SE');$('pcProfilePhone').value=pcProfile?.phone?formatRussianPhone(pcProfile.phone):'';}
+  if(showProfile){form.reset();$('pcFirstName').value=pcProfile?.firstName||'';$('pcLastName').value=pcProfile?.lastName||'';$('pcPatronymic').value=pcProfile?.patronymic||'';$('pcBirthDate').value=displayBirthDate(pcProfile?.birthDate);$('pcBirthDate').setCustomValidity('');$('pcProfilePhone').value=pcProfile?.phone?formatRussianPhone(pcProfile.phone):'';}
   pcPendingConsent=action;
   $('pcConsentTitle').textContent=isAccount?'Подключить личный кабинет':'Подписаться на новости';
   $('pcConsentText').textContent=isAccount?'Согласен на сохранение истории заказов и обработку данных согласно условиям.':'Согласен получать новости и рекламные предложения магазина в Telegram согласно условиям.';
@@ -1465,14 +1483,32 @@ function pcInit(){
   $('pcConsentCancel').onclick=()=>{pcPendingConsent='';$('pcConsentDialog').close()};
   $('pcConsentDialog').addEventListener('cancel',()=>{pcPendingConsent=''});
   $('pcProfileForm').onsubmit=e=>{e.preventDefault();$('pcConsentConfirm').click()};
+  $('pcBirthDate').addEventListener('input',e=>{
+    const field=e.target,raw=field.value,pos=field.selectionStart??raw.length;
+    const before=raw.slice(0,pos).replace(/\D/g,'').length;
+    const formatted=formatBirthDateInput(raw);
+    if(raw!==formatted){
+      field.value=formatted;
+      let cursor=0,count=0;
+      while(cursor<formatted.length&&count<before){if(/\d/.test(formatted[cursor]))count++;cursor++}
+      try{field.setSelectionRange(cursor,cursor)}catch{}
+    }
+    field.setCustomValidity('');
+  });
+  $('pcBirthDate').addEventListener('blur',e=>{
+    const field=e.target;
+    field.setCustomValidity(field.value&&!parseBirthDate(field.value)?'Введите действительную дату рождения в формате ДД.ММ.ГГГГ.':'');
+  });
   $('pcProfilePhone').oninput=()=>{$('pcProfilePhone').value=formatRussianPhone($('pcProfilePhone').value);$('pcProfilePhone').setCustomValidity('')};
   $('pcConsentConfirm').onclick=()=>{const action=pcPendingConsent;let profile;
     if(action==='account_enable'&&crmInfo?.accountProfile){
       const phone=$('pcProfilePhone'),digits=phone.value.replace(/\D/g,'');
       phone.setCustomValidity(/^7\d{10}$/.test(digits)?'':'Введите полный номер телефона.');
       for(const id of ['pcFirstName','pcLastName'])$(''+id).value=$(id).value.trim();
+      const birthField=$('pcBirthDate'),birthDate=parseBirthDate(birthField.value);
+      birthField.setCustomValidity(birthDate?'':'Введите действительную дату рождения в формате ДД.ММ.ГГГГ (не ранее 1900 года и не в будущем).');
       if(!$('pcProfileForm').reportValidity())return;
-      profile={firstName:$('pcFirstName').value.trim(),lastName:$('pcLastName').value.trim(),patronymic:$('pcPatronymic').value.trim(),birthDate:$('pcBirthDate').value,phone:digits};
+      profile={firstName:$('pcFirstName').value.trim(),lastName:$('pcLastName').value.trim(),patronymic:$('pcPatronymic').value.trim(),birthDate,phone:digits};
     }
     pcPendingConsent='';$('pcConsentDialog').close();if(action)pcAccountAction(action,profile)
   };
