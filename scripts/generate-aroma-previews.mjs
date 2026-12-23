@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import os from 'node:os';
 
 const shop=process.argv[2];
 if(!['gagarin','minina'].includes(shop)) throw Error('Specify gagarin or minina');
@@ -41,20 +43,31 @@ function imageUrl(raw){
   return u.protocol==='https:'?u.href:'';
  }catch{return ''}
 }
-const output='aroma-previews';
+const output='aroma-previews-v2';
+await fs.mkdir(output,{recursive:true});
+const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'aroma-'));
 const pages=new Map();
 const ids=[];
 for(const p of rows){
  const id=String(p.id);
  if(!/^[A-Za-z0-9_-]{1,80}$/.test(id)||!p.name||/^подарочная упаковка$/i.test(String(p.category||'').trim()))continue;
  const images=(p.product_images||[]).slice().sort((a,b)=>(a.sort_order??0)-(b.sort_order??0));
- const image=images.map(x=>imageUrl(x.storage_path)).find(Boolean)||'';
- const title=p.name+' · '+brand;
- const description=String(p.description||'').replace(/<!--PERFUME_FILTER_META_V1:[\s\S]*?-->/g,'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,200)||'Откройте карточку аромата в магазине '+brand+'.';
+ let image='';
+ const source=images.map(x=>imageUrl(x.storage_path)).find(Boolean);
+ if(source){
+  const response=await fetch(source,{signal:AbortSignal.timeout(30000)});
+  if(!response.ok)throw Error('Image fetch failed: '+response.status);
+  const input=path.join(tmp,'source');
+  await fs.writeFile(input,Buffer.from(await response.arrayBuffer()));
+  execFileSync('convert',[input+'[0]','-auto-orient','-thumbnail','600x600','-background','white','-alpha','remove','-alpha','off','-gravity','center','-extent','600x600','-strip','-quality','90',path.join(output,id+'.jpg')]);
+  image=base+output+'/'+id+'.jpg';
+ }
+ const title=p.name;
+ const description='Открыть аромат в магазине';
  const canonical=base+output+'/'+id+'.html';
  const direct=base+'?aroma='+encodeURIComponent(id);
  const meta=(property,content)=>'<meta property="'+property+'" content="'+esc(content)+'">';
- const html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><meta name="description" content="'+esc(description)+'"><link rel="canonical" href="'+esc(canonical)+'">'+meta('og:type','website')+meta('og:site_name',brand)+meta('og:title',title)+meta('og:description',description)+meta('og:url',canonical)+(image?meta('og:image',image)+meta('og:image:alt',p.name):'')+'<meta name="twitter:card" content="'+(image?'summary_large_image':'summary')+'"><style>body{margin:0;background:#f7f4ef;color:#29241e;font:16px system-ui;display:grid;min-height:100vh;place-items:center}main{max-width:380px;padding:24px;text-align:center}img{width:100%;max-height:300px;object-fit:contain;border-radius:16px}a{display:block;background:#29241e;color:white;padding:14px;border-radius:12px;text-decoration:none}small{letter-spacing:.14em}</style></head><body><main><small>'+esc(brand)+'</small>'+(image?'<p><img src="'+esc(image)+'" alt="'+esc(p.name)+'"></p>':'')+'<h1>'+esc(p.name)+'</h1><p>'+esc(description)+'</p><a id="open" href="'+esc(direct)+'">Открыть аромат</a></main><script>location.replace(document.getElementById("open").href);</script></body></html>\n';
+ const html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><meta name="description" content="'+esc(description)+'"><link rel="canonical" href="'+esc(canonical)+'">'+meta('og:type','website')+meta('og:site_name',brand)+meta('og:title',title)+meta('og:description',description)+meta('og:url',canonical)+(image?meta('og:image',image)+meta('og:image:type','image/jpeg')+meta('og:image:width','600')+meta('og:image:height','600')+meta('og:image:alt',p.name):'')+'<meta name="twitter:card" content="'+(image?'summary_large_image':'summary')+'"><style>body{margin:0;background:#f7f4ef;color:#29241e;font:16px system-ui;display:grid;min-height:100vh;place-items:center}main{max-width:380px;padding:24px;text-align:center}img{width:100%;max-height:300px;object-fit:contain;border-radius:16px}a{display:block;background:#29241e;color:white;padding:14px;border-radius:12px;text-decoration:none}small{letter-spacing:.14em}</style></head><body><main><small>'+esc(brand)+'</small>'+(image?'<p><img src="'+esc(image)+'" alt="'+esc(p.name)+'"></p>':'')+'<h1>'+esc(p.name)+'</h1><p>'+esc(description)+'</p><a id="open" href="'+esc(direct)+'">Открыть аромат</a></main><script>location.replace(document.getElementById("open").href);</script></body></html>\n';
  pages.set(id+'.html',html);
  ids.push(id);
 }
@@ -62,4 +75,5 @@ if(!ids.length)throw Error('No eligible products');
 await fs.mkdir(output,{recursive:true});
 for(const [file,html] of pages) await fs.writeFile(path.join(output,file),html);
 await fs.writeFile(path.join(output,'manifest.json'),JSON.stringify({version:1,[shop]:ids.sort()},null,2)+'\n');
+await fs.rm(tmp,{recursive:true,force:true});
 console.log('Generated '+ids.length+' public aroma previews for '+shop);
