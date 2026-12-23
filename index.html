@@ -640,6 +640,21 @@ body,body.cart-progress-visible{padding-bottom:calc(var(--v2-nav-height,76px) + 
 @media(max-width:600px){#pcDialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:100%;max-height:90dvh;border-radius:24px 24px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0px)}#pcDialog .pc-top{padding:20px 16px 13px}#pcDialog .pc-content{padding:0 16px 18px}#pcDialog .pc-top h2{font-size:24px}#pcDialog .pc-tab{font-size:12px}}
 @media(max-width:350px){#pcDialog .pc-tab{font-size:11px;gap:2px}#pcDialog .pc-content{padding-left:12px;padding-right:12px}}
 </style>
+<style id="mobile-input-focus-v1">
+/* iOS WebKit magnifies focused controls with text smaller than 16px.
+   Keep pinch zoom available; do not restrict the viewport scale. */
+#pcProfileForm .checkout-field{min-width:0;font-size:13px;font-weight:650}
+#pcProfileForm input{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:46px;font-size:16px;line-height:1.35;scroll-margin-block:16px}
+#pcProfileForm input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
+#pcProfileForm input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.35em}
+#pcProfileForm small{display:block;font-size:11px;font-weight:400;line-height:1.45;margin-top:5px;color:var(--muted)}
+@media(max-width:760px),(pointer:coarse){
+ .search,.checkout-field input,.checkout-field textarea,.pc-pickup-form input,.pc-pickup-form textarea,#pcCheckoutPoints,#promoCode,.filter-field select,.filter-field input,#collectionSort{font-size:16px!important}
+ #pcConsentDialog{box-sizing:border-box;width:min(420px,calc(100% - 24px));max-width:100%;padding:16px;max-height:calc(100dvh - 24px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+ #pcProfileForm .checkout-field{margin:2px 0}
+ #pcConsentDialog .pc-actions button{min-height:44px}
+}
+</style>
 </head>
 <body class="v2-home">
 <header class="store-banner-wrap" data-banner-slot="hero">
