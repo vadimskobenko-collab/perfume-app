@@ -407,7 +407,7 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./supabase-config.js?v=3"></script>
 <script src="./assets/banner-admin-v1.js?v=2" defer></script>
-<script src="./assets/pos-admin-v1.js?v=3"></script>
+<script src="./assets/pos-admin-v1.js?v=4"></script>
 <script>
 (function(){
 'use strict';
@@ -690,6 +690,25 @@ async function posOnlineRPC(source,action,payload){
 async function posRecordState(o,next,source){
  return posOnlineRPC(source,'confirmed',{order:{...posOnlineOrder(o),previous:o.state,state:next}});
 }
+async function posSaveOrderPayment(o,payment,source){
+ return posOnlineRPC(source,'payment',{id:String(o.id),payment});
+}
+async function posChangeOrderState(o,next,source){
+ const report=await posOnlineRPC(source,'report',{});
+ const entry=(report.entries||[]).find(x=>String(x.id)===String(o.id));
+ if(next==='done'&&o.state!=='done'){
+  if(!['cash','sbp'].includes(entry?.payment))throw Error('Сначала выберите способ оплаты: Наличные или СБП.');
+  if(entry.payment==='cash'){
+   const r=await db.rpc('perfume_pos_v1',{p_shop:source,p_action:'state',p_data:{}});
+   if(r.error)throw Error(r.error.message);
+   if(!r.data?.shift||Date.now()-Date.parse(r.data.shift.opened_at)>=86400000)throw Error('Откройте актуальную смену для приёма наличных.');
+  }
+ }
+ if(entry?.shift_closed&&o.state==='done'&&next!=='done')throw Error('Заказ включён в закрытую смену. Для отмены требуется отдельная корректировка.');
+ await api('state',{id:o.id,state:next,previous:o.state},source);
+ try{return await posRecordState(o,next,source)}
+ catch(e){console.warn('POS online status sync',e.message);alert('Статус изменён в CRM, но касса не подтвердила запись. Обновите заказы перед закрытием смены.');return null}
+}
 async function api(action,extra={},source=shop){
  const snapshotStartedAt=new Date().toISOString();
  const {data}=await db.auth.getSession();
@@ -932,20 +951,30 @@ function draw(){
  if(!matches([...row,statuses[o.state]||'',cancellation]))return null;
  const sel=el('select');sel.className='order-status';sel.setAttribute('aria-label','Статус заявки '+(o.orderNo||o.id.slice(0,8).toUpperCase()));for(const [value,title] of Object.entries(statuses))sel.add(new Option(title,value));sel.value=o.state;sel.dataset.state=o.state;
  const source=shop;
+ const entry=(crm?.posOnlineReport?.entries||[]).find(x=>String(x.id)===String(o.id));
+ const pay=el('select');pay.className='order-status';pay.setAttribute('aria-label','Способ оплаты заявки '+(o.orderNo||o.id.slice(0,8)));
+ for(const [value,title] of [['','Не выбран'],['cash','Наличные'],['sbp','СБП']])pay.add(new Option(title,value));
+ pay.value=entry?.payment||'';pay.options[0].disabled=true;pay.disabled=o.state==='cancelled'||!!entry?.shift_closed||!crm?.posOnlineReport;
+ pay.onchange=async()=>{
+  if(crmWrites){pay.value=entry?.payment||'';return}
+  crmWrites++;version++;crmLoading=false;pay.disabled=true;sel.disabled=true;
+  try{await posSaveOrderPayment(o,pay.value,source);if(shop===source&&root.open)await loadCRM(true,true)}
+  catch(e){pay.value=entry?.payment||'';alert(e.message);if(shop===source&&root.open)await loadCRM(true,true)}
+  finally{crmWrites--;pay.disabled=o.state==='cancelled'||!!entry?.shift_closed;sel.disabled=false}
+ };
  sel.onchange=async()=>{
   if(crmWrites){sel.value=o.state;return}
   crmWrites++;version++;crmLoading=false;sel.disabled=true;sel.dataset.state=sel.value;
   try{
-   await api('state',{id:o.id,state:sel.value,previous:o.state},source);
-   try{await posRecordState(o,sel.value,source)}catch(e){console.warn('POS online status sync',e.message);alert('Статус заказа изменён. Не удалось сразу записать его в операционный день; данные будут сверены при обновлении.')}
+   await posChangeOrderState(o,sel.value,source);
    if(shop===source&&root.open)await loadCRM(true,true);
   }catch(e){sel.value=o.state;sel.dataset.state=o.state;alert(e.message);if(shop===source&&root.open)await loadCRM(true,true)}
   finally{crmWrites--;sel.disabled=false}
  };
- return [...row.slice(0,2),ccLink(p,row[2]),...row.slice(3),sel,cancellation||'—',({waiting:'В очереди',sending:'Отправляется',sent:'Отправлено',blocked:'Бот заблокирован / нет доступа',error:'Ошибка отправки',unknown:'Неизвестный результат',skipped:'Нет связанного профиля',inbox:'В личном кабинете',read:'Прочитано'})[o.notification]||'—']
+ return [...row.slice(0,2),ccLink(p,row[2]),...row.slice(3),pay,sel,cancellation||'—',({waiting:'В очереди',sending:'Отправляется',sent:'Отправлено',blocked:'Бот заблокирован / нет доступа',error:'Ошибка отправки',unknown:'Неизвестный результат',skipped:'Нет связанного профиля',inbox:'В личном кабинете',read:'Прочитано'})[o.notification]||'—']
  }).filter(Boolean);
  $('crmStatusCount').textContent='Показано '+rows.length+' из '+orders.length;
- table(['Номер','Дата','Клиент','Телефон','Состав','Сумма','Статус','Причина отмены','Уведомление'],rows)
+ table(['Номер','Дата','Клиент','Телефон','Состав','Сумма','Оплата','Статус','Причина отмены','Уведомление'],rows)
  }else{
  const codes={sent:'Принято Telegram',waiting:'В очереди',sending:'Отправляется',error:'Ошибка',unknown:'Неизвестно',skipped:'Пропущено'};
  table(['Дата','Сообщение','Результат','Количество'],crm.jobs.filter(j=>day(j.at)>=start&&day(j.at)<=range.end).map(j=>[stamp(j.at),j.body,codes[j.state],j.n]))
@@ -1037,7 +1066,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&root.open
 window.addEventListener('focus',()=>{if(root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
 function wipe(){ccClose(true);clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all';$('crmStatusFilter').value='all'}
 let activeSection='overview',switchingStore=false;
-const pos=window.createPerfumePOS?.({root:$('adminPOS'),db,products:()=>products,image:url,orders:source=>api('dashboard',{},source),statuses});
+const pos=window.createPerfumePOS?.({root:$('adminPOS'),db,products:()=>products,image:url,orders:source=>api('dashboard',{},source),savePayment:posSaveOrderPayment,changeOrderState:posChangeOrderState,statuses});
 document.addEventListener('admin:catalog',()=>pos?.updateCatalog());
 const crmSections=['overview','clients','orders','mail'];
 const navButtons=[...$('adminSections').querySelectorAll('[data-admin-section]')],storeButtons=[...$('adminStores').querySelectorAll('[data-store]')];
