@@ -3,7 +3,7 @@ from pathlib import Path
 src=Path(sys.argv[1]).read_text()
 if 'def _quote_before_samples_v1(' in src:
     print('Sample patch already present',file=sys.stderr)
-    Path(sys.argv[2]).write_text(src)
+    sys.stdout.write(src) if sys.argv[2]=="/dev/stdout" else Path(sys.argv[2]).write_text(src)
     sys.exit(0)
 tree=ast.parse(src)
 q=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='quote')
@@ -72,7 +72,7 @@ import re
 src,n=re.subn(r'("promoCodes"\s*:\s*True)',r'\1,"samplesV1":True',src,count=1)
 assert n==1,'CRM config capability not found'
 compile(src,'orders.py','exec')
-Path(sys.argv[2]).write_text(src)
+sys.stdout.write(src) if sys.argv[2]=="/dev/stdout" else Path(sys.argv[2]).write_text(src)
 # Run isolated quote functions from the patched source, without importing server code.
 from decimal import Decimal
 class Bad(Exception):
