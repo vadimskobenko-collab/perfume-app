@@ -408,7 +408,7 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./supabase-config.js?v=3"></script>
 <script src="./assets/banner-admin-v1.js?v=2" defer></script>
-<script src="./assets/pos-admin-v1.js?v=9"></script>
+<script src="./assets/pos-admin-v1.js?v=10"></script>
 <script>
 (function(){
 'use strict';
@@ -698,9 +698,16 @@ async function posSaveOrderDelivery(o,delivery_cost,source){return posOnlineRPC(
 async function posChangeOrderState(o,next,source){
  const report=await posOnlineRPC(source,'report',{});
  const entry=(report.entries||[]).find(x=>String(x.id)===String(o.id));
+ const stock=await db.rpc('perfume_pos_online_stock_v1',{p_shop:source,p_action:'list',p_data:{}});
+ if(stock.error)throw Error(stock.error.message);
+ const manifest=(stock.data||[]).find(x=>String(x.id)===String(o.id));
+ if(manifest?.posted_at&&o.state==='done'&&next!=='done')throw Error('Склад списан. Изменение выполненного заказа требует отдельной корректировки.');
  if(next==='done'&&o.state!=='done'){
   if(!['cash','sbp'].includes(entry?.payment))throw Error('Сначала выберите способ оплаты: Наличные или СБП.');
   if(entry?.delivery_cost==null)throw Error('Укажите стоимость доставки: 0 ₽, если расходов нет.');
+  if(!manifest)throw Error('Подтвердите комплектацию заказа в Касса → Интернет-заказы.');
+  const check=await db.rpc('perfume_pos_online_stock_v1',{p_shop:source,p_action:'check',p_data:{id:String(o.id)}});
+  if(check.error)throw Error(check.error.message);
   if(entry.payment==='cash'){
    const r=await db.rpc('perfume_pos_v1',{p_shop:source,p_action:'state',p_data:{}});
    if(r.error)throw Error(r.error.message);
@@ -709,7 +716,7 @@ async function posChangeOrderState(o,next,source){
  }
  if(entry?.shift_closed&&o.state==='done'&&next!=='done')throw Error('Заказ включён в закрытую смену. Для отмены требуется отдельная корректировка.');
  await api('state',{id:o.id,state:next,previous:o.state},source);
- try{return await posRecordState(o,next,source)}
+ try{const report=await posRecordState(o,next,source);if(next==='done'){const result=await db.rpc('perfume_pos_online_stock_v1',{p_shop:source,p_action:'post',p_data:{id:String(o.id)}});if(result.error)alert('Заказ выполнен, но склад ожидает списания: '+result.error.message)}return report}
  catch(e){console.warn('POS online status sync',e.message);alert('Статус изменён в CRM, но касса не подтвердила запись. Обновите заказы перед закрытием смены.');return null}
 }
 async function api(action,extra={},source=shop){
