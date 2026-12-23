@@ -405,7 +405,7 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
   <div class="wk-top"><strong id="wkTitle">Подборки витрины</strong><b id="wkCount" aria-live="polite"></b></div>
   <div id="wkSelection"></div>
   <small id="wkMode"></small>
-  <div id="wkAlert" role="alert"></div><div class="merch-tools"><input id="merchQuery" type="search" placeholder="Поиск аромата" aria-label="Поиск аромата"><select id="merchFilter" aria-label="Фильтр подборок"><option value="all">Все ароматы</option><option value="week">Ароматы недели</option><option value="hit">HIT</option><option value="sale">SALE</option></select></div><div id="merchList" aria-live="polite"></div>
+  <div id="wkAlert" role="alert"></div><button id="merchRetry" type="button" class="btn light small" hidden>Повторить подключение</button><div class="merch-tools"><input id="merchQuery" type="search" placeholder="Поиск аромата" aria-label="Поиск аромата"><select id="merchFilter" aria-label="Фильтр подборок"><option value="all">Все ароматы</option><option value="week">Ароматы недели</option><option value="hit">HIT</option><option value="sale">SALE</option></select></div><div id="merchList" aria-live="polite"></div>
 </section>
 
 <section id="adminCatalog" hidden><div class="head"><div><h1>Каталог ароматов</h1><p class="muted">Добавляй ароматы, меняй цены и загружай фотографии без редактирования кода.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn light" id="exportBtn" type="button">↓ Скачать каталог</button><button class="btn light" id="importBtn" type="button">Перенести старый каталог</button><button class="btn gold" id="newBtn">＋ Новый аромат</button></div></div>
@@ -440,6 +440,7 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
 (function(){
 'use strict';
 const ADMIN='790e859f-04ee-414c-8743-f32fa3c7f532',BUCKET='product-images';
+if(!window.supabase?.createClient||!window.GAGARIN_SUPABASE_URL||!window.GAGARIN_SUPABASE_PUBLISHABLE_KEY){const e=document.getElementById('loginNotice');e.className='notice error';e.textContent='Не загрузилось подключение к базе. Обновите страницу или откройте в браузере.';return;}
 const db=window.supabase.createClient(window.GAGARIN_SUPABASE_URL,window.GAGARIN_SUPABASE_PUBLISHABLE_KEY);
 const el=id=>document.getElementById(id);let products=[],gallery=[];
 
@@ -483,30 +484,36 @@ let adminBannerController=null;
 function signedIn(user){const first=el('dashboard').classList.contains('hidden');el('loginPanel').classList.add('hidden');el('dashboard').classList.remove('hidden');el('logout').classList.remove('hidden');el('email').textContent=user.email||'';if(first)document.dispatchEvent(new Event('admin:ready'))}
 function signedOut(){el('wkSelection').replaceChildren();el('wkAlert').textContent='';el('wkCount').textContent='';el('loginPanel').classList.remove('hidden');el('dashboard').classList.add('hidden');el('logout').classList.add('hidden');el('email').textContent=''}
 const crownIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6l5 5 4-7 4 7 5-5-3 11H6z"/><path d="M6 20h12"/></svg>';
-let merchShop='gagarin',merchBusy=false,merchReady=false,merchConfigReady=false,merchEpoch=0;
+let merchShop='gagarin',merchBusy=false,merchReady=false,merchConfigReady=false,merchEpoch=0,merchError='',merchReadPromise=null;
 let merchSettings=new Map();
 const merchDefault=()=>({hit:false,sale:false,week_slot:null});
 const merchKey=(source,id)=>source+':'+String(id);
 function merchGet(source,id){return merchSettings.get(merchKey(source,id))||merchDefault()}
 function productsForShop(source){return merchReady?products.map(p=>({...p,filterMeta:{...p.filterMeta,sale:merchGet(source,p.id).sale,hit:merchGet(source,p.id).hit},week_slot:merchGet(source,p.id).week_slot})):[]}
-async function readMerchSettings(){
- const next=new Map();
- try{
-  for(let offset=0;offset<10000;offset+=100){
-   const r=await db.from('product_shop_settings').select('shop,product_id,hit,sale,week_slot').order('shop').order('product_id').range(offset,offset+99);
-   if(r.error)throw r.error;
-   for(const v of r.data||[])next.set(merchKey(v.shop,v.product_id),v);
-   if((r.data||[]).length<100){merchSettings=next;merchReady=true;renderMerch();return true}
-  }
- }catch(e){console.warn('Shop settings',e)}
- merchReady=false;renderMerch();return false;
+function withAdminTimeout(promise,ms=12000){let timer;return Promise.race([Promise.resolve(promise),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Сервер не ответил вовремя')),ms)})]).finally(()=>clearTimeout(timer))}
+function safeRenderMerch(){try{renderMerch()}catch(e){console.error('Merch display',e);el('wkMode').textContent='Не удалось отобразить подборки. Повторите подключение.';el('merchRetry').hidden=false;}}
+function readMerchSettings(){
+ if(merchReadPromise)return merchReadPromise;
+ merchReadPromise=(async()=>{
+  const next=new Map();
+  try{
+   for(let offset=0;offset<10000;offset+=100){
+    const r=await withAdminTimeout(db.from('product_shop_settings').select('shop,product_id,hit,sale,week_slot').order('shop').order('product_id').range(offset,offset+99));
+    if(r.error)throw r.error;
+    for(const v of r.data||[])next.set(merchKey(v.shop,v.product_id),v);
+    if((r.data||[]).length<100){merchSettings=next;merchReady=true;merchError='';safeRenderMerch();return true}
+   }
+   throw Error('Превышен лимит загрузки');
+  }catch(e){console.warn('Shop settings',e);merchReady=false;merchError=e.message||'Нет подключения';safeRenderMerch();return false}
+ })().finally(()=>{merchReadPromise=null});
+ return merchReadPromise;
 }
 async function openMerch(source){
- const epoch=++merchEpoch;merchShop=source;merchConfigReady=false;renderMerch();
- const [loaded,config]=await Promise.all([readMerchSettings(),fetch('https://perfume-crm.duckdns.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'config',shop:source})}).then(r=>r.ok?r.json():null).catch(()=>null)]);
+ const epoch=++merchEpoch;merchShop=source;merchConfigReady=false;safeRenderMerch();
+ const [loaded,config]=await Promise.all([readMerchSettings(),withAdminTimeout(fetch('https://perfume-crm.duckdns.org/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'config',shop:source})}).then(r=>r.ok?r.json():null)).catch(()=>null)]);
  if(epoch!==merchEpoch)return;
  merchConfigReady=loaded&&config?.shopSettingsV1===true;
- renderMerch();
+ safeRenderMerch();
 }
 function renderMerch(){
  const source=merchShop,eligible=products.filter(p=>p.is_active&&!/^подарочная упаковка$/i.test(p.category.trim()));
@@ -514,7 +521,7 @@ function renderMerch(){
  el('wkTitle').textContent='Подборки · '+(source==='gagarin'?'GAGARIN':'Perfume by Minina');
  el('wkCount').textContent=picked.length+' / 3';
  el('wkSelection').replaceChildren(...picked.map(p=>{const b=document.createElement('span');b.className='merch-chip';b.textContent=merchGet(source,p.id).week_slot+'. '+p.name;return b}));
- el('wkMode').textContent=!merchReady?'Загружаем настройки витрины…':!merchConfigReady?'Ожидается активация независимых цен на CRM. Изменения временно заблокированы.':'Изменения сохраняются только для выбранного магазина. SALE — 100 ₽/мл. Максимум три аромата недели.';
+ el('merchRetry').hidden=merchReady&&merchConfigReady;el('wkMode').textContent=!merchReady?(merchError?'Не удалось загрузить настройки: '+merchError:'Загружаем настройки витрины…'):!merchConfigReady?'Ожидается активация независимых цен на CRM. Изменения временно заблокированы.':'Изменения сохраняются только для выбранного магазина. SALE — 100 ₽/мл. Максимум три аромата недели.';
  const q=el('merchQuery').value.trim(),filter=el('merchFilter').value,root=el('merchList');root.replaceChildren();
  for(const p of eligible.filter(p=>{const v=merchGet(source,p.id);return perfumeSearch(p,q)&&(filter==='all'||filter==='week'&&v.week_slot!=null||filter==='hit'&&v.hit||filter==='sale'&&v.sale)})){
   const v=merchGet(source,p.id),row=document.createElement('div');row.className='merch-row';
@@ -542,7 +549,7 @@ async function saveMerch(p,key,value){
  }catch(e){await readMerchSettings();el('wkAlert').textContent='Не удалось сохранить: '+(e.message==='week_full'?'выбрано три аромата недели':e.message==='settings_changed'?'настройки уже изменились, повторите выбор':'проверьте подключение');}
  finally{merchBusy=false;renderMerch()}
 }
-el('merchQuery').oninput=renderMerch;el('merchFilter').onchange=renderMerch;
+el('merchQuery').oninput=safeRenderMerch;el('merchFilter').onchange=safeRenderMerch;el('merchRetry').onclick=()=>openMerch(merchShop);
 let weekSaving=false;
 function weekSelected(){
  return products.filter(p=>p.week_slot!=null).sort((a,b)=>a.week_slot-b.week_slot);
@@ -634,8 +641,8 @@ el('pcat').addEventListener('input',updatePriceLabel);
 async function check(session){if(!session||!session.user){signedOut();return}if(session.user.id!==ADMIN){await db.auth.signOut();signedOut();notice('loginNotice','У этой учётной записи нет доступа к панели.','error');return}signedIn(session.user);await load()}
 el('loginForm').addEventListener('submit',async e=>{e.preventDefault();clear('loginNotice');el('loginBtn').disabled=true;el('loginBtn').textContent='Входим…';const r=await db.auth.signInWithPassword({email:el('mail').value.trim(),password:el('pass').value});el('loginBtn').disabled=false;el('loginBtn').textContent='Войти';if(r.error){notice('loginNotice','Не удалось войти: '+r.error.message,'error');return}await check(r.data.session)});
 el('logout').addEventListener('click',async()=>{await db.auth.signOut();signedOut()});
-async function load(){el('list').innerHTML='<div class="empty">Загрузка…</div>';const r=await db.from('products').select('id,name,name_ru,search_aliases,category,description,price_per_ml,is_active,week_slot,sort_order,created_at,product_images(id,storage_path,alt_text,sort_order)').order('sort_order').order('created_at',{ascending:false});if(r.error){el('list').textContent='Ошибка загрузки: '+r.error.message;return}products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return {...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)}});await readMerchSettings();render();document.dispatchEvent(new Event('admin:catalog'));const categories=[...new Set([...products.map(p=>p.category).filter(Boolean),'Подарочная упаковка'])];el('cats').replaceChildren(...categories.map(v=>{const o=document.createElement('option');o.value=v;if(v==='Подарочная упаковка')o.label='ПОДАРОЧНАЯ УПАКОВКА';return o}))}
-function render(){renderMerch();const q=el('search').value.toLowerCase().trim(),rows=products.filter(p=>{const m=p.filterMeta||normalizeFilterMeta({});return perfumeSearch(p,q,[p.category,p.description,m.brand,m.gender,m.family,...(m.notes||[])].join(' '))});el('count').textContent='· '+products.length;el('list').replaceChildren();if(!rows.length){const d=document.createElement('div');d.className='empty';d.textContent=products.length?'Ничего не найдено.':'Пока нет ароматов. Нажми «Новый аромат».';el('list').append(d);return}rows.forEach(p=>{const row=document.createElement('div');row.className='item';const img=document.createElement('img');img.className='thumb';img.alt=p.name;img.src=p.product_images[0]?url(p.product_images[0].storage_path):'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="70" height="90"%3E%3Crect width="100%25" height="100%25" fill="%23eeeae2"/%3E%3C/svg%3E';const info=document.createElement('div'),name=document.createElement('div'),meta=document.createElement('div');name.className='name';name.textContent=p.name;meta.className='meta';const m=p.filterMeta||normalizeFilterMeta({});meta.textContent=(p.category==='Подарочная упаковка'?'ПОДАРОЧНАЯ УПАКОВКА':p.category)+' · '+Number(p.price_per_ml).toLocaleString('ru-RU')+' ₽/'+(p.category==='Подарочная упаковка'?'упаковку':'мл')+' · '+(p.is_active?'Активен':'Скрыт')+' · '+p.product_images.length+' фото'+[m.brand,m.gender,m.family].filter(Boolean).map(x=>' · '+x).join('');info.append(name,meta);const actions=document.createElement('div');actions.className='actions';const edit=document.createElement('button');edit.className='btn light small';edit.textContent='Изменить';edit.onclick=()=>open(p);const del=document.createElement('button');del.className='btn danger small';del.textContent='Удалить';del.onclick=()=>removeProduct(p);actions.append(edit,del);row.append(img,info,actions);el('list').append(row)})}
+async function load(){el('list').innerHTML='<div class="empty">Загрузка…</div>';const r=await db.from('products').select('id,name,name_ru,search_aliases,category,description,price_per_ml,is_active,week_slot,sort_order,created_at,product_images(id,storage_path,alt_text,sort_order)').order('sort_order').order('created_at',{ascending:false});if(r.error){el('list').textContent='Ошибка загрузки: '+r.error.message;return}products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return {...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)}});render();readMerchSettings().then(()=>document.dispatchEvent(new Event('admin:catalog')));const categories=[...new Set([...products.map(p=>p.category).filter(Boolean),'Подарочная упаковка'])];el('cats').replaceChildren(...categories.map(v=>{const o=document.createElement('option');o.value=v;if(v==='Подарочная упаковка')o.label='ПОДАРОЧНАЯ УПАКОВКА';return o}))}
+function render(){safeRenderMerch();const q=el('search').value.toLowerCase().trim(),rows=products.filter(p=>{const m=p.filterMeta||normalizeFilterMeta({});return perfumeSearch(p,q,[p.category,p.description,m.brand,m.gender,m.family,...(m.notes||[])].join(' '))});el('count').textContent='· '+products.length;el('list').replaceChildren();if(!rows.length){const d=document.createElement('div');d.className='empty';d.textContent=products.length?'Ничего не найдено.':'Пока нет ароматов. Нажми «Новый аромат».';el('list').append(d);return}rows.forEach(p=>{const row=document.createElement('div');row.className='item';const img=document.createElement('img');img.className='thumb';img.alt=p.name;img.src=p.product_images[0]?url(p.product_images[0].storage_path):'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="70" height="90"%3E%3Crect width="100%25" height="100%25" fill="%23eeeae2"/%3E%3C/svg%3E';const info=document.createElement('div'),name=document.createElement('div'),meta=document.createElement('div');name.className='name';name.textContent=p.name;meta.className='meta';const m=p.filterMeta||normalizeFilterMeta({});meta.textContent=(p.category==='Подарочная упаковка'?'ПОДАРОЧНАЯ УПАКОВКА':p.category)+' · '+Number(p.price_per_ml).toLocaleString('ru-RU')+' ₽/'+(p.category==='Подарочная упаковка'?'упаковку':'мл')+' · '+(p.is_active?'Активен':'Скрыт')+' · '+p.product_images.length+' фото'+[m.brand,m.gender,m.family].filter(Boolean).map(x=>' · '+x).join('');info.append(name,meta);const actions=document.createElement('div');actions.className='actions';const edit=document.createElement('button');edit.className='btn light small';edit.textContent='Изменить';edit.onclick=()=>open(p);const del=document.createElement('button');del.className='btn danger small';del.textContent='Удалить';del.onclick=()=>removeProduct(p);actions.append(edit,del);row.append(img,info,actions);el('list').append(row)})}
 function reset(){gallery.forEach(im=>{if(im.pending&&im.previewUrl)URL.revokeObjectURL(im.previewUrl)});el('productForm').reset();el('pid').value='';el('active').checked=true;gallery=[];renderImages();el('files').value='';el('fileStatus').textContent='Фотографии ещё не выбраны.';clear('formNotice');el('editorTitle').textContent='Новый аромат';el('saveBtn').textContent='Сохранить аромат';updatePriceLabel()}
 function open(p){reset();if(p){el('pid').value=p.id;el('pname').value=p.name;el('pnameRu').value=p.name_ru||'';el('psearchAliases').value=p.search_aliases||'';el('pcat').value=p.category;el('price').value=p.price_per_ml;el('desc').value=p.description||'';const meta=p.filterMeta||normalizeFilterMeta({});el('pbrand').value=meta.brand;el('pgender').value=meta.gender;el('pfamily').value=meta.family;el('pnotes').value=(meta.notes||[]).join(', ');el('sale').checked=meta.sale;el('hit').checked=meta.hit;el('weekPick').checked=p.week_slot!=null;el('active').checked=p.is_active;gallery=p.product_images.slice();el('editorTitle').textContent='Редактировать аромат';el('saveBtn').textContent='Сохранить изменения';renderImages()}updatePriceLabel();el('editor').classList.remove('hidden');el('pname').focus()}
 function renderImages(){
@@ -1175,10 +1182,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&root.open
 window.addEventListener('focus',()=>{if(root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
 function wipe(){ccClose(true);clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all';$('crmStatusFilter').value='all'}
 let activeSection='overview',lastStoreSection='overview',switchingStore=false;
-const pos=window.createPerfumePOS?.({root:$('adminPOS'),db,products:()=>productsForShop(shop),refreshPricing:readMerchSettings,image:url,orders:source=>api('dashboard',{},source),savePayment:posSaveOrderPayment,saveDelivery:posSaveOrderDelivery,changeOrderState:posChangeOrderState,statuses});
+let pos=null;try{pos=window.createPerfumePOS?.({root:$('adminPOS'),db,products:()=>productsForShop(shop),refreshPricing:readMerchSettings,image:url,orders:source=>api('dashboard',{},source),savePayment:posSaveOrderPayment,saveDelivery:posSaveOrderDelivery,changeOrderState:posChangeOrderState,statuses});if(!pos)throw Error('Кассовый модуль не загружен')}catch(e){console.error('POS init',e);$('adminPOS').textContent='Не удалось подключить кассу. Обновите страницу. Остальные разделы доступны.';}
 document.addEventListener('admin:catalog',()=>pos?.updateCatalog());
 const mixStockPane=$('adminPOS').querySelector('[data-pos-pane="stock"]');
-if(mixStockPane){const tools=document.createElement('details');tools.id='mixStockTools';const label=document.createElement('summary');label.textContent='Калькулятор смешивания';tools.append(label,$('adminMix'));$('adminMix').hidden=false;const anchor=$('posStockQuery');mixStockPane.insertBefore(tools,anchor);}
+if(mixStockPane){try{const tools=document.createElement('details');tools.id='mixStockTools';const label=document.createElement('summary');label.textContent='Калькулятор смешивания';tools.append(label,$('adminMix'));$('adminMix').hidden=false;const anchor=$('posStockQuery');mixStockPane.insertBefore(tools,anchor?.parentElement===mixStockPane?anchor:null);}catch(e){console.error('Mix init',e)}}
 let mixPending=null,mixBusy=false,mixSource=null;
 const mixDialog=$('mixReceiptDialog'),mixNum=id=>Number($(id).value.trim().replace(',','.'));
 function mixOptions(){const q=$('mixProductSearch').value,sel=$('mixProduct'),prev=sel.value;const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'');sel.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Выберите аромат';sel.append(blank);for(const p of products.filter(p=>p.is_active&&!/^подарочная упаковка$/i.test(p.category)&&norm([p.name,p.name_ru,p.search_aliases].join(' ')).includes(norm(q))).sort((a,b)=>a.name.localeCompare(b.name,'ru'))){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.append(o)}sel.value=prev;}
@@ -1236,8 +1243,8 @@ for(const btn of storeButtons)btn.onclick=async()=>{
    storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)));
    adminScope();
    if(root.open)loadCRM();
-   if(activeSection==='week')await openMerch(shop);
-   if(activeSection==='pos'){await readMerchSettings();pos?.show(shop)}
+   if(activeSection==='week')openMerch(shop);
+   if(activeSection==='pos'){pos?.show(shop);readMerchSettings().then(ok=>{if(ok&&activeSection==='pos')pos?.updateCatalog()})}
  }finally{switchingStore=false;storeButtons.forEach(b=>b.disabled=false)}
 };
 document.addEventListener('admin:ready',()=>selectSection(activeSection));
@@ -1270,7 +1277,7 @@ el('newBtn').onclick=()=>open(null);el('cancel').onclick=()=>{el('editor').class
 document.addEventListener('DOMContentLoaded',()=>{
  if(db&&ADMIN)adminBannerController=window.initBannerPanel?.({db,bucket:BUCKET,admin:ADMIN,initial:document.querySelector('#adminStores button[aria-pressed=true]')?.dataset.store||'gagarin'});
 },{once:true});
-(async()=>{if(!window.GAGARIN_SUPABASE_URL||!window.GAGARIN_SUPABASE_PUBLISHABLE_KEY){notice('loginNotice','Проверь supabase-config.js: не найдена конфигурация.','error');return}const r=await db.auth.getSession();if(r.error){notice('loginNotice',r.error.message,'error');return}await check(r.data.session)})();
+(async()=>{if(!window.GAGARIN_SUPABASE_URL||!window.GAGARIN_SUPABASE_PUBLISHABLE_KEY){notice('loginNotice','Проверь supabase-config.js: не найдена конфигурация.','error');return}const r=await db.auth.getSession();if(r.error){notice('loginNotice',r.error.message,'error');return}await check(r.data.session)})().catch(e=>{console.error('Admin startup',e);notice('loginNotice','Не удалось загрузить панель: '+(e.message||'ошибка подключения'),'error')});
 })();
 </script>
 </body></html>
