@@ -594,6 +594,7 @@ body,body.cart-progress-visible{padding-bottom:calc(var(--v2-nav-height,76px) + 
 #overlay .add-modal{min-height:44px;font-size:13px}
 #v2Volumes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:9px 0 14px}
 #v2Volumes[hidden]{display:none}
+#sampleOption[hidden],#sampleCheckout[hidden]{display:none!important}#sampleOption{margin:0 0 14px}#sampleAdd{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:12px;font-weight:650;padding:10px 12px;text-align:left}#sampleOption small{display:block;color:var(--muted);font-size:10px;margin:5px 2px 0}#sampleCheckout{margin:0 0 14px;border:1px solid var(--line);border-radius:10px;padding:0 10px}.sample-checkout-row{display:flex;align-items:center;gap:8px;padding:10px 0;font-size:12px;border-bottom:1px solid var(--line)}.sample-checkout-row:last-child{border-bottom:0}.sample-checkout-row>div{flex:1;min-width:0}.sample-checkout-row strong,.sample-checkout-row small{display:block}.sample-checkout-row small{font-size:11px;color:var(--muted);margin-top:4px}.sample-checkout-row>span{white-space:nowrap;font-weight:700}.sample-checkout-row button{border:0;background:transparent;color:var(--muted);font-size:22px;min-width:30px;min-height:32px}
 #v2Volumes button{min-height:36px;min-width:0;padding:4px 2px;white-space:nowrap;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font-size:12px;font-weight:700}
 #v2Volumes button[aria-pressed=true]{border-color:var(--gold-dark);background:#eee4d0;color:var(--gold-dark)}
 .checkout-footnote{font-size:12px!important;color:var(--gold-dark)}
@@ -998,7 +999,7 @@ fieldset[data-fv-group]{border:1px solid var(--field-error)!important;border-rad
 <dialog id="shareCollectionDialog" aria-labelledby="scHeading"><div class="share-heading"><h2 id="scHeading" tabindex="-1" autofocus>Создать подборку</h2><button type="button" class="pc-close" id="scClose" aria-label="Закрыть">×</button></div><p>Выберите от 2 до 12 ароматов. Одна ссылка для Instagram, Telegram и других приложений.</p><label class="sc-field" for="scTitle">Название подборки</label><input id="scTitle" type="text" maxlength="70" placeholder="Например, Зимний гардероб" autocomplete="off"><label class="sc-field" for="scSearch">Поиск ароматов</label><input id="scSearch" type="search" placeholder="Название или бренд" autocomplete="off"><p id="scCount" aria-live="polite"></p><div id="scSelected"></div><div id="scList"></div><div class="share-actions"><button type="button" class="pc-action" id="scShare" disabled>Поделиться подборкой</button><button type="button" class="pc-action secondary" id="scCopy" disabled>Скопировать ссылку</button><button type="button" class="pc-action secondary" id="scClear">Очистить выбор</button></div><input id="scLink" type="text" readonly hidden aria-label="Ссылка на подборку"><p id="scStatus" role="status"></p></dialog>
 <dialog id="aromaShareDialog" aria-labelledby="shareAromaTitle"><div class="share-heading"><h2 id="shareAromaTitle">Поделиться ароматом</h2><button type="button" class="pc-close" id="shareAromaClose" aria-label="Закрыть">×</button></div><div class="share-card"><img id="shareAromaPhoto" alt="" hidden><div class="share-card-copy"><strong id="shareAromaName"></strong><small id="shareAromaShop"></small></div></div><div class="share-actions"><button type="button" id="shareAromaTelegram" class="pc-action">Отправить в Telegram</button><button type="button" id="shareAromaCopy" class="pc-action secondary">Скопировать ссылку</button><button type="button" id="shareAromaNative" class="pc-action secondary" hidden>Другие приложения</button></div><input id="shareAromaLink" aria-label="Ссылка на аромат" type="text" readonly hidden><p id="shareAromaStatus" role="status"></p></dialog>
 <div class="cartbar" id="cartbar"><div class="cart-progress" id="cartProgress" hidden><div class="cart-progress-label" id="cartProgressLabel" aria-live="polite"></div><div class="cart-progress-track" id="cartProgressTrack" role="progressbar" aria-label="Объём до скидки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="cart-progress-fill" id="cartProgressFill"></div></div></div><div class="cart-meta"><div class="cart-volume" id="cartVolume">0 мл</div><div class="cart-total" id="cartTotal">0 ₽</div></div><button class="cart-submit" id="checkout">Перейти к заказу →</button></div>
-<div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close" id="close" aria-label="Закрыть">×</button><button type="button" id="scentBack" hidden>Назад<span id="scentPrevious"></span></button><div class="product-scroll"><div class="modal-gallery"><img id="modalImg" alt=""><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle" aria-live="polite"></h2><button type="button" id="shareAroma" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13H3v8h18v-8h-2"/></svg>Поделиться ароматом</button><button type="button" class="pc-modal-heart" id="pcModalHeart" aria-pressed="false" hidden>♡ В избранное</button><div class="modal-meta" id="modalMeta" hidden></div><p class="modal-desc" id="modalDesc"></p><div class="modal-notes" id="modalNotes" hidden></div><div class="qty-line"><span class="qty-label" id="qtyLabel">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">10 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div id="v2Volumes" aria-label="Быстрый выбор объёма"><button type="button" data-ml="10" aria-pressed="false">10 мл</button><button type="button" data-ml="20" aria-pressed="false">20 мл</button><button type="button" data-ml="30" aria-pressed="false">30 мл</button><button type="button" data-ml="40" aria-pressed="false">40 мл</button><button type="button" data-ml="50" aria-pressed="false">50 мл</button><button type="button" data-ml="60" aria-pressed="false">60 мл</button><button type="button" data-ml="70" aria-pressed="false">70 мл</button><button type="button" data-ml="80" aria-pressed="false">80 мл</button><button type="button" data-ml="90" aria-pressed="false">90 мл</button><button type="button" data-ml="100" aria-pressed="false">100 мл</button></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div><section id="similarScents" aria-labelledby="similarTitle" hidden><h3 id="similarTitle">Похожие ароматы</h3><div id="similarItems"></div></section></div></div></section></div>
+<div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close" id="close" aria-label="Закрыть">×</button><button type="button" id="scentBack" hidden>Назад<span id="scentPrevious"></span></button><div class="product-scroll"><div class="modal-gallery"><img id="modalImg" alt=""><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle" aria-live="polite"></h2><button type="button" id="shareAroma" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13H3v8h18v-8h-2"/></svg>Поделиться ароматом</button><button type="button" class="pc-modal-heart" id="pcModalHeart" aria-pressed="false" hidden>♡ В избранное</button><div class="modal-meta" id="modalMeta" hidden></div><p class="modal-desc" id="modalDesc"></p><div class="modal-notes" id="modalNotes" hidden></div><div class="qty-line"><span class="qty-label" id="qtyLabel">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">10 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div id="v2Volumes" aria-label="Быстрый выбор объёма"><button type="button" data-ml="10" aria-pressed="false">10 мл</button><button type="button" data-ml="20" aria-pressed="false">20 мл</button><button type="button" data-ml="30" aria-pressed="false">30 мл</button><button type="button" data-ml="40" aria-pressed="false">40 мл</button><button type="button" data-ml="50" aria-pressed="false">50 мл</button><button type="button" data-ml="60" aria-pressed="false">60 мл</button><button type="button" data-ml="70" aria-pressed="false">70 мл</button><button type="button" data-ml="80" aria-pressed="false">80 мл</button><button type="button" data-ml="90" aria-pressed="false">90 мл</button><button type="button" data-ml="100" aria-pressed="false">100 мл</button></div><div id="sampleOption" hidden><button type="button" id="sampleAdd"></button><small>Доступен при заказе от 1 500 ₽</small></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div><section id="similarScents" aria-labelledby="similarTitle" hidden><h3 id="similarTitle">Похожие ароматы</h3><div id="similarItems"></div></section></div></div></section></div>
 
 <div class="checkout-overlay" id="checkoutOverlay" aria-hidden="true">
   <section class="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
@@ -1015,7 +1016,7 @@ fieldset[data-fv-group]{border:1px solid var(--field-error)!important;border-rad
       <div id="setDetails"></div>
       <div class="set-total"><span>Итого за 30 мл</span><strong id="setCheckoutTotal">4 900 ₽</strong></div>
     </section>
-    <form novalidate id="checkoutForm">
+    <form novalidate id="checkoutForm"><div id="sampleCheckout" hidden></div>
 <fieldset class="delivery-options">
         <legend class="checkout-label">Способ получения</legend>
         <label class="delivery-option">
@@ -1164,6 +1165,7 @@ document.addEventListener('input',e=>{if(e.target.matches('input,textarea,select
 document.addEventListener('change',e=>{if(e.target.matches('input,textarea,select')){fvClear(e.target);if(e.target.form)fvRefresh(e.target.form)}});
 document.addEventListener('reset',e=>fvReset(e.target));
 
+let sampleCart=Object.create(null),samplesEnabled=false;
 let products=[],activeCategory='Все',cart={},current=null,photos=[],slide=0,selectedQty=10;
 let scActiveIds=[],scActiveTitle='';
 
@@ -1416,8 +1418,8 @@ function pcRepeat(o){
     crmLast='';$('pcDialog').close();openBuilder();return;
   }
   if(missing.length&&!confirm('Недоступные позиции: '+missing.join(', ')+'. Повторить только доступные?'))return;
-  if(Object.values(cart).some(x=>x>0)&&!confirm('Заменить текущую корзину товарами из этой заявки?'))return;
-  cart=Object.create(null);for(const {p,qty} of found)cart[p.id]=qty;
+  if(basketItems().length&&!confirm('Заменить текущую корзину товарами из этой заявки?'))return;
+  cart=Object.create(null);sampleCart=Object.create(null);for(const {p,qty} of found){if(qty===3&&!isGiftPackaging(p)){if(samplesEnabled)sampleCart[p.id]=sampleQty(p)+1}else cart[p.id]=qty;}
   crmLast='';countBasket();$('pcDialog').close();render();
   alert('Корзина восстановлена. Актуальная сумма: '+totalPrice().toLocaleString('ru-RU')+' ₽. Проверьте её перед оформлением.');
 }
@@ -1937,7 +1939,18 @@ function renderCategories(){
   cats.forEach(cat=>{const b=document.createElement('button');b.className='cat'+(!saleOnly&&cat===activeCategory?' active':'');b.textContent=cat===favoriteCategory?'♡ ИЗБРАННОЕ ('+products.filter(p=>!isGiftPackaging(p)&&favorites.has(String(p.id))).length+')':cat==='Все'?'ВСЕ':cat==='Подарочная упаковка'?'ПОДАРОЧНАЯ УПАКОВКА':cat;b.onclick=()=>{saleOnly=false;activeCategory=cat;v2SetPage(cat===favoriteCategory?'favorites':'catalog',false);haptic('light');renderCategories();render()};$('categories').append(b)});
 }
 function isGiftPackaging(product){return /^подарочная упаковка$/i.test((product?.category||'').trim())}
-function totalMl(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?0:(cart[p.id]||0)),0)}
+function sampleQty(p){return !isGiftPackaging(p)?Number(sampleCart[p.id]||0):0}
+function sampleItems(){return products.flatMap(p=>Array.from({length:sampleQty(p)},()=>({id:p.id,qty:3})))}
+function standardItems(){return products.filter(p=>cart[p.id]>0).map(p=>({id:p.id,qty:cart[p.id]}))}
+function basketItems(){return [...standardItems(),...sampleItems()]}
+function totalMl(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?0:(cart[p.id]||0)+3*sampleQty(p)),0)}
+function sampleMainTotal(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?0:(cart[p.id]||0)*promoUnit(p)),0)}
+function sampleBlocked(){return !setOrder&&sampleItems().length>0&&(!samplesEnabled||sampleMainTotal()<1500)}
+function sampleMoney(v){return v.toLocaleString('ru-RU')+' ₽'}
+function drawSampleButton(){const section=$('sampleOption');section.hidden=!samplesEnabled||!current||isGiftPackaging(current);if(section.hidden)return;const price=unitPrice(current,totalMl()+3)*3;$('sampleAdd').textContent='Пробник 3 мл · '+sampleMoney(price)+(sampleQty(current)?' · в корзине '+sampleQty(current):'');}
+function addSample(){if(!samplesEnabled||!current||isGiftPackaging(current))return;if(basketItems().length>=100){v2Toast('В заказе может быть не более 100 позиций');return}sampleCart[current.id]=sampleQty(current)+1;countBasket();logWeek('add',[current]);closeModal();render();v2Toast('Пробник добавлен в корзину');haptic('light')}
+function drawSampleCheckout(){const list=$('sampleCheckout');list.replaceChildren();list.hidden=!!setOrder||!sampleItems().length;if(list.hidden)return;for(const p of products.filter(p=>sampleQty(p))){const row=document.createElement('div');row.className='sample-checkout-row';const info=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');name.textContent=p.name;meta.textContent='Пробник 3 мл'+(sampleQty(p)>1?' × '+sampleQty(p):'');info.append(name,meta);const amount=document.createElement('span');amount.textContent=sampleMoney(sampleQty(p)*3*promoUnit(p));const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Убрать пробник '+p.name);remove.onclick=()=>{if(promoSubmitting)return;sampleCart[p.id]--;if(!sampleCart[p.id])delete sampleCart[p.id];resetCheckoutPromo();render();$('checkoutError').hidden=true;if(!basketItems().length)closeCheckout()};row.append(info,amount,remove);list.append(row)}}
+
 function totalGiftQty(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?(cart[p.id]||0):0),0)}
 function onSale(p){return p?.filterMeta?.sale===true&&!isGiftPackaging(p)}
 const volumeThreshold=100, volumeRate=100;
@@ -1951,7 +1964,7 @@ function unitPrice(product,volume=totalMl()){
 }
 function totalPrice(){
   const ml=totalMl();
-  return products.reduce((sum,p)=>sum+(cart[p.id]||0)*unitPrice(p,ml),0);
+  return products.reduce((sum,p)=>sum+((cart[p.id]||0)+3*sampleQty(p))*unitPrice(p,ml),0);
 }
 let weekRequest=0,weekIds=[],weekVisitor='',weekLastRead=0;
 const weekRow=$('weekCards');
@@ -2365,10 +2378,10 @@ function showSalePrice(node,p,qty,volume=totalMl()){
   old.textContent=(Number(p.price_per_ml)*qty).toLocaleString('ru-RU')+' ₽';
   node.prepend(old);
 }
-function drawModalPrice(){const gift=isGiftPackaging(current);$('v2Volumes').hidden=gift;for(const b of $('v2Volumes').children)b.setAttribute('aria-pressed',String(Number(b.dataset.ml)===selectedQty));const existingQty=current?(cart[current.id]||0):0;const volumeAfterSelection=totalMl()-(gift?0:existingQty)+(gift?0:selectedQty);const pricePerUnit=unitPrice(current,volumeAfterSelection);$('qty').textContent=selectedQty+(gift?' шт.':' мл');$('modalPrice').textContent=(pricePerUnit*selectedQty).toLocaleString('ru-RU')+' ₽';showSalePrice($('modalPrice'),current,selectedQty,volumeAfterSelection)}
+function drawModalPrice(){const gift=isGiftPackaging(current);$('v2Volumes').hidden=gift;for(const b of $('v2Volumes').children)b.setAttribute('aria-pressed',String(Number(b.dataset.ml)===selectedQty));const existingQty=current?(cart[current.id]||0):0;const volumeAfterSelection=totalMl()-(gift?0:existingQty)+(gift?0:selectedQty);const pricePerUnit=unitPrice(current,volumeAfterSelection);$('qty').textContent=selectedQty+(gift?' шт.':' мл');$('modalPrice').textContent=(pricePerUnit*selectedQty).toLocaleString('ru-RU')+' ₽';showSalePrice($('modalPrice'),current,selectedQty,volumeAfterSelection);drawSampleButton()}
 function updateCart(){
   const ml=totalMl(),giftQty=totalGiftQty();
-  const eligibleMl=products.reduce((sum,p)=>sum+(eligibleForVolume(p)?cart[p.id]||0:0),0);
+  const eligibleMl=products.reduce((sum,p)=>sum+(eligibleForVolume(p)?(cart[p.id]||0)+3*sampleQty(p):0),0);
   $('cartbar').style.display=ml||giftQty?'grid':'none';
   $('cartProgress').hidden=!eligibleMl;
   document.body.classList.toggle('cart-progress-visible',eligibleMl>0);
@@ -2879,10 +2892,10 @@ function promoUnit(p){
   return checkoutPromo&&!isGiftPackaging(p)&&!onSale(p)?Math.min(regular,100):regular;
 }
 function promoTotal(){
-  return setOrder?(checkoutPromo?3500:setPrice):products.reduce((sum,p)=>sum+(cart[p.id]||0)*promoUnit(p),0);
+  return setOrder?(checkoutPromo?3500:setPrice):products.reduce((sum,p)=>sum+((cart[p.id]||0)+3*sampleQty(p))*promoUnit(p),0);
 }
 function promoData(){
-  const data={set:!!setOrder,method:'pickup',items:setOrder?setOrder.items.map(p=>({id:p.id,qty:10})):products.filter(p=>cart[p.id]>0).map(p=>({id:p.id,qty:cart[p.id]}))};
+  const data={set:!!setOrder,method:'pickup',items:setOrder?setOrder.items.map(p=>({id:p.id,qty:10})):basketItems()};
   if(setOrder)Object.assign(data,{box:choices.box,bottle:choices.bottle});
   return data;
 }
@@ -2899,7 +2912,7 @@ function drawCheckoutPromo(){
   $('checkoutFinalTotal').textContent=total.toLocaleString('ru-RU')+' ₽';
   $('checkoutPromoSaving').hidden=!(checkoutPromo&&base>total);
   $('checkoutPromoSaving').textContent='Экономия '+Math.max(0,base-total).toLocaleString('ru-RU')+' ₽';
-  $('setCheckoutTotal').textContent=(setOrder?total:setPrice).toLocaleString('ru-RU')+' ₽';
+  $('setCheckoutTotal').textContent=(setOrder?total:setPrice).toLocaleString('ru-RU')+' ₽';drawSampleCheckout();
 }
 function resetCheckoutPromo(){
   ++promoSeq;checkoutPromo='';promoQuoteTotal=null;promoChecking=false;$('promoCode').value='';promoNotice();drawCheckoutPromo();
@@ -2929,7 +2942,7 @@ $('promoCode').oninput=()=>{if(promoChecking){++promoSeq;promoChecking=false}pro
 $('promoCode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyCheckoutPromo()}};
 
 function openCheckout(order=null){
-  if(!order&&!products.some(p=>(cart[p.id]||0)>0))return;
+  if(!order&&!basketItems().length)return;
   if(!ORDER_CHAT){alert('Не указан Telegram для приёма заказов.');return}
   setOrder=order;
   $('setSummary').hidden=!order;
@@ -2962,6 +2975,7 @@ document.querySelectorAll('input[name="deliveryMethod"]').forEach(r=>r.addEventL
 $('checkoutForm').addEventListener('submit',async e=>{
   e.preventDefault();
   if(promoSubmitting||promoChecking)return;
+  if(sampleBlocked()){$('checkoutError').textContent=samplesEnabled?'Пробники доступны при заказе от 1 500 ₽ без учёта пробников и упаковки.':'Пробники временно недоступны. Уберите их из заказа.';$('checkoutError').hidden=false;$('checkoutError').scrollIntoView({block:'nearest'});return}
   if(promoEligible()&&$('promoCode').value.trim()&&!checkoutPromo){promoNotice('Сначала примените промокод или очистите поле.',true);return}
   if(checkoutPromo&&Math.abs(promoTotal()-promoQuoteTotal)>0.001){resetCheckoutPromo();promoNotice('Состав или цена заказа изменились. Примените промокод заново.',true);return}
   const form=$('checkoutForm');
@@ -2971,7 +2985,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
   if(!method){$('checkoutError').textContent='Выберите способ получения заказа.';$('checkoutError').hidden=false;return}
   if(method==='ozon'&&pcPoints.length&&!$('pcCheckoutPoints').querySelector('input:checked')){$('checkoutError').textContent='Выберите ПВЗ для доставки.';$('checkoutError').hidden=false;return;}
   const ml=setOrder?30:totalMl();
-  const hasItems=setOrder||products.some(p=>(cart[p.id]||0)>0);
+  const hasItems=setOrder||basketItems().length>0;
   if(!hasItems)return;
   const city=$('ozonCity').value.trim();
   const address=$('ozonAddress').value.trim();
@@ -3013,6 +3027,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
     if(isGiftPackaging(p))message+='▪️ '+p.name+' — '+qty+' шт. ('+item.toLocaleString('ru-RU')+' ₽, по '+unit+' ₽/шт.)\n';
     else message+='▪️ '+p.name+' — '+qty+' мл ('+item.toLocaleString('ru-RU')+' ₽, по '+unit+' ₽/мл)\n';
   });
+  if(!setOrder)for(const p of products.filter(p=>sampleQty(p))){const count=sampleQty(p),cost=promoUnit(p)*3*count;sum+=cost;message+='▪️ '+p.name+' — пробник 3 мл'+(count>1?' × '+count:'')+' ('+sampleMoney(cost)+')\n'}
   message+='\n';
   if(ml)message+='Общий объём: '+ml+' мл\n';
   const giftQty=setOrder?0:totalGiftQty();
@@ -3062,7 +3077,7 @@ function v2SetPage(page,scroll=true){
 }
 function v2Navigate(page){
  if(page==='profile'){$('pcOpen').click();return}
- if(page==='cart'){if(products.some(p=>cart[p.id]>0))$('checkout').click();else v2Toast('Корзина пока пуста');return}
+ if(page==='cart'){if(basketItems().length)$('checkout').click();else v2Toast('Корзина пока пуста');return}
  scLeave();v2SetPage(page);
  saleOnly=false;activeCategory=page==='favorites'?favoriteCategory:'Все';
  $('search').value='';$('collectionSort').value='';$('filterDetails').open=false;
@@ -3074,7 +3089,7 @@ function v2MeasureBottom(){
  document.documentElement.style.setProperty('--v2-cart-height',Math.ceil(bar.getBoundingClientRect().height)+'px');
 }
 function v2UpdateCart(){
- const entries=products.filter(p=>cart[p.id]>0);
+ const entries=basketItems();
  const count=$('v2NavCartCount');count.textContent=String(entries.length);count.hidden=!entries.length;
  v2MeasureBottom();
 }
@@ -3083,6 +3098,7 @@ function v2Init(){
  const searchRow=document.createElement('div');searchRow.id='v2SearchRow';search.before(searchRow);searchRow.append(search,account);
  document.querySelector('.app').prepend(controls);controls.after($('scentGuide'));
  document.querySelector('#overlay .modal').append(document.querySelector('#overlay .modal-footer'));
+ $('sampleAdd').onclick=addSample;
  for(const b of $('v2Volumes').children)b.onclick=()=>{selectedQty=Number(b.dataset.ml);drawModalPrice();haptic('light')};
  for(const b of document.querySelectorAll('#v2Nav button'))b.onclick=()=>v2Navigate(b.dataset.v2Tab);
  v2MeasureBottom();
@@ -3128,7 +3144,7 @@ async function contactApi(action,extra={}){
  const data=await r.json();if(!r.ok){const e=new Error(data.error||'Нет подключения');e.status=r.status;throw e}return data;
 }
 async function saveRequest(sum,method,phone,promo=''){
- const items=setOrder?setOrder.items.map(p=>({id:p.id,qty:10})):products.filter(p=>cart[p.id]>0).map(p=>({id:p.id,qty:cart[p.id]}));
+ const items=setOrder?setOrder.items.map(p=>({id:p.id,qty:10})):basketItems();
  const data={set:!!setOrder,items,amount:sum,method};
  if(promo)data.promo=promo;
  if(setOrder)Object.assign(data,{box:choices.box,bottle:choices.bottle});
@@ -3168,7 +3184,7 @@ async function saveRequest(sum,method,phone,promo=''){
 async function prepareContacts(){
  if(!crmConfigured)return;
  const info=await contactApi('config');
- crmReady=info.orders===true;
+ crmReady=info.orders===true;samplesEnabled=info.samplesV1===true;if(current)drawSampleButton();
  crmOrderPhoneRequired=info.orderPhoneRequired===true;
  if(info.contacts!==true||info.history!==true||!info.policy?.startsWith('https://')||!tg?.initData)return;
  try{
