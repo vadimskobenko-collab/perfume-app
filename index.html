@@ -1891,12 +1891,25 @@ function resetAttributeFilters(){
 function haptic(kind){try{if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred(kind||'light')}catch(e){}}
 function imageUrl(path){return path.indexOf('http://')===0||path.indexOf('https://')===0?path:db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl}
 function state(message,error){$('catalog').replaceChildren();const d=document.createElement('div');d.className='state';d.textContent=message;if(error)d.style.color='#a83d35';$('catalog').append(d)}
+async function readShopSettings(){
+ const rows=new Map();
+ for(let offset=0;offset<10000;offset+=100){
+  const r=await db.from('product_shop_settings').select('product_id,hit,sale,week_slot').eq('shop','gagarin').order('product_id').range(offset,offset+99);
+  if(r.error)throw r.error;
+  for(const row of r.data||[])rows.set(String(row.product_id),row);
+  if((r.data||[]).length<100)return rows;
+ }
+ throw Error('Shop settings limit exceeded');
+}
+function applyShopSettings(p,settings){const row=settings.get(String(p.id));p.filterMeta.sale=row?.sale===true;p.filterMeta.hit=row?.hit===true;p.week_slot=row?.week_slot??null;return p}
 async function load(){
   state('Загружаем ароматы…');
   const r=await db.from('products').select('id,name,name_ru,search_aliases,category,description,price_per_ml,is_active,week_slot,sort_order,product_images(id,storage_path,alt_text,sort_order)').eq('is_active',true).order('sort_order').order('name');
   if(r.error){state('Не удалось загрузить каталог. Попробуй обновить страницу. ('+r.error.message+')',true);return}
+  let settings;try{settings=await readShopSettings()}catch(e){state('Не удалось загрузить настройки витрины. Обновите страницу.',true);return}
   pcCatalogReady=true;
-  products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return {...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)}});
+  products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return applyShopSettings({...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)},settings)});
+  weekIds=products.filter(p=>p.week_slot!=null).sort((a,b)=>a.week_slot-b.week_slot).map(p=>String(p.id));
   scInitFromUrl();renderCategories();renderAttributeFilters();scentGuide.refresh();render();loadWeek();if(builder.open)displaySet();aromaOpenDeepLink();
 }
 function toggleSale(enabled){
@@ -1917,20 +1930,21 @@ async function refreshSales(){
   if(!db||!products.length||refreshing||$('checkoutOverlay').classList.contains('open'))return;
   refreshing=true;
   try{
-    const {data,error}=await db.from('products').select('id,description,price_per_ml,week_slot').eq('is_active',true);
+    const [{data,error},settings]=await Promise.all([db.from('products').select('id,description,price_per_ml').eq('is_active',true),readShopSettings()]);
     if(error||!data||$('checkoutOverlay').classList.contains('open'))return;
     const rows=new Map(data.map(r=>[r.id,r]));
     let changed=false;
     for(const p of products){
       const row=rows.get(p.id);
       if(!row)continue;
-      const meta=unpackProductDescription(row.description).meta;
-      if(p.filterMeta.sale!==meta.sale||p.filterMeta.hit!==meta.hit||p.price_per_ml!==row.price_per_ml||p.week_slot!==row.week_slot){
-        p.filterMeta.sale=meta.sale;p.filterMeta.hit=meta.hit;p.price_per_ml=row.price_per_ml;p.week_slot=row.week_slot;changed=true;
+      const setting=settings.get(String(p.id)),sale=setting?.sale===true,hit=setting?.hit===true,week=setting?.week_slot??null;
+      if(p.filterMeta.sale!==sale||p.filterMeta.hit!==hit||p.price_per_ml!==row.price_per_ml||p.week_slot!==week){
+        applyShopSettings(p,settings);p.price_per_ml=row.price_per_ml;changed=true;
       }
     }
+    const nextWeek=products.filter(p=>p.week_slot!=null).sort((a,b)=>a.week_slot-b.week_slot).map(p=>String(p.id));if(nextWeek.join()!==weekIds.join()){weekIds=nextWeek;changed=true}
     if(changed){render();if(current)drawModalPrice()}
-  }finally{refreshing=false}
+  }catch{}finally{refreshing=false}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSales()});
 window.addEventListener('pageshow',e=>{if(e.persisted)refreshSales()});
@@ -2021,10 +2035,10 @@ async function loadWeek(){
   const seq=++weekRequest;
   weekLastRead=Date.now();
   try{
-    const r=await db.rpc('fragrance_week_top');
+    const r=await db.from('product_shop_settings').select('product_id,week_slot').eq('shop','gagarin').not('week_slot','is',null).order('week_slot').limit(3);
     if(seq!==weekRequest)return;
     if(r.error||!Array.isArray(r.data))return;
-    const selected=[...new Set(r.data.map(row=>String(row.product_key)))].slice(0,3);
+    const selected=[...new Set(r.data.map(row=>String(row.product_id)))].slice(0,3);
     if(selected.length===weekIds.length&&selected.every((id,i)=>weekIds[i]===id))return;
     weekIds=selected;
     render();
@@ -2033,7 +2047,7 @@ async function loadWeek(){
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&Date.now()-weekLastRead>3000)loadWeek();
 });
-setInterval(()=>{if(!document.hidden&&Date.now()-weekLastRead>25000)loadWeek()},30000);
+setInterval(()=>{if(!document.hidden&&Date.now()-weekLastRead>25000){loadWeek();refreshSales()}},30000);
 async function logWeek(kind,items){
   try{
     const ids=items.filter(p=>!isGiftPackaging(p)).map(p=>String(p.id));
