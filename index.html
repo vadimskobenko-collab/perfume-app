@@ -762,10 +762,8 @@ fieldset[data-fv-group]{border:1px solid var(--field-error)!important;border-rad
 #filterDetails #filterNotesText{font:inherit;letter-spacing:inherit;text-align:left}
 #filterDetails #filterNotes:after{content:'';display:block;width:16px;height:16px;flex:0 0 16px;margin:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238c6b37' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:center;background-size:16px 16px}
 </style>
-<style id="store-hit-v1">
-.photo .product-labels{position:absolute;left:8px;bottom:10px;display:flex;align-items:flex-end;gap:6px;max-width:calc(100% - 16px);pointer-events:none;z-index:2}
-.photo .product-labels .sale-tag{position:static;left:auto;bottom:auto;flex:none}
-.photo .product-labels .hit-tag{background:#ffdf36;color:#151515}
+<style id="store-hit-v2">
+.photo .sale-tag.hit-tag{top:10px;left:8px;bottom:auto;background:#ffdf36;color:#151515;pointer-events:none;z-index:2}
 </style>
 </head>
 <body class="v2-home">
@@ -1892,7 +1890,7 @@ function imageUrl(path){return path.indexOf('http://')===0||path.indexOf('https:
 function state(message,error){$('catalog').replaceChildren();const d=document.createElement('div');d.className='state';d.textContent=message;if(error)d.style.color='#a83d35';$('catalog').append(d)}
 async function load(){
   state('Загружаем ароматы…');
-  const r=await db.from('products').select('id,name,category,description,price_per_ml,is_active,sort_order,product_images(id,storage_path,alt_text,sort_order)').eq('is_active',true).order('sort_order').order('name');
+  const r=await db.from('products').select('id,name,category,description,price_per_ml,is_active,week_slot,sort_order,product_images(id,storage_path,alt_text,sort_order)').eq('is_active',true).order('sort_order').order('name');
   if(r.error){state('Не удалось загрузить каталог. Попробуй обновить страницу. ('+r.error.message+')',true);return}
   pcCatalogReady=true;
   products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return {...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)}});
@@ -1916,7 +1914,7 @@ async function refreshSales(){
   if(!db||!products.length||refreshing||$('checkoutOverlay').classList.contains('open'))return;
   refreshing=true;
   try{
-    const {data,error}=await db.from('products').select('id,description,price_per_ml').eq('is_active',true);
+    const {data,error}=await db.from('products').select('id,description,price_per_ml,week_slot').eq('is_active',true);
     if(error||!data||$('checkoutOverlay').classList.contains('open'))return;
     const rows=new Map(data.map(r=>[r.id,r]));
     let changed=false;
@@ -1924,8 +1922,8 @@ async function refreshSales(){
       const row=rows.get(p.id);
       if(!row)continue;
       const meta=unpackProductDescription(row.description).meta;
-      if(p.filterMeta.sale!==meta.sale||p.filterMeta.hit!==meta.hit||p.price_per_ml!==row.price_per_ml){
-        p.filterMeta.sale=meta.sale;p.filterMeta.hit=meta.hit;p.price_per_ml=row.price_per_ml;changed=true;
+      if(p.filterMeta.sale!==meta.sale||p.filterMeta.hit!==meta.hit||p.price_per_ml!==row.price_per_ml||p.week_slot!==row.week_slot){
+        p.filterMeta.sale=meta.sale;p.filterMeta.hit=meta.hit;p.price_per_ml=row.price_per_ml;p.week_slot=row.week_slot;changed=true;
       }
     }
     if(changed){render();if(current)drawModalPrice()}
@@ -1990,7 +1988,7 @@ async function loadWeek(){
     const selected=[...new Set(r.data.map(row=>String(row.product_key)))].slice(0,3);
     if(selected.length===weekIds.length&&selected.every((id,i)=>weekIds[i]===id))return;
     weekIds=selected;
-    drawWeek();
+    render();
   }catch{}
 }
 document.addEventListener('visibilitychange',()=>{
@@ -2070,7 +2068,7 @@ function productCard(p,weekly=false){
     const img=document.createElement('img');img.loading='lazy';img.alt=p.name;img.src=p.product_images[0]?imageUrl(p.product_images[0].storage_path):'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="300" height="400"%3E%3Crect width="100%25" height="100%25" fill="%23eeece7"/%3E%3C/svg%3E';photo.append(img);
     if(!isGiftPackaging(p)){const favorite=document.createElement('button');favorite.type='button';favorite.className='favorite-toggle';const selected=favorites.has(String(p.id));favorite.setAttribute('aria-pressed',String(selected));favorite.setAttribute('aria-label',(selected?'Удалить из избранного: ':'Добавить в избранное: ')+p.name);favorite.innerHTML=PC_HEART_SVG;favorite.onclick=e=>{e.stopPropagation();toggleFavorite(p.id)};photo.append(favorite)}
 
-    if((p.filterMeta?.hit===true&&!isGiftPackaging(p))||onSale(p)){const badges=document.createElement('div');badges.className='product-labels';if(p.filterMeta?.hit===true&&!isGiftPackaging(p)){const hit=document.createElement('span');hit.className='sale-tag hit-tag';hit.textContent='HIT';badges.append(hit)}if(onSale(p)){const tag=document.createElement('span');tag.className='sale-tag';tag.textContent='SALE %';badges.append(tag)}photo.append(badges)}
+    if(p.filterMeta?.hit===true&&!isGiftPackaging(p)&&!weekly&&p.week_slot==null&&!weekIds.includes(String(p.id))){const hit=document.createElement('span');hit.className='sale-tag hit-tag';hit.textContent='HIT';photo.append(hit)}if(onSale(p)){const tag=document.createElement('span');tag.className='sale-tag';tag.textContent='SALE %';photo.append(tag)}
     if(p.product_images.length>1){const badge=document.createElement('span');badge.className='photo-count';badge.textContent='Фото '+p.product_images.length;photo.append(badge)}
     const body=document.createElement('div');body.className='card-body';
     const cat=document.createElement('div');cat.className='card-category';cat.textContent=p.category;
