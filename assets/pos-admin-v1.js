@@ -65,6 +65,30 @@
  }
  function moscowDay(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())}
  function reportDates(){const today=moscowDay();$('posReportFrom').max=$('posReportTo').max=today;if(!$('posReportFrom').value)$('posReportFrom').value=today.slice(0,8)+'01';if(!$('posReportTo').value)$('posReportTo').value=today;}
+
+ function analyticsPanel(target,source,from,to,seq){
+  const panel=node('section');panel.style.cssText='margin-top:24px;padding-top:18px;border-top:1px solid #8885';target.append(panel);
+  panel.append(node('h3','Аналитика ароматов'));
+  const controls=node('div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0';
+  const channel=node('select'),metric=node('select');
+  for(const [v,t] of [['all','Все продажи'],['retail','Розница'],['online','Интернет']]){const o=node('option',t);o.value=v;channel.append(o)}
+  for(const [v,t] of [['ml','По объёму'],['revenue','По выручке'],['profit','По прибыли']]){const o=node('option',t);o.value=v;metric.append(o)}
+  channel.setAttribute('aria-label','Канал продаж');metric.setAttribute('aria-label','Рейтинг ароматов');controls.append(channel,metric);
+  const own=node('input');own.type='checkbox';own.style.width='18px';const label=node('label');label.style.cssText='display:flex;align-items:center;gap:6px';label.append(own,document.createTextNode('Включать покупки по себестоимости'));controls.append(label);panel.append(controls);
+  const content=node('div');panel.append(content);let data=null,request=0;
+  function drawAnalytics(){
+   if(!data)return;content.replaceChildren();const rows=data.items||[],sum=rows.reduce((a,x)=>a+Number(x.ml),0);
+   const cards=node('div');cards.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:12px 0';
+   for(const [name,value] of [['Продано, нетто',qty(sum)+' мл'],['Ароматов в отчёте',String(rows.length)],['Розница',qty(rows.reduce((a,x)=>a+Number(x.retail_ml),0))+' мл'],['Интернет',qty(rows.reduce((a,x)=>a+Number(x.online_ml),0))+' мл']]){const c=node('div');c.style.cssText='border:1px solid #8885;border-radius:12px;padding:12px;display:grid;gap:6px';const v=node('strong',value);v.style.fontSize='22px';c.append(node('small',name),v);cards.append(c)}content.append(cards);
+   if(data.online_revenue_missing||data.missing_cost||data.pending_online)content.append(node('p','Интернет: точная выручка по позициям пока недоступна; неизвестные показатели обозначены «—». Заказы без списания: '+data.pending_online+'.','pos-note'));
+   const days=data.days||[];if(days.length){content.append(node('h3','Динамика объёма · мл'));const chart=node('div');chart.style.cssText='display:flex;align-items:center;gap:2px;height:110px;border-bottom:1px solid #8885';const max=Math.max(1,...days.map(d=>Math.abs(Number(d.ml))));for(const d of days){const b=node('div');b.style.cssText='flex:1;min-width:0;height:'+Math.max(1,Math.abs(Number(d.ml))/max*48)+'%;background:'+(Number(d.ml)<0?'#b76a65':'#b89a58')+';border-radius:3px;align-self:'+(Number(d.ml)<0?'flex-end':'center');b.title=d.day+' · '+qty(d.ml)+' мл';chart.append(b)}content.append(chart,node('small',from+' — '+to))}
+   content.append(node('h3','Рейтинг ароматов'));const key=metric.value;const ranked=rows.filter(x=>x[key]!=null).sort((a,b)=>Number(b[key])-Number(a[key]));const max=Math.max(1,...ranked.slice(0,10).map(x=>Math.abs(Number(x[key]))));if(!ranked.length)content.append(node('p','Нет данных для выбранного показателя.','pos-note'));
+   for(const [idx,x] of ranked.slice(0,10).entries()){const line=node('div');line.style.cssText='margin:12px 0';const top=node('div',null,'pos-cost');top.append(node('span',(idx+1)+'. '+x.name),node('strong',key==='ml'?qty(x.ml)+' мл':money(x[key])));const track=node('div');track.style.cssText='height:7px;background:#8882;border-radius:5px;overflow:hidden';const bar=node('div');bar.style.cssText='height:100%;border-radius:5px;background:'+(Number(x[key])<0?'#b76a65':'#b89a58')+';width:'+Math.abs(Number(x[key]))/max*100+'%';track.append(bar);line.append(top,track);content.append(line)}
+   const details=node('details');details.append(node('summary','Все ароматы · '+rows.length));for(const x of rows){const row=node('div');row.style.cssText='padding:12px 0;border-bottom:1px solid #8883';row.append(node('strong',x.name),node('p',qty(x.ml)+' мл · розница '+qty(x.retail_ml)+' · интернет '+qty(x.online_ml),'pos-note'));for(const [k,v] of [['Выручка',x.revenue],['Себестоимость',x.cost],['Валовая прибыль',x.profit]]){const r=node('div',null,'pos-cost');r.append(node('span',k),node('strong',v==null?'—':money(v)));row.append(r)}const m=node('div',null,'pos-cost');m.append(node('span','Маржинальность'),node('strong',x.profit==null||Number(x.revenue)<=0?'—':(100*Number(x.profit)/Number(x.revenue)).toFixed(1)+'%'));row.append(m);details.append(row)}content.append(details);
+  }
+  async function load(){const token=++request;empty(content,'Загрузка аналитики…');try{const r=await opts.db.rpc('perfume_pos_analytics_v1',{p_shop:source,p_from:from,p_to:to,p_channel:channel.value,p_include_own:own.checked});if(token!==request||seq!==reportSeq||source!==shop||!visible)return;if(r.error)throw Error(r.error.message);data=r.data;drawAnalytics()}catch(e){if(token===request)empty(content,'Аналитика недоступна: '+e.message)}}
+  channel.onchange=load;own.onchange=load;metric.onchange=drawAnalytics;load();
+ }
  async function periodReport(){
   const source=shop,seq=++reportSeq,target=$('posPeriodReport'),from=$('posReportFrom').value,to=$('posReportTo').value;
   empty(target,'Загрузка отчёта…');$('posReportRun').disabled=true;
@@ -79,6 +103,7 @@
    if(n(d.unknown_day)>0)target.append(node('p','Заказы без даты завершения не включены: '+d.unknown_day,'pos-note'));
    for(const e of d.expense_categories||[]){const row=node('div',null,'pos-cost');row.append(node('span',categoryName(e.category)),node('strong',money(e.total)));target.append(row)}
    if(d.withdrawal_categories?.length){target.append(node('h3','Изъятия наличных по категориям'));for(const w of d.withdrawal_categories){const row=node('div',null,'pos-cost');row.append(node('span',categoryName(w.category)),node('strong',money(w.total)));target.append(row)}target.append(node('p','Инкассация и закупка отражаются как движение денег, а не повторный расход в расчёте прибыли.','pos-note'));}
+   analyticsPanel(target,source,from,to,seq);
   }catch(e){if(seq===reportSeq&&source===shop)empty(target,'Не удалось получить отчёт: '+e.message)}
   finally{if(seq===reportSeq)$('posReportRun').disabled=false}
  }
