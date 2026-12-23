@@ -1409,9 +1409,9 @@ function pcRepeat(o){
   }
   if(!found.length){alert('Товары из этой заявки больше недоступны.');return}
   if(o.set){
-    if(found.length!==3||missing.length||found.some(x=>x.qty!==10||!isScent(x.p))){alert('Не все ароматы подарочного сета доступны. Соберите новый сет в каталоге.');return}
+    if(found.filter(x=>x.qty===10&&isScent(x.p)).length!==3||missing.length||found.some(x=>![3,10].includes(x.qty)||!isScent(x.p))){alert('Не все ароматы подарочного сета доступны. Соберите новый сет в каталоге.');return}
     if(!confirm('Восстановить подарочный сет? Проверьте состав, цвета и актуальную цену.'))return;
-    found.forEach((x,i)=>slots[i]=x.p);
+    found.filter(x=>x.qty===10).forEach((x,i)=>slots[i]=x.p);
     for(const key of ['box','bottle']){
       const radio=[...document.querySelectorAll('input[name="set-'+key+'"]')].find(x=>x.value===o[key]);
       if(radio){radio.checked=true;radio.dispatchEvent(new Event('change'))}
@@ -1962,13 +1962,14 @@ function drawGiftOffer(){
  if(setOrder&&setGift&&!eligible)text.textContent='После применения скидки пробник оплачивается по действующей цене.';
 }
 function drawGiftChoices(){const q=$('giftSearch').value.trim().toLocaleLowerCase('ru'),list=$('giftSelect');list.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Выберите аромат';list.append(blank);for(const p of products.filter(p=>!isGiftPackaging(p)&&p.is_active!==false&&p.name.toLocaleLowerCase('ru').includes(q)).slice(0,100)){const o=document.createElement('option');o.value=String(p.id);o.textContent=p.name;list.append(o)}$('giftConfirm').disabled=true}
-function chooseGift(){if(!giftEligible()||promoSubmitting||promoChecking)return;const p=products.find(x=>String(x.id)===$('giftSelect').value&&!isGiftPackaging(x));if(!p)return;if(setOrder){setGift=p}else{if(basketItems().length>=100){v2Toast('В заказе может быть не более 100 позиций');return}sampleCart[p.id]=sampleQty(p)+1;countBasket();logWeek('add',[p])} $('giftPicker').hidden=true;resetCheckoutPromo();render();haptic('light')}
+function refreshSamplePromo(){const code=checkoutPromo;resetCheckoutPromo();if(code){$('promoCode').value=code;applyCheckoutPromo()}}
+function chooseGift(){if(!giftEligible()||promoSubmitting||promoChecking)return;const p=products.find(x=>String(x.id)===$('giftSelect').value&&!isGiftPackaging(x));if(!p)return;if(setOrder){setGift=p}else{if(basketItems().length>=100){v2Toast('В заказе может быть не более 100 позиций');return}sampleCart[p.id]=sampleQty(p)+1;countBasket();logWeek('add',[p])} $('giftPicker').hidden=true;refreshSamplePromo();render();haptic('light')}
 
 function sampleBlocked(){return !setOrder&&sampleItems().length>0&&(!samplesEnabled||sampleMainTotal()<1500)}
 function sampleMoney(v){return v.toLocaleString('ru-RU')+' ₽'}
 function drawSampleButton(){const section=$('sampleOption');section.hidden=!samplesEnabled||!current||isGiftPackaging(current);if(section.hidden)return;$('sampleTerms').textContent=giftEnabled?'От 1 500 ₽ · в подарок при заказе от 4 500 ₽':'Доступен при заказе от 1 500 ₽';const price=unitPrice(current,totalMl()+3)*3;$('sampleAdd').textContent='Пробник 3 мл · '+sampleMoney(price)+(sampleQty(current)?' · в корзине '+sampleQty(current):'');}
 function addSample(){if(!samplesEnabled||!current||isGiftPackaging(current))return;if(basketItems().length>=100){v2Toast('В заказе может быть не более 100 позиций');return}sampleCart[current.id]=sampleQty(current)+1;countBasket();logWeek('add',[current]);closeModal();render();v2Toast('Пробник добавлен в корзину');haptic('light')}
-function drawSampleCheckout(){const list=$('sampleCheckout');list.replaceChildren();const gift=setOrder?setGift:freeSample();const rows=setOrder?(setGift?[setGift]:[]):products.filter(p=>sampleQty(p));list.hidden=!rows.length;for(const p of rows){const count=setOrder?1:sampleQty(p),isFree=gift===p&&giftEligible(),price=setOrder?setGiftPrice():count*3*promoUnit(p)-(isFree?3*promoUnit(p):0);const row=document.createElement('div');row.className='sample-checkout-row';const info=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');name.textContent=p.name;meta.textContent='Пробник 3 мл'+(count>1?' × '+count:'')+(isFree?' · 1 в подарок':'');info.append(name,meta);const amount=document.createElement('span');amount.textContent=isFree&&count===1?'В подарок':sampleMoney(price);if(isFree)amount.classList.add('sample-free');const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Убрать пробник '+p.name);remove.onclick=()=>{if(promoSubmitting)return;if(setOrder)setGift=null;else{sampleCart[p.id]--;if(!sampleCart[p.id])delete sampleCart[p.id]}resetCheckoutPromo();render();$('checkoutError').hidden=true;if(!setOrder&&!basketItems().length)closeCheckout()};row.append(info,amount,remove);list.append(row)}drawGiftOffer()}
+function drawSampleCheckout(){const list=$('sampleCheckout');list.replaceChildren();const gift=setOrder?setGift:freeSample();const rows=setOrder?(setGift?[setGift]:[]):products.filter(p=>sampleQty(p));list.hidden=!rows.length;for(const p of rows){const count=setOrder?1:sampleQty(p),isFree=gift===p&&giftEligible(),price=setOrder?setGiftPrice():count*3*promoUnit(p)-(isFree?3*promoUnit(p):0);const row=document.createElement('div');row.className='sample-checkout-row';const info=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');name.textContent=p.name;meta.textContent='Пробник 3 мл'+(count>1?' × '+count:'')+(isFree?' · 1 в подарок':'');info.append(name,meta);const amount=document.createElement('span');amount.textContent=isFree&&count===1?'В подарок':sampleMoney(price);if(isFree)amount.classList.add('sample-free');const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Убрать пробник '+p.name);remove.onclick=()=>{if(promoSubmitting)return;if(setOrder)setGift=null;else{sampleCart[p.id]--;if(!sampleCart[p.id])delete sampleCart[p.id]}refreshSamplePromo();render();$('checkoutError').hidden=true;if(!setOrder&&!basketItems().length)closeCheckout()};row.append(info,amount,remove);list.append(row)}drawGiftOffer()}
 
 function totalGiftQty(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?(cart[p.id]||0):0),0)}
 function onSale(p){return p?.filterMeta?.sale===true&&!isGiftPackaging(p)}
@@ -3117,7 +3118,7 @@ function v2UpdateCart(){
 function v2Init(){
  const controls=document.querySelector('.controls'),search=controls.querySelector('.search-wrap'),account=document.querySelector('.pc-account-row');
  const searchRow=document.createElement('div');searchRow.id='v2SearchRow';search.before(searchRow);searchRow.append(search,account);
- document.querySelector('.app').prepend(controls);controls.after($('scentGuide'));
+ document.querySelector('.app').prepend(controls);controls.before($('giftBanner'));controls.after($('scentGuide'));
  document.querySelector('#overlay .modal').append(document.querySelector('#overlay .modal-footer'));
  $('sampleAdd').onclick=addSample;$('giftChoose').onclick=()=>{$('giftPicker').hidden=false;$('giftSearch').value='';drawGiftChoices()};$('giftSearch').oninput=drawGiftChoices;$('giftSelect').onchange=()=>{$('giftConfirm').disabled=!$('giftSelect').value};$('giftConfirm').onclick=chooseGift;
  for(const b of $('v2Volumes').children)b.onclick=()=>{selectedQty=Number(b.dataset.ml);drawModalPrice();haptic('light')};
