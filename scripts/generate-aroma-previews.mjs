@@ -43,7 +43,7 @@ function imageUrl(raw){
   return u.protocol==='https:'?u.href:'';
  }catch{return ''}
 }
-const output='aroma-previews-v2';
+const output='aroma-previews-v3';
 await fs.mkdir(output,{recursive:true});
 const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'aroma-'));
 const pages=new Map();
@@ -59,15 +59,15 @@ for(const p of rows){
   if(!response.ok)throw Error('Image fetch failed: '+response.status);
   const input=path.join(tmp,'source');
   await fs.writeFile(input,Buffer.from(await response.arrayBuffer()));
-  execFileSync('convert',[input+'[0]','-auto-orient','-thumbnail','600x600','-background','white','-alpha','remove','-alpha','off','-gravity','center','-extent','600x600','-strip','-quality','90',path.join(output,id+'.jpg')]);
+  execFileSync('convert',[input+'[0]','-auto-orient','-thumbnail','200x200','-background','white','-alpha','remove','-alpha','off','-gravity','center','-extent','200x200','-strip','-quality','92',path.join(output,id+'.jpg')]);
   image=base+output+'/'+id+'.jpg';
  }
  const title=p.name;
- const description='Открыть аромат в магазине';
+ const description='Заказать аромат';
  const canonical=base+output+'/'+id+'.html';
  const direct=base+'?aroma='+encodeURIComponent(id);
  const meta=(property,content)=>'<meta property="'+property+'" content="'+esc(content)+'">';
- const html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><meta name="description" content="'+esc(description)+'"><link rel="canonical" href="'+esc(canonical)+'">'+meta('og:type','website')+meta('og:site_name',brand)+meta('og:title',title)+meta('og:description',description)+meta('og:url',canonical)+(image?meta('og:image',image)+meta('og:image:type','image/jpeg')+meta('og:image:width','600')+meta('og:image:height','600')+meta('og:image:alt',p.name):'')+'<meta name="twitter:card" content="'+'summary'+'"><style>body{margin:0;background:#f7f4ef;color:#29241e;font:16px system-ui;display:grid;min-height:100vh;place-items:center}main{max-width:380px;padding:24px;text-align:center}img{width:100%;max-height:300px;object-fit:contain;border-radius:16px}a{display:block;background:#29241e;color:white;padding:14px;border-radius:12px;text-decoration:none}small{letter-spacing:.14em}</style></head><body><main><small>'+esc(brand)+'</small>'+(image?'<p><img src="'+esc(image)+'" alt="'+esc(p.name)+'"></p>':'')+'<h1>'+esc(p.name)+'</h1><p>'+esc(description)+'</p><a id="open" href="'+esc(direct)+'">Открыть аромат</a></main><script>location.replace(document.getElementById("open").href);</script></body></html>\n';
+ const html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><meta name="description" content="'+esc(description)+'"><link rel="canonical" href="'+esc(canonical)+'">'+meta('og:type','article')+meta('og:site_name',brand)+meta('og:title',title)+meta('og:description',description)+meta('og:url',canonical)+(image?meta('og:image',image)+meta('og:image:type','image/jpeg')+meta('og:image:width','200')+meta('og:image:height','200')+meta('og:image:alt',p.name):'')+'<meta name="twitter:card" content="'+'summary'+'"><style>body{margin:0;background:#f7f4ef;color:#29241e;font:16px system-ui;display:grid;min-height:100vh;place-items:center}main{max-width:380px;padding:24px;text-align:center}img{width:200px;height:200px;object-fit:contain;border-radius:16px}a{display:block;background:#29241e;color:white;padding:14px;border-radius:12px;text-decoration:none}small{letter-spacing:.14em}</style></head><body><main><small>'+esc(brand)+'</small>'+(image?'<p><img width="200" height="200" src="'+esc(image)+'" alt="'+esc(p.name)+'"></p>':'')+'<h1>'+esc(p.name)+'</h1><p>'+esc(description)+'</p><a id="open" href="'+esc(direct)+'">Открыть аромат</a></main><script>location.replace(document.getElementById("open").href);</script></body></html>\n';
  pages.set(id+'.html',html);
  ids.push(id);
 }
