@@ -27,7 +27,7 @@ jobs:
       - run: node scripts/generate-aroma-previews.mjs gagarin
       - name: Save generated public pages
         run: |
-          git add aroma-previews-v3
+          git add aroma-previews-v4
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
