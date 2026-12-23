@@ -1893,7 +1893,7 @@ function imageUrl(path){return path.indexOf('http://')===0||path.indexOf('https:
 function state(message,error){$('catalog').replaceChildren();const d=document.createElement('div');d.className='state';d.textContent=message;if(error)d.style.color='#a83d35';$('catalog').append(d)}
 async function load(){
   state('Загружаем ароматы…');
-  const r=await db.from('products').select('id,name,category,description,price_per_ml,is_active,week_slot,sort_order,product_images(id,storage_path,alt_text,sort_order)').eq('is_active',true).order('sort_order').order('name');
+  const r=await db.from('products').select('id,name,name_ru,search_aliases,category,description,price_per_ml,is_active,week_slot,sort_order,product_images(id,storage_path,alt_text,sort_order)').eq('is_active',true).order('sort_order').order('name');
   if(r.error){state('Не удалось загрузить каталог. Попробуй обновить страницу. ('+r.error.message+')',true);return}
   pcCatalogReady=true;
   products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return {...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)}});
@@ -1962,7 +1962,8 @@ function drawGiftOffer(){
  choose.hidden=!eligible||!!chosen;if(choose.hidden)picker.hidden=true;
  if(setOrder&&setGift&&!eligible)text.textContent='После применения скидки пробник оплачивается по действующей цене.';
 }
-function drawGiftChoices(){const q=$('giftSearch').value.trim().toLocaleLowerCase('ru'),list=$('giftSelect');list.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Выберите аромат';list.append(blank);for(const p of products.filter(p=>!isGiftPackaging(p)&&p.is_active!==false&&p.name.toLocaleLowerCase('ru').includes(q)).slice(0,100)){const o=document.createElement('option');o.value=String(p.id);o.textContent=p.name;list.append(o)}$('giftConfirm').disabled=true}
+function perfumeSearch(p,q,extra=''){const norm=s=>String(s??'').toLocaleLowerCase('ru').replace(/ё/g,'е').normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();const hay=norm([p.name,p.name_ru,p.search_aliases,p.brand,p.filterMeta?.brand,extra].filter(Boolean).join(' '));const compact=hay.replace(/ /g,'');return norm(q).split(' ').every(t=>hay.includes(t))||compact.includes(norm(q).replace(/ /g,''));}
+function drawGiftChoices(){const q=$('giftSearch').value.trim().toLocaleLowerCase('ru'),list=$('giftSelect');list.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Выберите аромат';list.append(blank);for(const p of products.filter(p=>!isGiftPackaging(p)&&p.is_active!==false&&perfumeSearch(p,q)).slice(0,100)){const o=document.createElement('option');o.value=String(p.id);o.textContent=p.name;list.append(o)}$('giftConfirm').disabled=true}
 function refreshSamplePromo(){const code=checkoutPromo;resetCheckoutPromo();if(code){$('promoCode').value=code;applyCheckoutPromo()}}
 function chooseGift(){if(!giftEligible()||promoSubmitting||promoChecking)return;const p=products.find(x=>String(x.id)===$('giftSelect').value&&!isGiftPackaging(x));if(!p)return;if(setOrder){setGift=p}else{if(basketItems().length>=100){v2Toast('В заказе может быть не более 100 позиций');return}sampleCart[p.id]=sampleQty(p)+1;countBasket();logWeek('add',[p])} $('giftPicker').hidden=true;refreshSamplePromo();render();haptic('light')}
 
@@ -2066,7 +2067,7 @@ function render(){
     if(activeCategory===favoriteCategory&&(isGiftPackaging(p)||!favorites.has(String(p.id))))return false;
     const meta=p.filterMeta||normalizeFilterMeta({});
     const searchable=(p.name+' '+p.category+' '+(p.description||'')+' '+meta.brand+' '+meta.gender+' '+meta.family+' '+(meta.notes||[]).join(' ')).toLocaleLowerCase('ru');
-    const textMatch=!query||searchable.includes(query);
+    const textMatch=perfumeSearch(p,query,searchable);
     const notesMatch=notePicker.matches(meta.notes||[]);
     return (activeCategory==='Все'||activeCategory===favoriteCategory||activeCategory===hitCategory||p.category===activeCategory)&&textMatch&&(!gender||meta.gender===gender)&&(!family||meta.family===family)&&(!brand||meta.brand===brand)&&notesMatch;
   });
@@ -2240,7 +2241,7 @@ function scDraw(){
  const selected=$('scSelected');selected.replaceChildren();
  for(const id of scDraft){const b=document.createElement('button');b.type='button';b.textContent=existing.get(id).name+' ×';b.setAttribute('aria-label','Убрать '+existing.get(id).name);b.onclick=()=>{scDraft.delete(id);scChanged()};selected.append(b)}
  const list=$('scList');list.replaceChildren();
- const matching=available.filter(p=>(p.name+' '+(p.filterMeta?.brand||'')).toLocaleLowerCase('ru').includes(query)).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+ const matching=available.filter(p=>perfumeSearch(p,query)).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
  if(!matching.length){const p=document.createElement('p');p.textContent='Ароматы не найдены';list.append(p)}
  for(const p of matching){
   const id=String(p.id),label=document.createElement('label');
