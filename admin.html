@@ -138,26 +138,41 @@ body:has(#bnDialog[open]){overflow:hidden}
  #bnPanel form :is(input:not([type=checkbox]),select){font-size:16px}
 }
 </style>
-<style id="admin-horizontal-navigation-v1">
+<style id="admin-horizontal-navigation-v2">
 #dashboard [hidden]{display:none!important}
-.admin-navigation{margin-bottom:20px;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
-#adminSections{display:flex;align-items:stretch;gap:3px;overflow-x:auto;padding:7px;scrollbar-width:thin;white-space:nowrap}
-#adminSections button{flex:1 0 auto;background:transparent;border:0;border-radius:9px;padding:13px 15px;font-size:12px;font-weight:750;color:var(--muted);white-space:nowrap}
-#adminSections button[aria-pressed=true]{background:var(--ink);color:#fff3dc}
-#adminSections button:focus-visible,#adminStores button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.admin-navigation{margin-bottom:20px;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;box-shadow:0 6px 24px #211b1108}
+#adminWorkspaces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px;background:#f8f6f2}
+#adminWorkspaces button{display:flex;align-items:center;text-align:left;gap:12px;min-width:0;min-height:76px;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+#adminWorkspaces button svg{width:26px;height:26px;flex:none;color:var(--gold)}
+#adminWorkspaces button strong,#adminWorkspaces button small{display:block;overflow-wrap:anywhere}
+#adminWorkspaces button strong{font-size:14px;font-weight:800;line-height:1.35}
+#adminWorkspaces button small{font-size:11px;color:var(--muted);margin-top:5px;line-height:1.4}
+#adminWorkspaces button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff3dc}
+#adminWorkspaces button[aria-pressed=true] small{color:#d9cdb9}
+#adminWorkspaces button:focus-visible,#adminSections button:focus-visible,#adminStores button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .admin-store-row{border-top:1px solid var(--line);padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-#adminStores{display:flex;gap:5px;padding:4px;background:#f3efe9;border-radius:10px;max-width:100%}
-#adminStores button{border:0;border-radius:7px;background:transparent;padding:10px 14px;font-size:12px;font-weight:750;color:var(--muted)}
+.admin-store-choice{display:flex;align-items:center;gap:12px;max-width:100%;flex-wrap:wrap}
+.admin-store-choice>span{font-size:10px;letter-spacing:.08em;font-weight:800;color:var(--muted)}
+#adminStores{display:flex;gap:4px;padding:4px;background:#f3efe9;border-radius:10px;max-width:100%}
+#adminStores button{border:0;border-radius:7px;background:transparent;padding:10px 14px;min-height:39px;font-size:12px;font-weight:750;color:var(--muted)}
 #adminStores button[aria-pressed=true]{background:#e8d9bf;color:#765627}
 #adminStores button:disabled{opacity:.6;cursor:default}
 #adminScope{font-size:11px;color:var(--muted)}
+#adminSections{display:flex;align-items:stretch;gap:14px;overflow-x:auto;padding:12px 14px;border-top:1px solid var(--line);scrollbar-width:thin}
+.admin-nav-group{flex:0 0 auto;min-width:0}
+.admin-nav-group+.admin-nav-group{border-left:1px solid var(--line);padding-left:14px}
+.admin-nav-group>span{display:block;font-size:10px;font-weight:800;letter-spacing:.04em;color:var(--muted);margin:0 0 6px 5px}
+.admin-nav-group>div{display:flex;gap:4px}
+#adminSections button{background:transparent;border:1px solid transparent;border-radius:8px;min-height:40px;padding:9px 12px;font-size:12px;font-weight:750;color:var(--muted);white-space:nowrap}
+#adminSections button[aria-pressed=true]{background:#f5eee2;border-color:#e2d3b9;color:#654820}
 #dashboard #insights,#dashboard #bnPanel{margin-top:0}
 #dashboard #insights>summary,#dashboard #bnPanel>summary,#dashboard #bnPanel .bnSwitch{display:none!important}
 #dashboard #bnPanel>.bnBody{padding-top:18px}
 #dashboard #insights .scroll{max-height:min(70vh,680px)}
 #adminBots{padding:20px}
 #adminBots h2{margin:0 0 10px;font-size:20px}
-@media(max-width:600px){#adminSections button{padding:12px 13px}#adminStores button{font-size:11px;padding:9px 10px}.admin-store-row{padding:10px}#adminScope{flex-basis:100%}}
+
+@media(max-width:600px){.page{width:calc(100% - 20px)}#adminWorkspaces{gap:5px;padding:7px}#adminWorkspaces button{gap:6px;min-height:69px;padding:10px 8px}#adminWorkspaces button svg{width:20px;height:20px}#adminWorkspaces button strong{font-size:12px}#adminWorkspaces button small{font-size:10px}#adminStores button{font-size:11px;padding:9px 10px}.admin-store-row{padding:10px}.admin-store-choice{gap:7px}#adminScope{flex-basis:100%}#adminSections{gap:9px;padding:10px}.admin-nav-group+.admin-nav-group{padding-left:9px}#adminSections button{padding:9px 10px}}
 </style>
 </head>
 <body>
@@ -167,10 +182,17 @@ body:has(#bnDialog[open]){overflow:hidden}
 <form id="loginForm"><div class="field"><label for="mail">Электронная почта</label><input id="mail" type="email" autocomplete="username" required></div><div class="field"><label for="pass">Пароль</label><input id="pass" type="password" autocomplete="current-password" required></div><button class="btn primary" id="loginBtn" style="width:100%">Войти</button></form><div class="notice" id="loginNotice"></div></section>
 <section id="dashboard" class="hidden">
 <div class="admin-navigation">
-  <nav id="adminSections" aria-label="Разделы панели управления">
-    <button type="button" data-admin-section="overview" aria-pressed="true">Обзор</button><button type="button" data-admin-section="pos" aria-pressed="false">Касса</button><button type="button" data-admin-section="clients" aria-pressed="false">Клиенты</button><button type="button" data-admin-section="orders" aria-pressed="false">Заказы</button><button type="button" data-admin-section="mail" aria-pressed="false">Рассылки</button><button type="button" data-admin-section="catalog" aria-pressed="false">Каталог</button><button type="button" data-admin-section="banners" aria-pressed="false">Баннеры</button><button type="button" data-admin-section="week" aria-pressed="false">Топ-3</button><button type="button" data-admin-section="bots" aria-pressed="false">Боты</button>
+  <div id="adminWorkspaces" role="group" aria-label="Рабочая область">
+    <button type="button" data-admin-workspace="store" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l2-5h14l2 5M3 9v2a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0V9M5 14v7h14v-7M9 21v-6h6v6"/></svg><span><strong>Управление магазином</strong><small>Витрина, клиенты и заказы</small></span></button>
+    <button type="button" data-admin-workspace="pos" data-admin-section="pos" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h1m6 0h1m-8 4h1m6 0h1"/></svg><span><strong>Касса и учёт</strong><small>Продажи, склад и финансы</small></span></button>
+  </div>
+  <div class="admin-store-row"><div class="admin-store-choice"><span>МАГАЗИН</span><div id="adminStores" role="group" aria-label="Магазин"><button type="button" data-store="gagarin" aria-pressed="true">GAGARIN</button><button type="button" data-store="minina" aria-pressed="false">Perfume by Minina</button></div></div><span id="adminScope">Данные выбранного магазина</span></div>
+  <nav id="adminSections" aria-label="Управление магазином">
+    <div class="admin-nav-group"><span>Главное</span><div><button type="button" data-admin-section="overview" aria-pressed="true">Обзор</button><button type="button" data-admin-section="orders" aria-pressed="false">Заказы</button></div></div>
+    <div class="admin-nav-group"><span>Витрина</span><div><button type="button" data-admin-section="catalog" aria-pressed="false">Каталог</button><button type="button" data-admin-section="week" aria-pressed="false">Топ-3</button><button type="button" data-admin-section="banners" aria-pressed="false">Баннеры</button></div></div>
+    <div class="admin-nav-group"><span>Клиенты и маркетинг</span><div><button type="button" data-admin-section="clients" aria-pressed="false">Клиенты</button><button type="button" data-admin-section="mail" aria-pressed="false">Рассылки</button></div></div>
+    <div class="admin-nav-group"><span>Настройки</span><div><button type="button" data-admin-section="bots" aria-pressed="false">Боты</button></div></div>
   </nav>
-  <div class="admin-store-row"><div id="adminStores" role="group" aria-label="Магазин"><button type="button" data-store="gagarin" aria-pressed="true">GAGARIN</button><button type="button" data-store="minina" aria-pressed="false">Perfume by Minina</button></div><span id="adminScope">Данные выбранного магазина</span></div>
 </div>
 <details id="bnPanel" hidden>
  <summary><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="1.55"/><path d="M2 17l5-4 4 3 5-6 6 6"/></svg>Баннеры <small>Два магазина</small></summary>
@@ -409,7 +431,7 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./supabase-config.js?v=3"></script>
 <script src="./assets/banner-admin-v1.js?v=2" defer></script>
 <script src="./assets/pos-excel-v1.js?v=3"></script>
-<script src="./assets/pos-admin-v1.js?v=21"></script>
+<script src="./assets/pos-admin-v1.js?v=22"></script>
 <script>
 (function(){
 'use strict';
@@ -1087,11 +1109,11 @@ setInterval(autoCRM,2000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
 window.addEventListener('focus',()=>{if(root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
 function wipe(){ccClose(true);clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all';$('crmStatusFilter').value='all'}
-let activeSection='overview',switchingStore=false;
+let activeSection='overview',lastStoreSection='overview',switchingStore=false;
 const pos=window.createPerfumePOS?.({root:$('adminPOS'),db,products:()=>products,image:url,orders:source=>api('dashboard',{},source),savePayment:posSaveOrderPayment,saveDelivery:posSaveOrderDelivery,changeOrderState:posChangeOrderState,statuses});
 document.addEventListener('admin:catalog',()=>pos?.updateCatalog());
 const crmSections=['overview','clients','orders','mail'];
-const navButtons=[...$('adminSections').querySelectorAll('[data-admin-section]')],storeButtons=[...$('adminStores').querySelectorAll('[data-store]')];
+const navButtons=[...document.querySelectorAll('.admin-navigation [data-admin-section]')],workspaceButtons=[...$('adminWorkspaces').querySelectorAll('[data-admin-workspace]')],storeButtons=[...$('adminStores').querySelectorAll('[data-store]')];
 function adminScope(){
  const shared=activeSection==='catalog'||activeSection==='week';
  $('adminScope').textContent=shared?'Общий раздел обоих магазинов':'Выбранный магазин: '+shops[shop];
@@ -1101,6 +1123,9 @@ function adminScope(){
 function selectSection(next){
  if(switchingStore||pos?.isBusy()||!navButtons.some(b=>b.dataset.adminSection===next))return;
  activeSection=next;
+ if(next!=='pos')lastStoreSection=next;
+ $('adminSections').hidden=next==='pos';
+ for(const btn of workspaceButtons)btn.setAttribute('aria-pressed',String(btn.dataset.adminWorkspace===(next==='pos'?'pos':'store')));
  for(const btn of navButtons)btn.setAttribute('aria-pressed',String(btn.dataset.adminSection===next));
  const index=crmSections.indexOf(next),isCRM=index>=0,wasOpen=root.open;
  root.hidden=!isCRM;root.open=isCRM;
@@ -1120,6 +1145,7 @@ function selectSection(next){
 }
 root.ontoggle=()=>{if(!root.open)clearView();else if(!$('dashboard').classList.contains('hidden')&&!crmLoading&&!crm&&!stats.length)loadCRM()};
 for(const btn of navButtons)btn.onclick=()=>selectSection(btn.dataset.adminSection);
+for(const btn of workspaceButtons)if(btn.dataset.adminWorkspace==='store')btn.onclick=()=>selectSection(lastStoreSection);
 for(const btn of storeButtons)btn.onclick=async()=>{
  const next=btn.dataset.store;
  if(switchingStore||busy||crmWrites||pos?.isBusy()||next===shop)return;
@@ -1155,7 +1181,7 @@ $('sendCRM').onclick=async()=>{
  $('newsletter').value='';$('mailImg').value='';alert('В очереди '+count);await loadCRM(true,true);
  }catch(e){alert(e.message)}finally{busy=false;refreshTarget()}
 };
-db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN){root.open=false;pos?.reset();$('adminPOS').hidden=true;wipe();shop='gagarin';activeSection='overview';storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)))}});
+db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN){root.open=false;pos?.reset();$('adminPOS').hidden=true;wipe();shop='gagarin';activeSection='overview';lastStoreSection='overview';storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)))}});
 })();
 
 el('mininaBotInspect').onclick=async()=>{const b=el('mininaBotInspect'),o=el('mininaBotResult');b.disabled=true;o.textContent='Проверяем…';try{const {data,error}=await db.functions.invoke('minina-bot-admin',{body:{action:'inspect'}});if(error)throw error;if(data.error)throw Error(data.error);o.textContent='Подключён: @'+data.bot.username+'\nWebhook: '+(data.webhook.configured?data.webhook.host:'не настроен')+'\nОписание: '+(data.description.description||'—')+'\nКраткое описание: '+(data.shortDescription.short_description||'—')+'\nКнопка: '+JSON.stringify(data.menu)+'\nКоманды: '+JSON.stringify(data.commands);}catch(e){o.textContent='Ошибка подключения: '+e.message;}finally{b.disabled=false;}};
