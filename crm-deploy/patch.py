@@ -73,13 +73,73 @@ def quote(data,catalog,shop,check_amount=True):
         src,n=re.subn(pattern,r'\1,"sampleGiftV1"\2',src,count=1)
         assert n==1,'Missing request schema '+action
     src=src.replace('("items","method","set","box","bottle","promo")','("items","method","set","box","bottle","promo","sampleGiftV1")')
+if 'def _quote_before_gift_v2(' not in src:
+    tree=ast.parse(src)
+    q=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='quote')
+    old=ast.get_source_segment(src,q)
+    new=r'''
+def quote(data,catalog,shop,check_amount=True):
+    if data.get("sampleGiftV2") is not True:
+        return _quote_before_gift_v2(data,catalog,shop,check_amount)
+    from decimal import Decimal
+    if data.get("sampleGiftV1") is True:
+        raise Bad(400,"Conflicting gift modes")
+    items=data.get("items")
+    if not isinstance(items,list) or not 1<=len(items)<=101:
+        raise Bad(400,"Invalid items")
+    normal=[]
+    gifts=[]
+    for item in items:
+        if not isinstance(item,dict) or set(item)!={"id","qty"} or type(item["id"]) not in (str,int) or type(item["qty"]) is not int:
+            raise Bad(400,"Invalid item")
+        p=catalog.get(str(item["id"]))
+        if p is None:
+            raise Bad(400,"Invalid product")
+        pack=(p.get("category") or "").strip().casefold()=="подарочная упаковка"
+        (gifts if not pack and item["qty"]==5 else normal).append(item)
+    if len(gifts)>1 or len(normal)>100:
+        raise Bad(400,"Only one gift allowed")
+    total,detail=_quote_before_gift_v2(dict(data,items=normal),catalog,shop,False)
+    if gifts:
+        if data.get("set") is True:
+            main=total
+        else:
+            volume=sum(i["qty"] for i in normal if (catalog[str(i["id"])].get("category") or "").strip().casefold()!="подарочная упаковка")
+            main=Decimal(0)
+            for i in normal:
+                p=catalog[str(i["id"])]
+                if i["qty"]==3 or (p.get("category") or "").strip().casefold()=="подарочная упаковка":
+                    continue
+                price=Decimal(str(p["price_per_ml"]))
+                rate=Decimal(100) if sale_flag(p) or (volume>=100 and price==150) else min(price,Decimal(100)) if data.get("promo") else price
+                main+=i["qty"]*rate
+        if main<4500:
+            if check_amount:
+                raise Bad(400,"Подарок доступен при заказе от 4 500 ₽")
+        else:
+            p=catalog[str(gifts[0]["id"])]
+            detail+=f", {p['name']}: 5 ml (комплимент, подарок, 0 ₽)"
+    amount=data.get("amount")
+    if check_amount and (type(amount) not in (int,float) or not Decimal(str(amount)).is_finite() or Decimal(str(amount))!=total):
+        raise Bad(409,"Catalog price mismatch")
+    return total,detail
+'''
+    src=src.replace(old,old.replace('def quote(','def _quote_before_gift_v2(',1)+'\n\n'+new,1)
+    import re
+    src,n=re.subn(r'("sampleGiftV1"\s*:\s*True)',r'\1,"sampleGiftV2":True',src,count=1)
+    assert n==1,'CRM gift capability not found'
+    for action in ('order','promo_quote'):
+        pattern=r'("'+action+r'"\s*:\s*\{[^\n{}]*)(\})'
+        src,n=re.subn(pattern,r'\1,"sampleGiftV2"\2',src,count=1)
+        assert n==1,'Missing request schema '+action
+    src=src.replace('("items","method","set","box","bottle","promo","sampleGiftV1")','("items","method","set","box","bottle","promo","sampleGiftV1","sampleGiftV2")')
 compile(src,'orders.py','exec')
 from decimal import Decimal
 class Bad(Exception):
     pass
 ns=dict(Decimal=Decimal,Bad=Bad,PROMOS={'gagarin':('TEST',)},sale_flag=lambda p: p.get('sale',False))
 tree=ast.parse(src)
-funcs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('_quote_before_samples_v1','_quote_before_gift_v1','quote')]
+funcs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('_quote_before_samples_v1','_quote_before_gift_v1','_quote_before_gift_v2','quote')]
 exec(compile(ast.Module(body=funcs,type_ignores=[]),'quote-test','exec'),ns)
 catalog={'a':{'name':'A','price_per_ml':150},'b':{'name':'B','price_per_ml':100},'c':{'name':'C','price_per_ml':200},'p':{'name':'P','price_per_ml':1000,'category':'Подарочная упаковка'}}
 def test(items,total,promo=None,flag=True,**kw):
@@ -98,5 +158,21 @@ for items,total in [([('a',3)],0),([('a',20),('p',2),('a',3)],5000),([('a',30),(
     try:test(items,total)
     except Bad:pass
     else:raise AssertionError('Sample threshold/amount bypass')
+def test_v2(items,total,promo=None,check_amount=True,**kw):
+    d=dict(items=[dict(id=k,qty=q) for k,q in items],method='pickup',set=False,amount=total,sampleGiftV2=True)
+    d.update(kw)
+    if promo:d['promo']=promo
+    return ns['quote'](d,catalog,'gagarin',check_amount)
+assert test_v2([('a',30),('a',5)],4500)[0]==4500
+assert '5 ml (комплимент' in test_v2([('a',30),('a',5)],4500)[1]
+assert test_v2([('a',30),('a',3),('a',5)],4950)[0]==4950
+assert test_v2([('a',100),('c',5)],10000)[0]==10000
+assert test_v2([('a',30),('c',5)],3000,'TEST',False)[0]==3000
+assert test_v2([('a',10),('a',10),('b',10),('c',5)],4900,set=True,box='Красный',bottle='Белый')[0]==4900
+for items,total in [([('a',20),('a',5)],3000),([('a',30),('a',5),('c',5)],4500),([('a',20),('p',2),('a',5)],5000),([('a',30),('a',3),('a',5)],4500),([('a',90),('a',3),('a',5)],9300)]:
+    try:test_v2(items,total)
+    except Bad:pass
+    else:raise AssertionError('Gift V2 validation bypass')
+print('Gift 5 ml quote tests passed',file=sys.stderr)
 print('Gift quote tests passed',file=sys.stderr)
 sys.stdout.write(src) if sys.argv[2]=="/dev/stdout" else Path(sys.argv[2]).write_text(src)
