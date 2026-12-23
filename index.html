@@ -654,6 +654,25 @@ body,body.cart-progress-visible{padding-bottom:calc(var(--v2-nav-height,76px) + 
  #pcConsentDialog .pc-actions button{min-height:44px}
 }
 </style>
+<style id="pc-points-v3">
+#pcDialog.pc-points-view .pc-tabs,#pcDialog.pc-points-view .pc-service,#pcDialog.pc-points-view .pc-intro,#pcDialog.pc-points-view .pc-foot{display:none!important}
+#pcDialog .pc-pickup-form[hidden],#pcDialog .pc-point-add[hidden],#pcCheckoutPointsLabel[hidden],#pcManualOzon[hidden]{display:none!important}
+#pcDialog .pc-point-add{width:100%;min-height:46px;color:var(--gold-dark);border:1px dashed var(--gold);background:var(--card);font-size:14px}
+#pcDialog .pc-point-form-title{font-size:14px}
+#pcDialog .pc-point-head strong{font-size:15px}
+#pcDialog .pc-pickup-card .pc-order-copy{font-size:14px}
+#pcCheckoutPointsLabel{border:0;padding:0;margin:0 0 12px;min-width:0}
+#pcCheckoutPointsLabel legend{font-size:12px;font-weight:750;margin:0 0 8px;padding:0;color:var(--ink)}
+#pcCheckoutPoints{display:grid;gap:8px;width:100%;border:0;padding:0;background:transparent}
+.pc-point-choice{display:flex;align-items:center;gap:12px;min-height:56px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.pc-point-choice:has(input:checked){border-color:var(--gold-dark);background:var(--paper)}
+.pc-point-choice input{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;border:1.5px solid var(--gold);border-radius:50%;margin:0;background:var(--card)}
+.pc-point-choice input:checked{background:var(--gold-dark) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12 4 4 8-8'/%3E%3C/svg%3E") center/18px no-repeat;border-color:var(--gold-dark)}
+.pc-point-choice input:focus-visible{outline:2px solid var(--gold-dark);outline-offset:3px}
+.pc-point-choice-copy{display:grid;gap:4px;min-width:0}
+.pc-point-choice-copy strong{font-size:13px;font-weight:750}
+.pc-point-choice-copy small{font-size:12px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+</style>
 </head>
 <body class="v2-home">
 <header class="store-banner-wrap" data-banner-slot="hero">
@@ -920,14 +939,14 @@ body,body.cart-progress-visible{padding-bottom:calc(var(--v2-nav-height,76px) + 
       </fieldset>
       <div class="ozon-fields" id="ozonFields" hidden>
         <div class="checkout-label">Данные для доставки</div>
-        <label class="checkout-field" id="pcCheckoutPointsLabel" hidden>Сохранённые ПВЗ<select id="pcCheckoutPoints"></select></label>
+        <fieldset id="pcCheckoutPointsLabel" hidden><legend>Выберите ПВЗ для доставки</legend><div id="pcCheckoutPoints"></div></fieldset><div id="pcManualOzon" hidden>
         <label class="checkout-field">Город
           <input id="ozonCity" name="ozonCity" type="text" autocomplete="address-level2" placeholder="Например, Москва">
         </label>
         <label class="checkout-field">Адрес ПВЗ Ozon
           <textarea id="ozonAddress" name="ozonAddress" rows="2" placeholder="Улица, дом или полный адрес пункта выдачи"></textarea>
         </label>
-        <label class="pc-save-point"><input type="checkbox" id="pcRememberPoint"> Сохранить город, ПВЗ и телефон как основные на этом устройстве</label>
+        <label class="pc-save-point"><input type="checkbox" id="pcRememberPoint"> Сохранить этот ПВЗ на устройстве</label></div>
       </div>
       <label class="checkout-field">Контактный телефон *
         <input id="ozonPhone" name="ozonPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="18" placeholder="+7 (999) 123-45-67" required>
@@ -991,6 +1010,7 @@ function pcUseStatus(data){
   pcSubscribed=data.sub===true;
   pcUpdateEntry();
   if(typeof inboxRefresh==='function')inboxRefresh();
+  if($('checkoutOverlay').classList.contains('open')&&!pcCheckoutPhoneEdited&&pcProfile?.phone){$('ozonPhone').value=pcPreferredPhone();$('ozonPhone').setCustomValidity('');}
 }
 let pcPendingConsent='',pcSetupTask=null;
 function pcEnsureReady(){
@@ -1263,36 +1283,77 @@ function pcSavePoint(city,address,phone='',editingId=null){
   if(!pcWrite(pcPointsKey,next)){alert('Не удалось сохранить ПВЗ в браузере.');return false}
   pcPoints=next;return true;
 }
+function pcPreferredPhone(fallback=''){
+  const value=pcProfile?.phone||fallback||'';
+  return value?formatRussianPhone(value):'';
+}
 function pcDrawPoints(list){
-  list.append(pcMake('p','pc-small','Основной ПВЗ, город и телефон автоматически подставляются при выборе доставки Ozon. Данные сохраняются только на этом устройстве по вашему выбору. Телефон можно не указывать.'));
+  list.append(pcMake('p','pc-small','Выберите сохранённый ПВЗ при оформлении заказа. Адреса хранятся на этом устройстве.'));
+  const form=pcMake('form','pc-pickup-form');form.hidden=true;
+  const heading=pcMake('strong','pc-point-form-title','Добавить ПВЗ');
+  const cityLabel=pcMake('label','','Город'),city=pcMake('input');city.type='text';city.maxLength=100;city.placeholder='Например, Москва';city.autocomplete='address-level2';city.required=true;cityLabel.append(city);
+  const addressLabel=pcMake('label','','Адрес ПВЗ Ozon'),address=pcMake('textarea');address.maxLength=250;address.rows=2;address.placeholder='Улица, дом';address.required=true;addressLabel.append(address);
+  const phoneLabel=pcMake('label','','Телефон получателя (необязательно)'),phone=pcMake('input');phone.type='tel';phone.inputMode='tel';phone.maxLength=18;phone.autocomplete='tel';phone.placeholder='+7 (999) 123-45-67';phoneLabel.append(phone);
+  phone.addEventListener('input',()=>{phone.value=phone.value?formatRussianPhone(phone.value):''});
+  let editingId=null;
+  const add=pcButton('+ Добавить ПВЗ',()=>openForm(),true);add.classList.add('pc-point-add');
+  const save=pcMake('button','pc-action','Сохранить ПВЗ');save.type='submit';
+  const cancel=pcButton('Отмена',()=>{form.hidden=true;add.hidden=false;editingId=null;add.focus()},true);
+  function openForm(p=null){
+    if(!p&&pcPoints.length>=5){alert('Можно сохранить до пяти ПВЗ. Удалите один из старых.');return}
+    editingId=p?.id||null;
+    heading.textContent=p?'Изменить ПВЗ':'Добавить ПВЗ';
+    city.value=p?.city||'';address.value=p?.address||'';
+    phone.value=p?.phone?formatRussianPhone(p.phone):pcPreferredPhone(pcPoints.find(x=>x.phone)?.phone);
+    save.textContent=p?'Сохранить изменения':'Сохранить ПВЗ';
+    form.hidden=false;add.hidden=true;
+    form.scrollIntoView({block:'nearest'});
+  }
+  form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;if(pcSavePoint(city.value,address.value,phone.value,editingId))pcDraw()});
+  const actions=pcMake('div','pc-actions');actions.append(cancel,save);form.append(heading,cityLabel,addressLabel,phoneLabel,actions);
   for(const [i,p] of pcPoints.entries()){
     const card=pcMake('article','pc-pickup-card'),head=pcMake('div','pc-point-head');
     head.append(pcMake('strong','',p.city));if(i===0)head.append(pcMake('span','pc-primary-label','Основной'));
     const buttons=pcMake('div','pc-actions');
     if(i>0)buttons.append(pcButton('Сделать основным',()=>{const next=[p,...pcPoints.filter(x=>x.id!==p.id)];if(pcWrite(pcPointsKey,next)){pcPoints=next;pcDraw()}},true));
-    buttons.append(pcButton('Изменить',()=>{city.value=p.city;address.value=p.address;phone.value=p.phone||'';editingId=p.id;save.textContent='Сохранить изменения';form.scrollIntoView({block:'nearest'});city.focus()},true));
-    buttons.append(pcButton('Удалить',()=>{const next=pcPoints.filter(x=>x.id!==p.id);if(pcWrite(pcPointsKey,next)){pcPoints=next;pcDraw()}},true));
+    buttons.append(pcButton('Изменить',()=>openForm(p),true));
+    buttons.append(pcButton('Удалить',()=>{if(!confirm('Удалить сохранённый ПВЗ?'))return;const next=pcPoints.filter(x=>x.id!==p.id);if(pcWrite(pcPointsKey,next)){pcPoints=next;pcDraw()}},true));
     card.append(head,pcMake('div','pc-order-copy',p.address));if(p.phone)card.append(pcMake('div','pc-small',p.phone));card.append(buttons);list.append(card);
   }
-  const form=pcMake('div','pc-pickup-form');
-  const cityLabel=pcMake('label','','Город'),city=pcMake('input');city.type='text';city.maxLength=100;city.placeholder='Например, Москва';cityLabel.append(city);
-  const addressLabel=pcMake('label','','Адрес ПВЗ Ozon'),address=pcMake('textarea');address.maxLength=250;address.rows=2;address.placeholder='Улица, дом';addressLabel.append(address);
-  const phoneLabel=pcMake('label','','Телефон получателя (необязательно)'),phone=pcMake('input');phone.type='tel';phone.inputMode='tel';phone.maxLength=18;phone.autocomplete='tel';phone.placeholder='+7 (999) 123-45-67';phoneLabel.append(phone);
-  let editingId=null;
-  const save=pcButton('Сохранить как основной ПВЗ',()=>{if(pcSavePoint(city.value,address.value,phone.value,editingId))pcDraw()});
-  form.append(cityLabel,addressLabel,phoneLabel,save);
-  list.append(form);
+  if(!pcPoints.length)list.append(pcMake('div','pc-empty','Пока нет сохранённых ПВЗ.'));
+  list.append(add,form);
 }
+let pcCheckoutPhoneEdited=false;
 function pcCheckoutOptions(){
-  const sel=$('pcCheckoutPoints');sel.replaceChildren();
-  const blank=pcMake('option','','Другой адрес');blank.value='';sel.append(blank);
-  for(const p of pcPoints){const op=pcMake('option','',p.city+' · '+p.address);op.value=p.id;sel.append(op)}
-  $('pcCheckoutPointsLabel').hidden=!pcPoints.length;sel.value=pcPoints[0]?.id||'';
+  const group=$('pcCheckoutPoints');group.replaceChildren();
+  const addChoice=(value,title,subtitle,checked)=>{
+    const label=pcMake('label','pc-point-choice'),radio=pcMake('input');radio.type='radio';radio.name='savedOzonPoint';radio.value=value;radio.checked=checked;
+    const copy=pcMake('span','pc-point-choice-copy');copy.append(pcMake('strong','',title));if(subtitle)copy.append(pcMake('small','',subtitle));
+    label.append(radio,copy);group.append(label);
+  };
+  for(const [i,p] of pcPoints.entries())addChoice(p.id,p.city+(i===0?' · Основной':''),p.address,pcPoints.length===1);
+  addChoice('__new__','+ Другой ПВЗ','Указать новый адрес',!pcPoints.length);
+  $('pcCheckoutPointsLabel').hidden=!pcPoints.length;
+  $('ozonCity').value='';$('ozonAddress').value='';$('pcRememberPoint').checked=false;
 }
 function pcFillOzon(force=false){
-  const p=pcPoints.find(x=>x.id===$('pcCheckoutPoints').value);
-  if(p&&(force||(!$('ozonCity').value.trim()&&!$('ozonAddress').value.trim()))){$('ozonCity').value=p.city;$('ozonAddress').value=p.address;if(p.phone&&(force||!$('ozonPhone').value.trim()))$('ozonPhone').value=p.phone;$('ozonPhone').setCustomValidity('')}
-  else if(force&&!p){$('ozonCity').value='';$('ozonAddress').value='';$('ozonPhone').setCustomValidity('')}
+  const isOzon=document.querySelector('input[name="deliveryMethod"]:checked')?.value==='ozon';
+  const radios=[...$('pcCheckoutPoints').querySelectorAll('input[type="radio"]')];
+  for(const radio of radios){radio.disabled=!isOzon;radio.required=isOzon&&pcPoints.length>0}
+  const choice=radios.find(r=>r.checked)?.value;
+  const point=pcPoints.find(p=>p.id===choice);
+  const manual=isOzon&&(!pcPoints.length||choice==='__new__');
+  $('pcManualOzon').hidden=!manual;
+  $('ozonCity').required=manual;$('ozonAddress').required=manual;
+  $('pcRememberPoint').disabled=!manual;
+  if(!manual)$('pcRememberPoint').checked=false;
+  if(!isOzon)return;
+  if(point){$('ozonCity').value=point.city;$('ozonAddress').value=point.address;}
+  else if(force){$('ozonCity').value='';$('ozonAddress').value='';}
+  if(!pcCheckoutPhoneEdited){
+    $('ozonPhone').value=pcPreferredPhone(point?.phone||(!pcPoints.length?'':pcPoints.find(p=>p.phone)?.phone));
+    $('ozonPhone').setCustomValidity('');
+  }
 }
 
 
@@ -1331,6 +1392,7 @@ function pcDraw(){
   $('pcOrdersTab').setAttribute('aria-pressed',String(pcTab==='orders'));
   $('pcPointsTab').setAttribute('aria-pressed',String(pcTab==='points'));
   $('pcPanelHeading').hidden=pcTab!=='points';
+  $('pcDialog').classList.toggle('pc-points-view',pcTab==='points');
   if(pcTab!=='points')pcLastPrimaryTab=pcTab;
   $('pcFavCount').textContent=String(pcProducts('favorites').length);
   $('pcRecentCount').textContent=String(pcProducts('recent').length);
@@ -2441,10 +2503,8 @@ function updateDeliveryFields(){
   const isOzon=method==='ozon';
   $('ozonFields').hidden=!isOzon;
   $('pickupNote').hidden=method!=='pickup';
-  $('ozonCity').required=isOzon;
-  $('ozonAddress').required=isOzon;
   $('ozonPhone').required=true;
-  if(isOzon)pcFillOzon();
+  pcFillOzon();
   $('checkoutError').hidden=true;
 }
 function formatRussianPhone(value){
@@ -2464,6 +2524,7 @@ function formatRussianPhone(value){
 }
 $('ozonPhone').addEventListener('input',()=>{
   const input=$('ozonPhone');
+  pcCheckoutPhoneEdited=true;
   input.value=formatRussianPhone(input.value);
   input.setCustomValidity('');
 });
@@ -2534,8 +2595,9 @@ function openCheckout(order=null){
   $('setDetails').textContent=order?order.details:'';
   $('checkoutForm').reset();
   resetCheckoutPromo();
+  pcCheckoutPhoneEdited=false;
   pcCheckoutOptions();
-  $('ozonPhone').value=pcProfile?.phone?formatRussianPhone(pcProfile.phone):(pcPoints.find(p=>p.phone)?.phone||'');
+  $('ozonPhone').value=pcPreferredPhone(pcPoints.find(p=>p.phone)?.phone);
   $('ozonPhone').setCustomValidity('');
   updateDeliveryFields();
   $('checkoutOverlay').classList.add('open');
@@ -2564,6 +2626,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
   const form=$('checkoutForm');
   const method=new FormData(form).get('deliveryMethod');
   if(!method){$('checkoutError').textContent='Выберите способ получения заказа.';$('checkoutError').hidden=false;return}
+  if(method==='ozon'&&pcPoints.length&&!$('pcCheckoutPoints').querySelector('input:checked')){$('checkoutError').textContent='Выберите ПВЗ для доставки.';$('checkoutError').hidden=false;return;}
   if(!form.reportValidity())return;
   const ml=setOrder?30:totalMl();
   const hasItems=setOrder||products.some(p=>(cart[p.id]||0)>0);
@@ -2625,7 +2688,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
   if(comment){
     message+='\n💬 Комментарий к заказу:\n'+comment+'\n';
   }
-  if(method==='ozon'&&$('pcRememberPoint').checked)pcSavePoint(city,address,phone);
+  if(method==='ozon'&&!$('pcManualOzon').hidden&&$('pcRememberPoint').checked){if(!pcSavePoint(city,address,phone))return;}
   promoSubmitting=true;
   const submit=form.querySelector('button[type="submit"]');
   submit.disabled=true;submit.textContent='Подтверждаем заказ…';form.inert=true;
