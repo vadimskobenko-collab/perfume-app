@@ -133,6 +133,46 @@ def quote(data,catalog,shop,check_amount=True):
         src,n=re.subn(pattern,r'\1,"sampleGiftV2"\2',src,count=1)
         assert n==1,'Missing request schema '+action
     src=src.replace('("items","method","set","box","bottle","promo","sampleGiftV1")','("items","method","set","box","bottle","promo","sampleGiftV1","sampleGiftV2")')
+if 'def _shop_catalog_v1(' not in src:
+    import re
+    # Reuse the server-side catalog module's existing public REST credentials.
+    helper=r'''
+def _shop_catalog_v1(shop):
+    from urllib.parse import urlencode
+    from urllib.request import Request
+    source=fetch_catalog.__globals__
+    catalog=fetch_catalog()
+    key={"gagarin":"gagarin","minina":"minina","by_minina":"minina"}.get(shop)
+    if key is None:
+        raise RuntimeError("Unknown shop")
+    endpoint=source["SUPABASE_URL"]+"/rest/v1/product_shop_settings?"
+    opener=source["build_opener"](source["NoRedirect"]())
+    sale_ids=set()
+    page_size=100
+    for offset in range(0,10000,page_size):
+        params=urlencode({"select":"product_id","shop":"eq."+key,"sale":"eq.true","order":"product_id.asc","limit":page_size,"offset":offset})
+        request=Request(endpoint+params,headers={"apikey":source["PUBLISHABLE_KEY"],"Accept":"application/json"})
+        with opener.open(request,timeout=15) as response:
+            raw=response.read(1000001)
+        if len(raw)>1000000:
+            raise RuntimeError("Shop settings response too large")
+        page=json.loads(raw)
+        if not isinstance(page,list) or len(page)>page_size:
+            raise RuntimeError("Invalid shop settings")
+        for p in page:
+            if not isinstance(p,dict) or not isinstance(p.get("product_id"),str) or p["product_id"] in sale_ids:
+                raise RuntimeError("Invalid shop settings row")
+            sale_ids.add(p["product_id"])
+        if len(page)<page_size:
+            return {k:dict(p,_shop_sale=k in sale_ids) for k,p in catalog.items()}
+    raise RuntimeError("Shop settings limit exceeded")
+'''
+    assert src.count('def sale_flag(p):')==1,'Sale function not found'
+    src=src.replace('def sale_flag(p):',helper+'\ndef sale_flag(p):\n    if "_shop_sale" in p:\n        return p["_shop_sale"] is True',1)
+    src,n=re.subn(r'(\bproducts\s*=\s*)fetch_catalog\(\)',r'\1_shop_catalog_v1(shop)',src)
+    assert n>=2,'Order and promo catalog calls not found'
+    src,n=re.subn(r'("sampleGiftV2"\s*:\s*True)',r'\1,"shopSettingsV1":True',src,count=1)
+    assert n==1,'Shop capability location not found'
 compile(src,'orders.py','exec')
 from decimal import Decimal
 class Bad(Exception):
@@ -173,6 +213,20 @@ for items,total in [([('a',20),('a',5)],3000),([('a',30),('a',5),('c',5)],4500),
     try:test_v2(items,total)
     except Bad:pass
     else:raise AssertionError('Gift V2 validation bypass')
+# Test the real sale function together with the existing quote logic.
+import re,json
+from urllib.parse import unquote
+sale_node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='sale_flag')
+ns.update(re=re,json=json,unquote=unquote)
+exec(compile(ast.Module(body=[sale_node],type_ignores=[]),'sale-test','exec'),ns)
+catalog['a']['_shop_sale']=True
+assert test_v2([('a',30)],3000)[0]==3000
+try:test_v2([('a',30),('b',5)],3000)
+except Bad:pass
+else:raise AssertionError('Gift threshold ignored shop SALE')
+catalog['a']['_shop_sale']=False
+assert test_v2([('a',30),('b',5)],4500)[0]==4500
+print('Independent shop SALE tests passed',file=sys.stderr)
 print('Gift 5 ml quote tests passed',file=sys.stderr)
 print('Gift quote tests passed',file=sys.stderr)
 sys.stdout.write(src) if sys.argv[2]=="/dev/stdout" else Path(sys.argv[2]).write_text(src)
