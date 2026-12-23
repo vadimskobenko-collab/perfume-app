@@ -7,7 +7,7 @@
  const unit=v=>v==='pc'?'шт.':'мл';
  const date=v=>v?new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'—';
  const names={gagarin:'GAGARIN',minina:'Perfume by Minina'},payments={cash:'Наличные',card:'Карта',sbp:'СБП'};
- const bottles=[10,20,30,50,100].map(n=>({sku:'bottle:'+n,name:'Флакон '+n+' мл',unit:'pc',price:0,kind:'bottle'}));
+ const bottles=[3,10,20,30,50,100].map(n=>({sku:'bottle:'+n,name:'Флакон '+n+' мл',unit:'pc',price:0,kind:'bottle'}));
  const drafts=new Map(),pending=new Map();
  let shop='gagarin',visible=false,tab='sale',state=null,ready=false,loading=false,busy=false,epoch=0,ordersEpoch=0,orderBusy=false,dialogAction=null;
  let onlineReport=null,onlineOrders=null,onlineStale=true,onlineLastSync=0,onlineStock=new Map();
@@ -246,6 +246,8 @@
   if(manifest)for(const l of manifest.lines||[])selected.set(l.sku,Number(l.qty));
   else if(incoming)for(const [sku,n] of incoming)selected.set(sku,n);
   const fixed=!!incoming&&!posted;
+  const sampleCount=incoming?(o.items||[]).filter(l=>Number(l.qty)===3&&lookup.get(String(l.id||''))?.unit==='ml').length:0;
+  if(fixed&&sampleCount>0)selected.set('bottle:3',Math.max(sampleCount,Number(selected.get('bottle:3')||0)));
   // Preserve the actual structured order; only bottles are added manually.
   if(fixed){for(const sku of [...selected.keys()])if(!sku.startsWith('bottle:'))selected.delete(sku);for(const [sku,n] of incoming)selected.set(sku,n)}
   dialog('Чек '+(entry?.receipt_no||'интернет-заказа'),async()=>{
@@ -253,6 +255,7 @@
    if(!['cash','sbp'].includes(payment))throw Error('Выберите способ оплаты');
    if(raw===''||!Number.isFinite(delivery)||delivery<0||Math.abs(delivery*100-Math.round(delivery*100))>0.00001)throw Error('Введите стоимость доставки или 0');
    if(!posted&&(!selected.size||![...selected].some(([sku,n])=>!sku.startsWith('bottle:')&&n>0)||[...selected].some(([sku,n])=>!Number.isFinite(n)||n<=0)))throw Error('Проверьте состав чека');
+   if(!posted&&sampleCount>0&&Number(selected.get('bottle:3')||0)<sampleCount)throw Error('На каждый пробник нужен флакон 3 мл.');
    if(!posted&&!$('posCheckVerified').checked)throw Error('Подтвердите фактическую комплектацию');
    busy=true;$('posSubmit').disabled=true;draw();
    try{
@@ -265,6 +268,7 @@
    ordersEpoch++;orderBusy=false;await refresh();await fetchOrders();
   });if(!$('posDialog').open)return;
   $('posFields').append(node('p','Сумма заказа: '+money(o.amount),'pos-note'));
+  if(sampleCount) $('posFields').append(node('p','Пробники: '+sampleCount+' × 3 мл. Флаконы 3 мл добавлены в комплектацию. Подарок, если применён, уже включён в сумму CRM; себестоимость списывается полностью.','pos-note'));
   $('posFields').append(node('h3','Товары из заказа'));
   if(!incoming&&!posted)$('posFields').append(node('p','CRM не передала точный состав. Выберите позиции и объёмы вручную по описанию: '+(o.detail||'нет описания'),'pos-note'));
   const box=node('div');$('posFields').append(box);
