@@ -32,9 +32,7 @@ function make(data,shop,from,to){
  if(chart){const sum=k=>t.reduce((s,x)=>s+Number(x[k]||0),0),fixed=num(d.fixed_expenses),last=body+t.length-1,known=t.every(x=>x.net_profit!=null)&&d.net_profit!=null;
  out+=row(5,['Выручка',f('SUM(B'+body+':B'+last+')',sum('revenue')),'Себестоимость с доставкой',f('SUM(C'+body+':C'+last+')+SUM(D'+body+':D'+last+')',sum('cost')+sum('delivery'))],j=>j%2?7:6,25);
  out+=row(6,['Фикс / день',5500,'Фикс за период',f('SUM(E'+body+':E'+last+')',fixed)],j=>j%2?7:6,25);
- out+=row(7,['Чистая прибыль',f('IF(AND(COUNT(F'+body+':F'+last+')=ROWS(F'+body+':F'+last+'),G6=0),SUM(F'+body+':F'+last+'),"")',known?num(d.net_profit):null),'Неизвестные даты',num(d.unknown_day)||0],j=>j===1?8:j===3?5:6,25);
- // G6 is the separately visible count of orders whose completion dates are unknown.
- out=out.replace('</row><row r="7"','<c r="G6" s="5"><v>'+Number(d.unknown_day||0)+'</v></c></row><row r="7"');
+ out+=row(7,['Чистая прибыль',f('IF(AND(COUNT(F'+body+':F'+last+')=ROWS(F'+body+':F'+last+'),D7=0),SUM(F'+body+':F'+last+'),"")',known?num(d.net_profit):null),'Неизвестные даты',num(d.unknown_day)||0],j=>j===1?8:j===3?5:6,25);
  }
  out+=row(headerRow,headers,3,28);
  rows.forEach((v,k)=>{const n=body+k;out+=row(n,v,j=>{const alt=k%2;return percentCols.includes(j)?(alt?12:11):moneyCols.includes(j)?(alt?10:4):(alt?9:0)},20)});
