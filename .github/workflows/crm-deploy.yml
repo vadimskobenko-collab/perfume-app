@@ -1,0 +1,41 @@
+name: Deploy CRM
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - crm-deploy/patch.py
+      - crm-deploy/revision.txt
+permissions: {}
+concurrency:
+  group: perfume-crm-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      CRM_DEPLOY_BUNDLE: ${{ secrets.CRM_DEPLOY_BUNDLE }}
+    steps:
+      - name: Deploy through restricted SSH
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          if [[ -z "$CRM_DEPLOY_BUNDLE" ]]; then
+            echo "::error::CRM deployment secret is not configured"
+            exit 1
+          fi
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          python3 - "$dir" <<'PY'
+          import json,os,sys
+          from pathlib import Path
+          bundle=json.loads(os.environ["CRM_DEPLOY_BUNDLE"])
+          p=Path(sys.argv[1])
+          (p/"key").write_text(bundle["private_key"])
+          (p/"known_hosts").write_text(bundle["known_hosts"])
+          PY
+          unset CRM_DEPLOY_BUNDLE
+          ssh -T -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 perfume-deploy@perfume-crm.duckdns.org deploy
