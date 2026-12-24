@@ -21,7 +21,7 @@ jobs:
           import assert from 'node:assert/strict';
           import {readFileSync} from 'node:fs';
           const source=readFileSync('supabase/functions/aroma-euro-prices/index.ts','utf8');
-          const {parse,search,safe}=new Function(source.replace('Deno.serve(handler);','')+'\nreturn {parse,search,safe};')();
+          const {parse,search,safe,page}=new Function(source.replace('Deno.serve(handler);','')+'\nreturn {parse,search,safe,page};')();
           const oil=parse('<h1>Marc-Antoine Barrois - Tilia (мотив), Giv Premium</h1><p>КОД: DMT42318/28</p><p>25.00 ₽ /за 1 грамм</p><p>Оптовые цены 100+ 24.25 ₽</p><p>В наличии</p><p>Минимальное кол-во парфюмерного масла</p><p>Нет в наличии</p>','oil','https://aroma-euro.ru/perfume/test/');
           assert.equal(oil.code,'DMT42318/28');
           assert.equal(oil.price,25);
@@ -39,4 +39,9 @@ jobs:
           const preferred=live.items.find(x=>x.exact&&x.quote?.code==='DMT42318/28'&&/Giv(?:audan)? Premium/i.test(x.title));
           assert.ok(preferred,'Tilia Giv Premium card and article must be verified');
           console.log('Live Tilia supplier price:',preferred.quote.price,preferred.quote.unit,preferred.quote.availability);
+          const base=await page('https://aroma-euro.ru/aksessuary/voda-parfyumernaya-1-ml/');
+          const bq=parse(base.html,'spirit',base.url);
+          assert.equal(bq.price,2.5);
+          assert.equal(bq.code,'AC-0441');
+          console.log('Live perfume base price:',bq.price,bq.unit,bq.tariff);
           JS
