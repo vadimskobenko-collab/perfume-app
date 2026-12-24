@@ -438,7 +438,7 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./supabase-config.js?v=3"></script>
 <script src="./assets/banner-admin-v1.js?v=5" defer></script>
 <script src="./assets/pos-excel-v1.js?v=3"></script>
-<script src="./assets/pos-admin-v1.js?v=25"></script>
+<script src="./assets/pos-admin-v1.js?v=26"></script>
 <script>
 (function(){
 'use strict';
@@ -813,7 +813,7 @@ async function posChangeOrderState(o,next,source){
   if(entry.payment==='cash'){
    const r=await db.rpc('perfume_pos_v1',{p_shop:source,p_action:'state',p_data:{}});
    if(r.error)throw Error(r.error.message);
-   if(!r.data?.shift||Date.now()-Date.parse(r.data.shift.opened_at)>=86400000)throw Error('Откройте актуальную смену для приёма наличных.');
+   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));const today=parts.year+'-'+parts.month+'-'+parts.day;if(!r.data?.shift||Date.now()-Date.parse(r.data.shift.opened_at)>=86400000||r.data.shift.operating_day!==today)throw Error('Откройте сегодняшний операционный день для приёма наличных.');
   }
  }
  if(entry?.shift_closed&&o.state==='done'&&next!=='done')throw Error('Заказ включён в закрытую смену. Для отмены требуется отдельная корректировка.');
@@ -828,6 +828,7 @@ async function api(action,extra={},source=shop){
  const res=await fetch(base+'/api',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action,shop:source,...extra})});
  const result=await res.json();if(!res.ok)throw Error(result.error||'Ошибка сервера');
  if(action==='dashboard'&&Array.isArray(result.orders)){
+  result.orders=result.orders.filter(o=>Number(o.at)>=1798103774291);
   let report=null, syncError=null;
   try{report=await posOnlineRPC(source,'observe',{snapshot_started_at:snapshotStartedAt,orders:result.orders.map(posOnlineOrder)})}
   catch(e){syncError=e.message;console.warn('POS online sync',syncError)}
