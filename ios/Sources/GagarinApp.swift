@@ -1,8 +1,9 @@
 import SwiftUI
 import WebKit
+import UIKit
 
 @main
-struct GagarinApp: App {
+struct PerfumeStoreApp: App {
     var body: some Scene {
         WindowGroup { StoreScreen() }
     }
@@ -12,7 +13,12 @@ final class StoreState: ObservableObject {
     @Published var loading = true
     @Published var failed = false
     weak var webView: WKWebView?
-    static let storeURL = URL(string: "https://vadimskobenko-collab.github.io/perfume-app/")!
+    #if MININA_STORE
+    static let storePath = "/Perfume-by-Minina/"
+    #else
+    static let storePath = "/perfume-app/"
+    #endif
+    static let storeURL = URL(string: "https://vadimskobenko-collab.github.io" + storePath)!
     func reload() {
         failed = false
         loading = true
@@ -79,7 +85,7 @@ struct StoreWebView: UIViewRepresentable {
         private func isStore(_ url: URL) -> Bool {
             url.scheme == "https" &&
             url.host == "vadimskobenko-collab.github.io" &&
-            (url.path == "/perfume-app" || url.path.hasPrefix("/perfume-app/"))
+            (url.path == String(StoreState.storePath.dropLast()) || url.path.hasPrefix(StoreState.storePath))
         }
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -93,7 +99,7 @@ struct StoreWebView: UIViewRepresentable {
                 decisionHandler(.allow)
             } else {
                 decisionHandler(.cancel)
-                if action.navigationType == .linkActivated || action.targetFrame == nil,
+                if action.navigationType == .linkActivated || action.targetFrame == nil || url.host == "t.me",
                    ["https", "http", "mailto", "tel", "tg"].contains(url.scheme ?? "") {
                     UIApplication.shared.open(url)
                 }

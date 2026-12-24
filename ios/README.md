@@ -1,23 +1,29 @@
-# GAGARIN iOS — development prototype (not for distribution)
+# GAGARIN and MININA iOS — development prototypes only
 
-The SwiftUI / WKWebView shell previews the existing GAGARIN storefront using its live public HTTPS URL, without copying storefront CSS or HTML. No production files or database are changed by this branch. It is not a finished app and must not be distributed to customers as-is.
+Two independent app targets share a SwiftUI / WKWebView shell. Each points only to its own existing storefront as a development preview. No production storefront code or database is modified. Do not place real or test orders using these previews. Do not distribute to customers.
 
-## Local build
-On macOS with Xcode and XcodeGen installed:
+## Build
+On macOS with Xcode and XcodeGen:
 ```sh
 cd ios
 xcodegen generate
-open Gagarin.xcodeproj
+open PerfumeStores.xcodeproj
 ```
-Select an iPhone simulator. Device installation requires signing; the provisional bundle ID must be confirmed before release. This prototype has not been compiled or run on iOS.
+Select Gagarin or Minina and an iPhone simulator. Alternatively run `bash ios/build-simulators.sh` from the repository root. Both bundle IDs are provisional. Device installation needs signing. The prototypes have not yet been compiled or run on iOS.
 
-## Shared release architecture
-- Keep the existing storefront source as the canonical UI and shared business logic; produce both Telegram and iOS builds from the same commit, rather than maintaining copied storefronts.
-- Use current GAGARIN catalog, prices, orders and settings only; MININA remains separate. Live database content can update independently of app binary releases.
-- For release, package the reviewed web UI with the app, and build native functionality (secure account session, universal links, share sheet, order push notifications). Do not use remote code loading to bypass Apple review. Review App Store guidelines 2.5.2 and 4.2.
-- Introduce a platform adapter. Telegram uses verified initData as today; iOS needs a server-verified independent customer session, safe account linking and account deletion. Never fabricate Telegram initData or trust a client-supplied identity. Existing CRM endpoints for profile, history, cancel and inbox require verified Telegram initData and are currently not available in the prototype. Checkout must be verified and made independent of Telegram before release.
-- Keep secrets out of the app, enforce shop scope and server-side authorization. Use a staging/test environment for test orders.
-- Add CI for simulator build and regression tests; after successful tests, publish the Telegram build and create an iOS build for TestFlight from the same source revision. UI and functionality changes requiring app releases must pass App Review. Catalog content changes do not require new binary releases.
-- Release gates: real iPhone test, checkout and fulfillment end-to-end, profile/auth, account deletion, deep links, privacy disclosures, app icon, signing, TestFlight, App Review.
+## Independent stores, shared engineering
+| App target | Canonical storefront | Shop scope |
+| --- | --- | --- |
+| Gagarin | vadimskobenko-collab/perfume-app | gagarin |
+| Minina | vadimskobenko-collab/Perfume-by-Minina | minina |
 
-The current shell is a development preview only; it is not an App Store submission.
+Keep separate app identities, storage, brand assets, customer accounts, catalogs, order routing, privacy disclosures, and financial records. Never fall back to the other shop. Both targets use the same native source files. For releases, bundle the reviewed storefront build from each respective source revision; do not download executable UI changes to bypass Apple review. Catalog data is live and independent of binary releases. Use separate storefront revision pins in CI and publish iOS updates via TestFlight / App Review when needed. Cross-repository build automation is not yet implemented.
+
+## Release blockers
+- Both storefronts currently require verified Telegram initData for personal accounts, history and inbox. Implement independent server-verified iOS sessions with explicit account linking, account deletion and correct shop scoping; do not spoof initData.
+- Checkout currently records a request and opens Telegram to deliver the customer's order details. Implement and verify server-side order fulfillment without Telegram, including delivery address, telephone, comment, server pricing validation, idempotency, confirmation and admin routing. Test in staging only.
+- Add native sharing, verified universal links, shop-specific push notifications, distinct branding/app icons, privacy labels and accessibility, and validate on real iPhones.
+- Apple guidelines 4.2 and 4.3 can reject thin wrappers and substantially similar apps. Separate brand identities alone may not suffice. Evaluate distinct customer value for both before separate submissions; approval is not guaranteed.
+- Sign, build, test and submit separately. No production publication from this branch.
+
+Apple review guidelines: https://developer.apple.com/app-store/review/guidelines/
