@@ -102,10 +102,10 @@ window.initBannerPanel=function(options){
    if(dirty&&!confirm('Отменить неопубликованные изменения в '+shops[shop]+'?'))return false;
    const epoch=++gen;dispose();shop=next;busy=true;toolbar();info('Загружаем баннеры…');
    try{
-     const [q,p]=await Promise.all([
+     let timer;const [q,p]=await Promise.race([Promise.all([
        db.from('shop_banner_revisions').select('revision,shop_banners(*)').eq('shop',shop).single(),
        previews[shop]?previews:fetch('./assets/banner-previews-v1.json').then(r=>r.ok?r.json():{}).catch(()=>({}))
-     ]);
+     ]),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Banner load timeout')),12000)})]).finally(()=>clearTimeout(timer));
      if(epoch!==gen)return;
      const list=q.data?.shop_banners;
      const required=['hero','volume','kit','delivery','set','sale','guide'];
@@ -268,7 +268,7 @@ window.initBannerPanel=function(options){
    async selectShop(next){
      if(!Object.hasOwn(shops,next)||busy||dialog.open)return false;
      if(next===shop)return true;
-     if(!root.open&&version===null&&!dirty){shop=next;toolbar();return true}
+     if(!root.open){if(dirty&&!confirm('Отменить неопубликованные изменения в '+shops[shop]+'?'))return false;gen++;dispose();shop=next;toolbar();info('');return true}
      return await load(next)===true;
    }
  };
