@@ -32,3 +32,13 @@ for path, required in [
         assert p.ids.count(id) == 1, (path, id)
 assert (root / "offline.html").is_file()
 print("Static PWA checks passed; physical-device testing still required.")
+
+from PIL import Image
+for size in (180,192,512):
+    p=root / 'assets' / f'pwa-icon-{size}.png'
+    with Image.open(p) as icon:
+        assert icon.format == 'PNG' and icon.size == (size,size), p
+for page in ('index.html','install.html'):
+    assert 'href="./assets/pwa-icon-180.png"' in (root/page).read_text()
+assert {i['sizes'] for i in manifest['icons']} == {'192x192','512x512'}
+print('Committed home screen PNGs verified.')
