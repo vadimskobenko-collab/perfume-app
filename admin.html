@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#171614">
 <script>
-(function(){var enabled=new URLSearchParams(location.search).get("diag")==="1",last="—",error="—",taps=0,clicks=0;function draw(){var n=document.getElementById("adminDiag");if(n)n.textContent="Сборка 2026-12-24.2 · касания "+taps+" · клики "+clicks+" · "+last+" · ошибка: "+error;}function record(e){error=String(e&&e.message||"Неизвестная ошибка").slice(0,180);draw();}window.addEventListener("error",function(e){if(e.message)record(e);});window.addEventListener("unhandledrejection",function(e){record(e.reason);});if(enabled){document.addEventListener("pointerdown",function(){taps++;draw();},true);document.addEventListener("click",function(e){clicks++;var b=e.target.closest&&e.target.closest("button,input,select,a");last=b?(b.id||b.getAttribute("data-admin-section")||b.getAttribute("data-store")||b.textContent.trim().slice(0,35))+(b.disabled?" [disabled]":""):"не кнопка";draw();},true);document.addEventListener("DOMContentLoaded",function(){var n=document.createElement("div");n.id="adminDiag";n.setAttribute("role","status");n.style.cssText="font:12px/1.5 system-ui;background:#f8eedc;color:#4b3521;padding:8px 12px;overflow-wrap:anywhere;";document.body.prepend(n);draw();});}})();
+(function(){var enabled=new URLSearchParams(location.search).get("diag")==="1",last="—",error="—",taps=0,clicks=0;function draw(){var n=document.getElementById("adminDiag");if(n)n.textContent="Сборка 2026-12-24.3 · касания "+taps+" · клики "+clicks+" · "+last+" · ошибка: "+error;}function record(e){error=String(e&&e.message||"Неизвестная ошибка").slice(0,180);draw();}window.addEventListener("error",function(e){if(e.message)record(e);});window.addEventListener("unhandledrejection",function(e){record(e.reason);});if(enabled){document.addEventListener("pointerdown",function(){taps++;draw();},true);document.addEventListener("click",function(e){clicks++;var b=e.target.closest&&e.target.closest("button,input,select,a");last=b?(b.id||b.getAttribute("data-admin-section")||b.getAttribute("data-store")||b.textContent.trim().slice(0,35))+(b.disabled?" [disabled]":""):"не кнопка";draw();},true);document.addEventListener("DOMContentLoaded",function(){var n=document.createElement("div");n.id="adminDiag";n.setAttribute("role","status");n.style.cssText="font:12px/1.5 system-ui;background:#f8eedc;color:#4b3521;padding:8px 12px;overflow-wrap:anywhere;";document.body.prepend(n);draw();});}})();
 </script><title>Gagarin Parfum — Управление каталогом</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -436,7 +436,7 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
 </div><div class="notice" id="formNotice"></div><div class="foot"><button class="btn light" type="button" id="cancel">Отмена</button><button class="btn primary" id="saveBtn">Сохранить аромат</button></div></form></section></div></section></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./supabase-config.js?v=3"></script>
-<script src="./assets/banner-admin-v1.js?v=4" defer></script>
+<script src="./assets/banner-admin-v1.js?v=5" defer></script>
 <script src="./assets/pos-excel-v1.js?v=3"></script>
 <script src="./assets/pos-admin-v1.js?v=25"></script>
 <script>
@@ -1208,7 +1208,7 @@ function posCall(method,...args){try{return typeof pos?.[method]==='function'?po
 function adminScope(){
  const shared=activeSection==='catalog';
  $('adminScope').textContent=shared?'Общий раздел обоих магазинов':'Выбранный магазин: '+shops[shop];
- $('mixShop').textContent=shops[shop];
+ if($('mixShop'))$('mixShop').textContent=shops[shop];
  $('adminMininaBot').hidden=shop!=='minina';
  $('adminBotsUnavailable').hidden=shop!=='gagarin';
 }
@@ -1249,16 +1249,16 @@ for(const btn of storeButtons)btn.onclick=async()=>{
  switchingStore=true;
  storeButtons.forEach(b=>b.disabled=true);
  try{
-   if(adminBannerController&&!(await withAdminTimeout(adminBannerController.selectShop(next),18000))){navNotice('Не удалось переключить магазин: завершите редактирование баннеров или повторите попытку.');return;}
+   if(adminBannerController){const selected=await adminBannerController.selectShop(next);if(selected!==true){navNotice('Завершите редактирование или публикацию баннеров перед сменой магазина.');return;}}
    if($('dashboard').classList.contains('hidden'))return;
    wipe();shop=next;
-   $('mixReceiptStatus').textContent='';$('mixOil').value='';$('mixOil').dispatchEvent(new Event('input'));if($('mixStockTools'))$('mixStockTools').open=false;
    storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)));
    adminScope();
+   try{const receipt=$('mixReceiptStatus'),oil=$('mixOil'),tools=$('mixStockTools');if(receipt)receipt.textContent='';if(oil){oil.value='';oil.dispatchEvent(new Event('input'))}if(tools)tools.open=false;}catch(e){console.error('Mix reset',e);}
    if(root.open)loadCRM();
    if(activeSection==='week')openMerch(shop);
    if(activeSection==='pos'){posCall('show',shop);readMerchSettings().then(ok=>{if(ok&&activeSection==='pos')posCall('updateCatalog')})}
- }catch(e){console.error('Shop switch',e);navNotice('Не удалось переключить магазин. Повторите попытку.');}finally{switchingStore=false;storeButtons.forEach(b=>b.disabled=false)}
+ }catch(e){console.error('Shop switch',e);navNotice('Не удалось переключить магазин: '+String(e?.message||e).slice(0,160));}finally{switchingStore=false;storeButtons.forEach(b=>b.disabled=false)}
 };
 storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)));
 document.addEventListener('admin:ready',()=>selectSection(activeSection));
