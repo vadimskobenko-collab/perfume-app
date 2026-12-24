@@ -3235,6 +3235,7 @@ async function prepareContacts(){
   const identity=await contactApi('identity',{init:tg.initData});
   if(identity.ok!==true)return;
   crmInfo=info;
+  if(Number.isFinite(info.ordersResetAt)){pcLocalOrders=pcLocalOrders.filter(o=>Number(o.at)>=info.ordersResetAt);pcWrite(pcOrdersKey,pcLocalOrders);pcRemoteOrders=pcRemoteOrders.filter(o=>Number(o.at)>=info.ordersResetAt);}
   pcUseStatus(identity);
  }catch{return}
  pcDrawAccount();
