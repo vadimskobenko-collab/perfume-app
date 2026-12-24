@@ -1204,7 +1204,7 @@ const mixFmt=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:4});
 function mixOptions(){const q=$('mixProductSearch').value,sel=$('mixProduct'),prev=sel.value;const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'');sel.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Выберите аромат';sel.append(blank);for(const p of products.filter(p=>p.is_active&&!/^подарочная упаковка$/i.test(String(p.category||'').trim())&&(String(p.id)===prev||norm([p.name,p.name_ru,p.search_aliases,p.filterMeta?.brand].join(' ')).includes(norm(q)))).sort((a,b)=>a.name.localeCompare(b.name,'ru'))){const o=document.createElement('option');o.value=p.id;const link=mixLinkShop===shop?mixLinks.get(String(p.id)):null;o.textContent=p.name;sel.append(o)}sel.value=prev;}
 function mixMessage(s){$('mixPriceStatus').textContent=s}
 function mixCost(qty){const r=mixCalculate(mixNum('mixOil'),mixNum('mixPercent'),mixNum('mixDensity'),mixNum('mixOilDensity'));if(!r||!mixQuote||mixQuote.shop!==shop||mixQuote.sku!==$('mixProduct').value||!Number.isFinite(qty)||qty<=0)return null;const oil= mixNum('mixOil')*mixNum('mixOilDensity')*Number(mixQuote.oil.price),spirit=r.grams/mixNum('mixDensity')*MIX_SPIRIT_PRICE,total=Math.round((oil+spirit)*100)/100;return {oil,spirit,total,per:total/qty}}
-function mixFresh(){if(!mixQuote||mixQuote.shop!==shop||mixQuote.sku!==$('mixProduct').value)return false;const q=mixQuote.oil;if(q.rule==='manual')return !$('mixManualBox').hidden&&!!q.factory&&!!q.quality&&Number.isFinite(q.price)&&q.price>0&&q.price<=100000;return Number.isFinite(Date.parse(q.fetched_at))&&Date.now()-Date.parse(q.fetched_at)<30*60000&&Date.now()-Date.parse(q.fetched_at)>-120000}
+function mixFresh(){if(!mixQuote||mixQuote.shop!==shop||mixQuote.sku!==$('mixProduct').value)return false;const q=mixQuote.oil;if(q.rule==='manual')return !$('mixManualBox').hidden&&!!q.factory&&!!q.quality&&Number.isFinite(q.price)&&q.price>0&&q.price<=100000;return mixValidQuote(q)}
 function mixHideManual(){ $('mixManualBox').hidden=true;$('mixManualPrice').value='';if(mixQuote?.oil?.rule==='manual')mixQuote=null;}
 function mixShowManual(){const v=mixVariantQuotes.get($('mixCandidates').value);if(!v||v.availability!=='В наличии')return;$('mixManualBox').hidden=false;mixManualDraw();}
 function mixManualDraw(){if($('mixManualBox').hidden||mixBusy||mixPending)return;const v=mixVariantQuotes.get($('mixCandidates').value),price=mixNum('mixManualPrice'),sku=$('mixProduct').value;mixQuote=sku&&v&&v.availability==='В наличии'&&v.factory===$('mixFactory').value&&Number.isFinite(price)&&price>0&&price<=100000?{shop,sku,oil:{rule:'manual',source:'manual_unverified',unit:'g',price,factory:v.factory,quality:v.quality,code:v.code,url:v.url},spirit:mixFixedSpirit()}:null;$('mixOilPrice').textContent=mixQuote?mixFmt(price)+' ₽/г · вручную':'—';mixDrawCosts();}
@@ -1222,12 +1222,12 @@ function mixClearChoice(){mixQuote=null;mixHideManual();$('mixOilPrice').textCon
 async function mixApplyVariant(v,automatic=false){
  if(!v||v.availability!=='В наличии'||mixBusy||mixPending)return;
  const source=shop,sku=$('mixProduct').value,seq=++mixSeq,current=()=>seq===mixSeq&&source===shop&&sku===$('mixProduct').value;
- mixClearChoice();mixLoading=true;mixDrawCosts();$('mixSupplierLabel').textContent=v.factory+' · '+v.quality+' · '+v.code;mixMessage('Проверяем выбранный вариант…');
+ mixClearChoice();mixLoading=true;mixDrawCosts();$('mixSupplierLabel').textContent=v.factory+' · '+v.quality+' · '+v.code;mixMessage('Загружаем сохранённую цену…');
  try{
   let q=v.quote;
-  if(mixValidQuote(q)&&Date.now()-Date.parse(q.fetched_at)>=60000){try{q=await mixSupplier('oil',{url:v.url},source)}catch{q=null}}
+  const latest=await withAdminTimeout(db.from('aroma_supplier_variants_v1').select('*').eq('sku',sku).eq('url',v.url).maybeSingle());if(latest.error)throw Error(latest.error.message);if(latest.data){if(latest.data.code!==v.code||latest.data.availability!=='В наличии'){mixMessage('Наличие или артикул изменились. Обновите варианты.');return}q=latest.data.quote;}
   if(!current())return;
-  if(mixValidQuote(q)&&(q.url!==v.url||q.code!==v.code||q.availability!=='В наличии')){mixVariantQuotes.delete(v.url);mixSetFactories();mixSetQualities('',false);mixMessage('Вариант изменился или больше не в наличии. Выберите другой.');return}
+  if(mixValidQuote(q)&&(q.url!==v.url||q.code!==v.code)){mixVariantQuotes.delete(v.url);mixSetFactories();mixSetQualities('',false);mixMessage('Вариант изменился или больше не в наличии. Выберите другой.');return}
   const saved=mixLinks.get(sku);
   if(!automatic||!saved){
    const row={shop:source,sku,kind:'oil',url:v.url,factory:v.factory,quality:v.quality,article:v.code,title:v.title,quote:mixValidQuote(q)?q:{},updated_at:new Date().toISOString()};
@@ -1236,33 +1236,38 @@ async function mixApplyVariant(v,automatic=false){
    if(!current())return;
    if(automatic){mixLinkShop='';if(!await mixLoadLinks(source)||!current())return;if(mixLinks.get(sku)?.url!==v.url){mixMessage('Выбор сохранён в другом сеансе. Обновите варианты.');return}}else mixLinks.set(sku,row);
   }
-  if(mixValidQuote(q)){mixQuote={shop:source,sku,oil:q,spirit:mixFixedSpirit()};$('mixOilPrice').textContent=mixFmt(q.price)+' ₽/г';mixMessage('Цена масла проверена · В наличии');const result=await withAdminTimeout(db.from('aroma_supplier_links_v1').update({quote:q,updated_at:new Date().toISOString()}).eq('shop',source).eq('sku',sku).eq('url',v.url).eq('article',v.code));if(current()&&result.error)mixMessage('Цена проверена, но не удалось сохранить копию.');}
+  if(mixValidQuote(q)){mixQuote={shop:source,sku,oil:q,spirit:mixFixedSpirit()};$('mixOilPrice').textContent=mixFmt(q.price)+' ₽/г';mixMessage('Сохранённая цена · проверено '+new Date(q.fetched_at).toLocaleDateString('ru-RU')+' · наличие по последней проверке');const result=await withAdminTimeout(db.from('aroma_supplier_links_v1').update({quote:q,updated_at:new Date().toISOString()}).eq('shop',source).eq('sku',sku).eq('url',v.url).eq('article',v.code));if(current()&&result.error)mixMessage('Цена проверена, но не удалось сохранить копию.');}
   else {mixMessage('Цена не подтверждена — введите вручную.');mixShowManual();}
  }catch(e){if(current()){mixQuote=null;mixMessage('Не удалось сохранить выбор: '+e.message);mixShowManual()}}
  finally{if(current()){mixLoading=false;mixDrawCosts()}}
 }
-async function mixFindVariants(){
+async function mixFindVariants(force=false){
  if(mixBusy||mixPending)return;
  const source=shop,sku=$('mixProduct').value,seq=++mixSeq,current=()=>seq===mixSeq&&source===shop&&sku===$('mixProduct').value;
  mixClearChoice();mixVariantQuotes.clear();mixSetFactories();mixSetQualities('',false);if(!sku){mixLoading=false;mixMessage('Выберите аромат.');mixDrawCosts();return}
- mixLoading=true;mixDrawCosts();mixMessage('Проверяем доступные фабрики и качества…');
+ mixLoading=true;mixDrawCosts();mixMessage('Загружаем доступные фабрики и качества…');
  try{
   if(mixLinkShop!==source&&!await mixLoadLinks(source))return;if(!current())return;
   const saved=mixLinks.get(sku),p=products.find(x=>String(x.id)===sku);if(!p)throw Error('Аромат не найден');
   const brand=p.filterMeta?.brand||'',name=p.name||'',query=[brand,name].filter(Boolean).join(' ');
-  const result=await mixSupplier('search',{query,name,brand,seed_url:saved?.url||''},source);if(!current())return;
-  for(const item of result.items||[]){const code=item.code||item.quote?.code,availability=item.availability||item.quote?.availability;if(item.exact!==true||availability!=='В наличии'||!code||!item.url)continue;const v=mixVariant(item.title,code);if(!v||!v.quality)continue;mixVariantQuotes.set(item.url,{...v,code,url:item.url,title:item.title,availability,quote:item.quote||null})}
-  const values=[...mixVariantQuotes.values()],chosen=saved?mixVariantQuotes.get(saved.url):(!result.truncated?values.find(mixPremium):null);
+  const load=async()=>{const x=await withAdminTimeout(db.from('aroma_supplier_variants_v1').select('*').eq('sku',sku));if(x.error)throw Error(x.error.message);return x.data||[]};
+  let rows=await load(),refreshFailed=false;
+  if(force===true||!rows.length){
+   try{const result=await mixSupplier('search',{query,name,brand,seed_url:saved?.url||''},source);if(!current())return;const verified=(result.items||[]).filter(x=>x.exact===true&&x.code);if(!verified.length)throw Error('Карточки не подтверждены');const merged=await withAdminTimeout(db.rpc('aroma_cache_merge_v1',{p_sku:sku,p_items:verified}));if(merged.error)throw Error(merged.error.message);rows=await load();}catch(e){refreshFailed=true;}
+  }
+  if(!current())return;
+  for(const item of rows){const code=item.code,availability=item.availability;if(availability!=='В наличии'||!code||!item.url)continue;const v=mixVariant(item.title,code);if(!v||!v.quality)continue;mixVariantQuotes.set(item.url,{...v,code,url:item.url,title:item.title,availability,quote:item.quote||null})}
+  const values=[...mixVariantQuotes.values()],chosen=saved?mixVariantQuotes.get(saved.url):values.find(mixPremium);
   mixSetFactories(chosen?.factory||'');mixSetQualities(chosen?.url||'',false);
-  if(chosen){mixLoading=false;await mixApplyVariant(chosen,true);return}
-  mixMessage(values.length?(saved?'Сохранённый вариант не подтверждён в наличии. Выберите фабрику и качество.':'Выберите фабрику и качество.'):'Нет вариантов с подтверждённым наличием. Обновите поиск.');
+  if(chosen){mixLoading=false;await mixApplyVariant(chosen,true);if(refreshFailed&&source===shop&&sku===$('mixProduct').value)mixMessage($('mixPriceStatus').textContent+' · сайт недоступен, сохранённые данные не изменены');return}
+  mixMessage(values.length?(saved?'Сохранённый вариант не подтверждён в наличии. Выберите фабрику и качество.':'Выберите фабрику и качество.'):(refreshFailed?'Сайт недоступен, сохранённых вариантов пока нет.':'Нет вариантов с подтверждённым наличием. Обновите поиск.'));
  }catch(e){if(current())mixMessage('Не удалось подтвердить наличие вариантов: '+e.message)}
  finally{if(current()){mixLoading=false;mixDrawCosts()}}
 }
 function mixSelectProduct(){mixFindVariants()}
 function mixResetSupplier(){mixSeq++;mixLoading=false;mixClearChoice();mixVariantQuotes.clear();mixLinks=new Map();mixLinkShop='';$('mixProduct').value='';$('mixProductSearch').value='';mixSetFactories();mixSetQualities('',false);mixMessage('Выберите аромат.');mixOptions();mixDrawCosts()}
 try{
-$('mixProductSearch').oninput=mixOptions;$('mixProduct').onchange=mixSelectProduct;$('mixRefreshPrices').onclick=mixFindVariants;
+$('mixProductSearch').oninput=mixOptions;$('mixProduct').onchange=mixSelectProduct;$('mixRefreshPrices').onclick=()=>mixFindVariants(true);
 $('mixFactory').onchange=()=>{mixClearChoice();const v=mixSetQualities();if(v)mixApplyVariant(v);else mixMessage('Выберите фабрику и качество.')};
 $('mixCandidates').onchange=()=>{mixClearChoice();const v=mixVariantQuotes.get($('mixCandidates').value);if(v)mixApplyVariant(v);else mixMessage('Выберите качество.')};
 for(const id of ['mixOil','mixPercent','mixDensity','mixOilDensity','mixActual'])$(id).addEventListener('input',mixDrawCosts);$('mixManualPrice').addEventListener('input',mixManualDraw);
