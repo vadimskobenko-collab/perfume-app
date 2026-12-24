@@ -173,13 +173,68 @@ def _shop_catalog_v1(shop):
     assert n>=2,'Order and promo catalog calls not found'
     src,n=re.subn(r'("sampleGiftV2"\s*:\s*True)',r'\1,"shopSettingsV1":True',src,count=1)
     assert n==1,'Shop capability location not found'
+if 'def _quote_before_gift_v3(' not in src:
+    import re
+    tree=ast.parse(src)
+    q=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='quote')
+    old=ast.get_source_segment(src,q)
+    new=r'''
+def quote(data,catalog,shop,check_amount=True):
+    if data.get("sampleGiftV3") is not True:
+        if data.get("sampleGiftV2") is True and isinstance(data.get("items"),list) and any(isinstance(i,dict) and i.get("qty")==5 and (catalog.get(str(i.get("id")),{}).get("category") or "").strip().casefold()!="подарочная упаковка" for i in data["items"]):
+            raise Bad(409,"Gift volume changed; reopen store")
+        return _quote_before_gift_v3(data,catalog,shop,check_amount)
+    from decimal import Decimal
+    if data.get("sampleGiftV1") is True or data.get("sampleGiftV2") is True:
+        raise Bad(400,"Conflicting gift modes")
+    items=data.get("items")
+    if not isinstance(items,list) or not 2<=len(items)<=101:
+        raise Bad(400,"Invalid gift order")
+    gift=items[-1]
+    if not isinstance(gift,dict) or set(gift)!={"id","qty"} or type(gift["id"]) not in (str,int) or type(gift["qty"]) is not int or gift["qty"]!=3:
+        raise Bad(400,"Invalid gift")
+    p=catalog.get(str(gift["id"]))
+    if p is None or (p.get("category") or "").strip().casefold()=="подарочная упаковка":
+        raise Bad(400,"Invalid gift product")
+    normal=items[:-1]
+    total,detail=_quote_before_gift_v3(dict(data,items=normal),catalog,shop,False)
+    if data.get("set") is True:
+        main=total
+    else:
+        volume=sum(i["qty"] for i in normal if (catalog[str(i["id"])].get("category") or "").strip().casefold()!="подарочная упаковка")
+        main=Decimal(0)
+        for i in normal:
+            product=catalog[str(i["id"])]
+            if i["qty"]==3 or (product.get("category") or "").strip().casefold()=="подарочная упаковка":
+                continue
+            price=Decimal(str(product["price_per_ml"]))
+            rate=Decimal(100) if sale_flag(product) or (volume>=100 and price==150) else min(price,Decimal(100)) if data.get("promo") else price
+            main+=i["qty"]*rate
+    if main<4500:
+        if check_amount:
+            raise Bad(400,"Подарок доступен при заказе от 4 500 ₽")
+    else:
+        detail+=f", {p['name']}: 3 ml (комплимент, подарок, 0 ₽)"
+    amount=data.get("amount")
+    if check_amount and (type(amount) not in (int,float) or not Decimal(str(amount)).is_finite() or Decimal(str(amount))!=total):
+        raise Bad(409,"Catalog price mismatch")
+    return total,detail
+'''
+    src=src.replace(old,old.replace('def quote(','def _quote_before_gift_v3(',1)+'\n\n'+new,1)
+    src,n=re.subn(r'"sampleGiftV2"\s*:\s*True','"sampleGiftV2":False,"sampleGiftV3":True',src,count=1)
+    assert n==1,'Gift capability not found'
+    for action in ('order','promo_quote'):
+        pattern=r'("'+action+r'"\s*:\s*\{[^\n{}]*)(\})'
+        src,n=re.subn(pattern,r'\1,"sampleGiftV3"\2',src,count=1)
+        assert n==1,'Missing request schema '+action
+    src=src.replace('("items","method","set","box","bottle","promo","sampleGiftV1","sampleGiftV2")','("items","method","set","box","bottle","promo","sampleGiftV1","sampleGiftV2","sampleGiftV3")')
 compile(src,'orders.py','exec')
 from decimal import Decimal
 class Bad(Exception):
     pass
 ns=dict(Decimal=Decimal,Bad=Bad,PROMOS={'gagarin':('TEST',)},sale_flag=lambda p: p.get('sale',False))
 tree=ast.parse(src)
-funcs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('_quote_before_samples_v1','_quote_before_gift_v1','_quote_before_gift_v2','quote')]
+funcs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('_quote_before_samples_v1','_quote_before_gift_v1','_quote_before_gift_v2','_quote_before_gift_v3','quote')]
 exec(compile(ast.Module(body=funcs,type_ignores=[]),'quote-test','exec'),ns)
 catalog={'a':{'name':'A','price_per_ml':150},'b':{'name':'B','price_per_ml':100},'c':{'name':'C','price_per_ml':200},'p':{'name':'P','price_per_ml':1000,'category':'Подарочная упаковка'}}
 def test(items,total,promo=None,flag=True,**kw):
@@ -202,7 +257,7 @@ def test_v2(items,total,promo=None,check_amount=True,**kw):
     d=dict(items=[dict(id=k,qty=q) for k,q in items],method='pickup',set=False,amount=total,sampleGiftV2=True)
     d.update(kw)
     if promo:d['promo']=promo
-    return ns['quote'](d,catalog,'gagarin',check_amount)
+    return ns['_quote_before_gift_v3'](d,catalog,'gagarin',check_amount)
 assert test_v2([('a',30),('a',5)],4500)[0]==4500
 assert '5 ml (комплимент' in test_v2([('a',30),('a',5)],4500)[1]
 assert test_v2([('a',30),('a',3),('a',5)],4950)[0]==4950
@@ -226,6 +281,29 @@ except Bad:pass
 else:raise AssertionError('Gift threshold ignored shop SALE')
 catalog['a']['_shop_sale']=False
 assert test_v2([('a',30),('b',5)],4500)[0]==4500
+def test_v3(items,total,promo=None,check_amount=True,**kw):
+    d=dict(items=[dict(id=k,qty=q) for k,q in items],method='pickup',set=False,amount=total,sampleGiftV3=True)
+    d.update(kw)
+    if promo:d['promo']=promo
+    return ns['quote'](d,catalog,'gagarin',check_amount)
+assert test_v3([('a',30),('b',3)],4500)[0]==4500
+assert '3 ml (комплимент' in test_v3([('a',30),('b',3)],4500)[1]
+assert test_v3([('a',30),('b',3),('b',3)],4800)[0]==4800
+assert test_v3([('a',30),('b',3)],3000,'TEST',False)[0]==3000
+assert test_v3([('a',10),('a',10),('b',10),('c',3)],4900,set=True,box='Красный',bottle='Белый')[0]==4900
+for items,total in [([('a',20),('b',3)],3000),([('a',30),('b',3),('b',3)],4500),([('a',30),('b',5)],4500),([('a',20),('p',2),('b',3)],5000)]:
+    try:test_v3(items,total)
+    except Bad:pass
+    else:raise AssertionError('Gift V3 validation bypass')
+catalog['a']['_shop_sale']=True
+try:test_v3([('a',30),('b',3)],3000)
+except Bad:pass
+else:raise AssertionError('Gift V3 threshold ignored shop SALE')
+catalog['a']['_shop_sale']=False
+try:ns['quote'](dict(items=[dict(id='a',qty=30),dict(id='b',qty=5)],method='pickup',set=False,amount=4500,sampleGiftV2=True),catalog,'gagarin')
+except Bad:pass
+else:raise AssertionError('Old 5 ml gift accepted')
+print('Gift 3 ml quote tests passed',file=sys.stderr)
 print('Independent shop SALE tests passed',file=sys.stderr)
 print('Gift 5 ml quote tests passed',file=sys.stderr)
 print('Gift quote tests passed',file=sys.stderr)
