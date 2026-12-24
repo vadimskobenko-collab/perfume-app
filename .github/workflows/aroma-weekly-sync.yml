@@ -1,0 +1,61 @@
+name: Aroma Euro weekly supplier sync
+on:
+  schedule:
+    - cron: '15 6 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/aroma-weekly-sync.yml']
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: aroma-euro-weekly-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Fetch supplier cards and preserve last good prices
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          const source=readFileSync('supabase/functions/aroma-euro-prices/index.ts','utf8');
+          const {search,page,parse,exactName}=new Function(source.replace('Deno.serve(handler);','')+'\nreturn {search,page,parse,exactName};')();
+          const endpoint='https://lsfvqgbcgykyyrdbgdtn.supabase.co/functions/v1/aroma-euro-actions-sync';
+          async function call(body){
+            const u=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+            u.searchParams.set('audience','aroma-euro-weekly-sync-v1');
+            const r=await fetch(u,{headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN},signal:AbortSignal.timeout(10000)});
+            if(!r.ok)throw Error('OIDC token HTTP '+r.status);
+            const {value}=await r.json();
+            const out=await fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+value,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(45000)});
+            if(!out.ok)throw Error('Sync HTTP '+out.status+' '+(await out.text()).slice(0,160));
+            return out.json();
+          }
+          const {catalog}=await call({kind:'catalog'});
+          const pause=ms=>new Promise(r=>setTimeout(r,ms));
+          async function check(p){
+            let items=[],errors=[];
+            try{const x=await search([p.brand,p.name].filter(Boolean).join(' '),p.name,p.brand,p.urls?.[0]||'');items=x.items.filter(x=>x.exact&&x.code)}catch(e){errors.push(String(e.message).slice(0,100))}
+            const known=new Set(items.map(x=>x.url));
+            for(const url of p.urls||[]){
+              if(known.has(url))continue;
+              try{const x=await page(url,true),q=parse(x.html,'oil',x.url,true);if(exactName(q.title,p.name,p.brand))items.push({url:q.url,title:q.title,code:q.code,availability:q.availability,quote:q.price===null?null:q,exact:true});}catch(e){errors.push(String(e.message).slice(0,100))}
+              await pause(250);
+            }
+            return {sku:p.sku,items,error:errors.join('; ').slice(0,400)};
+          }
+          let count=0,priced=0;
+          for(let offset=0;offset<catalog.length;offset+=4){
+            const results=await Promise.all(catalog.slice(offset,offset+4).map(check));
+            await call({kind:'merge',results});
+            for(const x of results){count++;priced+=x.items.filter(i=>i.quote?.price>0).length;console.log('Scanned',x.sku,'variants',x.items.length,'priced',x.items.filter(i=>i.quote?.price>0).length);}
+            await pause(500);
+          }
+          console.log('Finished',count,'catalog items;',priced,'prices confirmed.');
+          if(!priced)throw Error('No prices confirmed. Last known prices retained.');
+          JS
