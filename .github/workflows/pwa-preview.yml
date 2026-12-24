@@ -1,0 +1,25 @@
+name: PWA preview checks
+on:
+  push:
+    branches: [pwa-install]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'Pillow>=11,<13'
+      - run: python scripts/generate-pwa-icons.py
+      - run: python scripts/check-pwa.py
+      - run: |
+          node --check assets/pwa-install.js
+          node --check sw.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pwa-png-icons
+          path: assets/pwa-icon-*.png
