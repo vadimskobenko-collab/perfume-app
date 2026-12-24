@@ -2,7 +2,10 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#171614"><title>Gagarin Parfum — Управление каталогом</title>
+<meta name="theme-color" content="#171614">
+<script>
+(function(){var enabled=new URLSearchParams(location.search).get("diag")==="1",last="—",error="—",taps=0,clicks=0;function draw(){var n=document.getElementById("adminDiag");if(n)n.textContent="Сборка 2026-12-24.2 · касания "+taps+" · клики "+clicks+" · "+last+" · ошибка: "+error;}function record(e){error=String(e&&e.message||"Неизвестная ошибка").slice(0,180);draw();}window.addEventListener("error",function(e){if(e.message)record(e);});window.addEventListener("unhandledrejection",function(e){record(e.reason);});if(enabled){document.addEventListener("pointerdown",function(){taps++;draw();},true);document.addEventListener("click",function(e){clicks++;var b=e.target.closest&&e.target.closest("button,input,select,a");last=b?(b.id||b.getAttribute("data-admin-section")||b.getAttribute("data-store")||b.textContent.trim().slice(0,35))+(b.disabled?" [disabled]":""):"не кнопка";draw();},true);document.addEventListener("DOMContentLoaded",function(){var n=document.createElement("div");n.id="adminDiag";n.setAttribute("role","status");n.style.cssText="font:12px/1.5 system-ui;background:#f8eedc;color:#4b3521;padding:8px 12px;overflow-wrap:anywhere;";document.body.prepend(n);draw();});}})();
+</script><title>Gagarin Parfum — Управление каталогом</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -140,7 +143,7 @@ body:has(#bnDialog[open]){overflow:hidden}
 </style>
 <style id="admin-horizontal-navigation-v2">
 #dashboard [hidden]{display:none!important}
-.admin-navigation{margin-bottom:20px;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;box-shadow:0 6px 24px #211b1108}
+.admin-navigation button{touch-action:manipulation;-webkit-tap-highlight-color:#b3915833}.admin-navigation button svg,.admin-navigation button span{pointer-events:none}dialog:not([open]){display:none!important}.admin-navigation{margin-bottom:20px;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;box-shadow:0 6px 24px #211b1108}
 #adminWorkspaces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px;background:#f8f6f2}
 #adminWorkspaces button{display:flex;align-items:center;text-align:left;gap:12px;min-width:0;min-height:76px;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
 #adminWorkspaces button svg{width:26px;height:26px;flex:none;color:var(--gold)}
@@ -772,7 +775,8 @@ async function importOldCatalog(){
 (()=>{
 const base='https://perfume-crm.duckdns.org',configured=base.startsWith('https://'),$=id=>document.getElementById(id);
 const root=$('insights'),shops={gagarin:'GAGARIN',minina:'Perfume by Minina'},statuses={new:'Новый',confirmed:'Подтверждён',assembling:'Собирается',ready:'Готов к выдаче',sent:'Отправлен',done:'Выполнен',cancelled:'Отменён'};
-let shop='gagarin',tab=0,version=0,stats=[],crm=null,shown=[],busy=false;
+const initialShop=new URLSearchParams(location.search).get('shop')==='minina'?'minina':'gagarin';
+let shop=initialShop,tab=0,version=0,stats=[],crm=null,shown=[],busy=false;
 let crmLoading=false,crmSignature='',crmWrites=0,crmLastSync=0,crmLastAttempt=0,crmFailures=0;
 const fmt=n=>n.toLocaleString('ru-RU')+' ₽',stamp=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),day=t=>new Date(t+10800000).toISOString().slice(0,10);
 const el=(tag,txt)=>{const a=document.createElement(tag);if(txt!=null)a.textContent=txt;return a};
@@ -1189,10 +1193,11 @@ if(mixStockPane){try{const tools=document.createElement('details');tools.id='mix
 let mixPending=null,mixBusy=false,mixSource=null;
 const mixDialog=$('mixReceiptDialog'),mixNum=id=>Number($(id).value.trim().replace(',','.'));
 function mixOptions(){const q=$('mixProductSearch').value,sel=$('mixProduct'),prev=sel.value;const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'');sel.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Выберите аромат';sel.append(blank);for(const p of products.filter(p=>p.is_active&&!/^подарочная упаковка$/i.test(p.category)&&norm([p.name,p.name_ru,p.search_aliases].join(' ')).includes(norm(q))).sort((a,b)=>a.name.localeCompare(b.name,'ru'))){const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.append(o)}sel.value=prev;}
-$('mixProductSearch').oninput=mixOptions;
+try{$('mixProductSearch').oninput=mixOptions;
 $('mixReceive').onclick=()=>{if(mixPending){mixDialog.showModal();return}if($('posStockAdd')?.disabled){$('mixReceiptStatus').textContent='Дождитесь подключения кассовой базы.';return}const r=mixCalculate(mixNum('mixOil'),mixNum('mixPercent'),mixNum('mixDensity'),mixNum('mixOilDensity'));if(!r||Math.floor(r.total)<1)return;mixSource=shop;$('mixReceiptShop').textContent='Магазин: '+shops[mixSource];$('mixActual').value=Math.floor(r.total);$('mixActualWeight').value=Math.floor(r.weight);$('mixProductSearch').value='';mixOptions();$('mixProduct').value='';$('mixDialogStatus').textContent='';mixDialog.showModal()};
 $('mixCancel').onclick=()=>{if(!mixBusy)mixDialog.close()};mixDialog.addEventListener('cancel',e=>{if(mixBusy)e.preventDefault()});
 $('mixConfirm').onclick=async()=>{if(mixBusy)return;const sku=$('mixProduct').value,qty=Number($('mixActual').value),weight=Number($('mixActualWeight').value);if(!mixPending){if(!sku||!Number.isInteger(qty)||qty<1||!Number.isInteger(weight)||weight<1){$('mixDialogStatus').textContent='Выберите аромат и укажите целые положительные объём и вес.';return}if(shop!==mixSource)return;const reason='Смешивание: масло '+mixNum('mixOil')+' мл, '+mixNum('mixPercent')+'%, вес '+weight+' г';mixPending={source:mixSource,payload:{sku,qty,reason,total_cost:0,request_id:crypto.randomUUID()}}}mixBusy=true;for(const id of ['mixProduct','mixProductSearch','mixActual','mixActualWeight','mixConfirm','mixCancel'])$(id).disabled=true;try{const r=await db.rpc('perfume_pos_v1',{p_shop:mixPending.source,p_action:'receipt',p_data:mixPending.payload});if(r.error)throw Error(r.error.message);if(!r.data||typeof r.data!=='object')throw Error('Ответ операции не подтверждён');$('mixReceiptStatus').textContent='Оприходовано: '+mixPending.payload.qty+' мл · '+shops[mixPending.source];mixPending=null;mixDialog.close();$('mixOil').value='';$('mixOil').dispatchEvent(new Event('input'));$('posRefresh')?.click();}catch(e){$('mixDialogStatus').textContent='Приход не подтверждён: '+e.message+'. Повторить с тем же номером операции.';}finally{mixBusy=false;$('mixConfirm').disabled=false;$('mixCancel').disabled=false;if(!mixPending)for(const id of ['mixProduct','mixProductSearch','mixActual','mixActualWeight'])$(id).disabled=false;}};
+}catch(e){console.error('Mix controls',e);}
 
 const crmSections=['overview','clients','orders','mail'];
 const navButtons=[...document.querySelectorAll('.admin-navigation [data-admin-section]')],workspaceButtons=[...$('adminWorkspaces').querySelectorAll('[data-admin-workspace]')],storeButtons=[...$('adminStores').querySelectorAll('[data-store]')];
@@ -1234,7 +1239,7 @@ function selectSection(next){
  }
 }
 root.ontoggle=()=>{if(!root.open)clearView();else if(!$('dashboard').classList.contains('hidden')&&!crmLoading&&!crm&&!stats.length)loadCRM()};
-for(const btn of navButtons)btn.onclick=()=>selectSection(btn.dataset.adminSection);
+for(const btn of navButtons)btn.onclick=()=>{try{selectSection(btn.dataset.adminSection)}catch(e){console.error('Navigation',e);navNotice('Ошибка переключения раздела. Откройте панель заново.')}};
 for(const btn of workspaceButtons)if(btn.dataset.adminWorkspace==='store')btn.onclick=()=>selectSection(lastStoreSection);
 for(const btn of storeButtons)btn.onclick=async()=>{
  const next=btn.dataset.store;
@@ -1255,6 +1260,7 @@ for(const btn of storeButtons)btn.onclick=async()=>{
    if(activeSection==='pos'){posCall('show',shop);readMerchSettings().then(ok=>{if(ok&&activeSection==='pos')posCall('updateCatalog')})}
  }catch(e){console.error('Shop switch',e);navNotice('Не удалось переключить магазин. Повторите попытку.');}finally{switchingStore=false;storeButtons.forEach(b=>b.disabled=false)}
 };
+storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)));
 document.addEventListener('admin:ready',()=>selectSection(activeSection));
 $('period').onchange=()=>loadCRM();
 $('crmQuery').oninput=draw;$('crmStatusFilter').onchange=draw;$('target').onchange=$('newsletter').oninput=refreshTarget;
@@ -1275,7 +1281,7 @@ $('sendCRM').onclick=async()=>{
  $('newsletter').value='';$('mailImg').value='';alert('В очереди '+count);await loadCRM(true,true);
  }catch(e){alert(e.message)}finally{busy=false;refreshTarget()}
 };
-db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN){root.open=false;posCall('reset');$('adminPOS').hidden=true;wipe();shop='gagarin';activeSection='overview';lastStoreSection='overview';merchConfigReady=false;merchReady=false;merchSettings.clear();merchEpoch++;storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)))}});
+db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN){root.open=false;posCall('reset');$('adminPOS').hidden=true;wipe();shop=initialShop;activeSection='overview';lastStoreSection='overview';merchConfigReady=false;merchReady=false;merchSettings.clear();merchEpoch++;storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)))}});
 })();
 
 el('mininaBotInspect').onclick=async()=>{const b=el('mininaBotInspect'),o=el('mininaBotResult');b.disabled=true;o.textContent='Проверяем…';try{const {data,error}=await db.functions.invoke('minina-bot-admin',{body:{action:'inspect'}});if(error)throw error;if(data.error)throw Error(data.error);o.textContent='Подключён: @'+data.bot.username+'\nWebhook: '+(data.webhook.configured?data.webhook.host:'не настроен')+'\nОписание: '+(data.description.description||'—')+'\nКраткое описание: '+(data.shortDescription.short_description||'—')+'\nКнопка: '+JSON.stringify(data.menu)+'\nКоманды: '+JSON.stringify(data.commands);}catch(e){o.textContent='Ошибка подключения: '+e.message;}finally{b.disabled=false;}};
