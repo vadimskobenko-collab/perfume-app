@@ -20,6 +20,16 @@ jobs:
           node --check assets/pwa-install.js
           node --check sw.js
           node --test tests/pwa-account.test.mjs
+      - name: Export public generated icons for repository commit
+        run: |
+          python - <<'PY'
+          import base64
+          from pathlib import Path
+          for p in sorted(Path('assets').glob('pwa-icon-*.png')):
+              data = base64.b64encode(p.read_bytes()).decode('ascii')
+              for i in range(0, len(data), 1000):
+                  print(f'PWAICON {p.name} {i//1000} {data[i:i+1000]}')
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: pwa-png-icons

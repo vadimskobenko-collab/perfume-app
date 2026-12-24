@@ -1,0 +1,14 @@
+name: Mixing calculator regression
+on:
+  push:
+    branches: [main, fix/mixing-manual-fallback]
+    paths: ['admin.html','scripts/check-mixing-manual.mjs','scripts/check-mixing-ux.mjs','.github/workflows/mixing-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node scripts/check-mixing-manual.mjs && node scripts/check-mixing-ux.mjs

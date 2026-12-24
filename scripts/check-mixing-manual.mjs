@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../admin.html',import.meta.url),'utf8');
+const lines=html.split('\n'),code=['mixFresh','mixHideManual','mixShowManual','mixManualIdentity','mixManualDraw','mixVariant','mixPremium','mixValidQuote'].map(n=>{const line=lines.find(l=>l.startsWith('function '+n+'('));assert.ok(line,n);return line;}).join('\n');
+const start=html.indexOf('async function mixFindVariants('),end=html.indexOf('function mixSelectProduct()',start);
+assert.ok(start>0&&end>start);
+const run=new Function('assert', `return (async()=>{${code}\n${html.slice(start,end)}
+const fields=Object.fromEntries(['mixManualBox','mixManualIdentity','mixManualFactory','mixManualQuality','mixManualPrice','mixManualHint','mixOilPrice','mixProduct','mixCandidates','mixFactory','mixPriceStatus'].map(id=>[id,{value:'',hidden:true,textContent:''}]));
+const $=id=>fields[id],mixNum=id=>fields[id].value.trim()===''?NaN:Number(fields[id].value.replace(',','.')),mixFmt=String,mixFixedSpirit=()=>({price:2.5}),mixDrawCosts=()=>{};
+let shop='gagarin',mixBusy=false,mixPending=null,mixLoading=false,mixQuote=null,mixSeq=0,mixLinkShop=shop,mixLinks=new Map(),mixVariantQuotes=new Map(),rows=[],chosen=null,searchCalls=0,mergeCalls=0;
+const products=[{id:'p',name:'Tilia'},{id:'p2',name:'Other'}];
+const db={from:()=>({select:()=>({eq:async()=>({data:rows})})}),rpc:async()=>{mergeCalls++;return{data:0}}};
+const withAdminTimeout=x=>x,mixLoadLinks=async()=>true,mixSupplier=async()=>{searchCalls++;throw Error('offline')},mixMessage=s=>{$('mixPriceStatus').textContent=s},mixClearChoice=()=>{mixQuote=null;mixHideManual();chosen=null},mixSetFactories=x=>{$('mixFactory').value=x||''},mixSetQualities=x=>{$('mixCandidates').value=x||''},mixApplyVariant=async v=>{chosen=v;mixMessage('cached')};
+$('mixProduct').value='p';await mixFindVariants();assert.equal($('mixManualBox').hidden,false);assert.equal($('mixManualIdentity').hidden,false);assert.equal(mergeCalls,0);assert.equal(mixFresh(),false);
+$('mixManualPrice').value='35,5';mixManualDraw();assert.equal(mixQuote,null);
+$('mixManualFactory').value=' Luzi ';mixManualDraw();assert.equal(mixQuote,null);
+$('mixManualQuality').value=' 336540-T ';mixManualDraw();assert.equal(mixFresh(),true);assert.equal(mixQuote.oil.price,35.5);assert.equal(mixQuote.oil.factory,'Luzi');assert.equal(mixQuote.oil.quality,'336540-T');assert.equal(mixQuote.oil.source,'manual_unverified');assert.equal(mixQuote.oil.url,undefined);assert.equal(mixQuote.spirit.price,2.5);
+for(const invalid of ['0','-1','100001','abc','']){$('mixManualPrice').value=invalid;mixManualDraw();assert.equal(mixFresh(),false);}
+$('mixManualPrice').value='35';mixManualDraw();assert.equal(mixFresh(),true);$('mixManualQuality').value='   ';assert.equal(mixFresh(),false);$('mixManualQuality').value='variant';mixManualDraw();assert.equal(mixFresh(),true);shop='minina';assert.equal(mixFresh(),false);shop='gagarin';$('mixProduct').value='p2';assert.equal(mixFresh(),false);
+await mixFindVariants();assert.equal($('mixManualPrice').value,'');assert.equal($('mixManualFactory').value,'');assert.equal(mixFresh(),false);
+$('mixProduct').value='p';
+const q={rule:'base',unit:'g',price:25,fetched_at:'2026-12-24T14:00:00Z'};
+rows=[{url:'giv',title:'Tilia (мотив), Giv Premium',code:'G',availability:'В наличии',quote:q},{url:'lz',title:'Tilia (мотив), Lz 336540',code:'336540',availability:'В наличии',quote:null},{url:'absent',title:'Tilia (мотив), Lz other',code:'N',availability:'Нет в наличии',quote:q}];
+const before=searchCalls;await mixFindVariants();assert.equal(searchCalls,before);assert.equal(chosen.url,'giv');assert.equal(mixVariantQuotes.has('absent'),false);assert.equal($('mixManualBox').hidden,true);
+mixShowManual(true);assert.equal($('mixManualBox').hidden,true);
+$('mixCandidates').value='lz';$('mixFactory').value='Luzi';mixShowManual();assert.equal($('mixManualIdentity').hidden,true);$('mixManualPrice').value='53';mixManualDraw();assert.equal(mixFresh(),true);assert.equal(mixQuote.oil.code,'336540');assert.equal(mixQuote.oil.url,'lz');
+mixLinks.set('p',{url:'lz'});await mixFindVariants(true);assert.equal(chosen.url,'lz');assert.equal(mergeCalls,0);assert.match($('mixPriceStatus').textContent,/сайт недоступен/);
+rows=rows.filter(x=>x.availability!=='В наличии');mixLinks.clear();await mixFindVariants();assert.equal(mixVariantQuotes.size,0);assert.equal($('mixManualIdentity').hidden,false);assert.equal(mixFresh(),false);
+})()`);
+await run(assert);
+console.log('Mixing manual fallback regression: PASS');
