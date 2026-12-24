@@ -78,8 +78,16 @@ async function search(query,name,brand){
  // Prioritize Premium but never silently guess if multiple candidates match.
  const isPremium=x=>/(?:givaudan|giv)[\s-]*premium/i.test(x.title+" "+x.url);
  list.sort((a,b)=>Number(isPremium(b))-Number(isPremium(a)));
- const items=list.slice(0,12);
- return {items,search_url:u.href,truncated:list.length>12};
+ const items=await Promise.all(list.slice(0,8).map(async item=>{
+  try{
+   const quote=await oilQuote(item.url);
+   const main=quote.title.split(/\(\s*(?:мотив|моно аромат)\s*\)/i)[0];
+   const expected=normCompact(name),full=normCompact(brand+" "+name),actual=normCompact(main);
+   const exact=actual===expected||(!!brand&&actual===full);
+   return {...item,url:quote.url,title:quote.title,quote,exact};
+  }catch(e){return {...item,exact:false,unverified:true};}
+ }));
+ return {items,search_url:u.href,truncated:list.length>8};
 }
 async function authorized(req){
  const token=req.headers.get("Authorization")||"";
