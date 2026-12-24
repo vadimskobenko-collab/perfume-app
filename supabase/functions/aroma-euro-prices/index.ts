@@ -36,6 +36,14 @@ function parse(html,kind,url){
   const available=!unavailable&&/в\s+наличии/i.test(area);
   return {title,code,price:values[0],unit:"g",rule:"base",availability:unavailable?"Нет в наличии":available?"В наличии":"Не определено",url,fetched_at:new Date().toISOString()};
  }
+ if(url.replace(/\/$/,"")===BASE+"/aksessuary/voda-parfyumernaya-1-ml"){
+  const code=area.match(/КОД\s*:\s*([\p{L}\p{N}._/-]+)/iu)?.[1];
+  if(code!=="AC-0441"||!/вода\s+парфюмерная,\s*1\s*мл/i.test(title))throw Error("Карточка основы или артикул изменились");
+  const wholesale=area.match(/Оптовые\s+цены\s*:\s*Кол-во\s*500\s*\+\s*Цены\s*(\d+(?:[.,]\d{1,4})?)\s*₽/i);
+  if(!wholesale)throw Error("Оптовый тариф 500+ не распознан");
+  const actual=price(wholesale[1]);if(actual!==2.5)throw Error("Оптовая цена основы изменилась: "+actual+" ₽/мл. Подтвердите новый тариф.");
+  return {title,code,price:actual,unit:"ml",rule:"over_1000_ml",tariff:"500+",availability:/нет\s+в\s+наличии/i.test(area)?"Нет в наличии":/в\s+наличии/i.test(area)?"В наличии":"Не определено",url,fetched_at:new Date().toISOString()};
+ }
  if(!/спирт|база|основа/i.test(title))throw Error("Нужна карточка спирта или основы");
  const values=new Set();
  for(const m of area.matchAll(/(?:свыше|более)\s*1\s*000\s*мл|1\s*000\s*\+\s*мл/gi)){
