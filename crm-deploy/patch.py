@@ -260,6 +260,110 @@ if '# ORDER_HISTORY_RESET_20261224' not in src:
     assert n==1,'Missing config capability'
     src+='\n# ORDER_HISTORY_RESET_20261224\n'
     print('Order history archive filters verified',file=sys.stderr)
+if 'def _dispatch_before_supplier_v1(' not in src:
+    import re
+    tree=ast.parse(src)
+    q=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='dispatch')
+    old=ast.get_source_segment(src,q)
+    helper=r'''
+def _ae_supplier_v1(data,header):
+    from urllib.request import build_opener,Request,HTTPRedirectHandler
+    from urllib.parse import urlsplit,urljoin,urlencode
+    from html.parser import HTMLParser
+    from datetime import datetime,timezone
+    import re
+    try:
+        require_admin(header)
+    except AuthError:
+        raise Bad(401,"Unauthorized") from None
+    if data.get("shop") not in ("gagarin","minina","by_minina"):
+        raise Bad(400,"Unknown store")
+    base="https://aroma-euro.ru"
+    def safe_url(s,oil=False):
+        if not isinstance(s,str) or len(s)>1000:raise ValueError("Некорректная ссылка")
+        u=urlsplit(urljoin(base,s))
+        if u.scheme!="https" or u.netloc!="aroma-euro.ru" or u.fragment:raise ValueError("Разрешён только сайт aroma-euro.ru")
+        if oil and not re.fullmatch(r"/perfume/[^/]+/?",u.path):raise ValueError("Нужна карточка конкретного масла")
+        return u.geturl()
+    class Redirect(HTTPRedirectHandler):
+        def redirect_request(self,req,fp,code,msg,headers,newurl):
+            return super().redirect_request(req,fp,code,msg,headers,safe_url(newurl))
+    class Parser(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True);self.skip=0;self.in_h1=False;self.title=[];self.words=[];self.links=[];self.link=None
+        def handle_starttag(self,tag,attrs):
+            if tag in ("script","style","noscript","template"):self.skip+=1
+            if self.skip:return
+            if tag=="h1":self.in_h1=True
+            if tag=="a":self.link=[dict(attrs).get("href",""),[]]
+        def handle_endtag(self,tag):
+            if tag in ("script","style","noscript","template"):
+                self.skip=max(0,self.skip-1);return
+            if self.skip:return
+            if tag=="h1":self.in_h1=False
+            if tag=="a" and self.link is not None:self.links.append(self.link);self.link=None
+        def handle_data(self,d):
+            if self.skip:return
+            self.words.append(d)
+            if self.in_h1:self.title.append(d)
+            if self.link is not None:self.link[1].append(d)
+    def clean(s):return " ".join(s.split())
+    def page(u):
+        with build_opener(Redirect()).open(Request(safe_url(u),headers={"User-Agent":"PerfumeInventory/1.0","Accept":"text/html","Accept-Language":"ru-RU,ru;q=0.9","Cache-Control":"no-cache"}),timeout=10) as res:
+            final=safe_url(res.geturl());raw=res.read(4000001)
+            if len(raw)>4000000:raise ValueError("Страница слишком большая")
+            charset=res.headers.get_content_charset() or "utf-8"
+        p=Parser();p.feed(raw.decode(charset,errors="replace"));return p,final
+    def number(x):return float(x.replace(" ","").replace(",","."))
+    def parse_price(p,kind):
+        title=clean(" ".join(p.title))
+        if not title:raise ValueError("Название товара не найдено")
+        all_text=clean(" ".join(p.words))
+        area=all_text[all_text.index(title):][:12000]
+        if kind=="oil":
+            vals={number(m) for m in re.findall(r"(\d+(?:[.,]\d{1,4})?)\s*(?:₽|руб\.?)\s*/?\s*за\s*1\s*грамм",area,re.I)}
+            code=re.search(r"КОД:\s*([A-Za-zА-Яа-я0-9._-]+)",area,re.I)
+            if len(vals)!=1 or not code:raise ValueError("Базовая цена за грамм или артикул не распознаны")
+            value=vals.pop()
+            if not 0<value<=100000:raise ValueError("Некорректная цена")
+            return dict(title=title,code=code.group(1),price=value,unit="g",rule="base",availability="Нет в наличии" if "нет в наличии" in area[:2500].lower() else "В наличии" if "в наличии" in area[:2500].lower() else "Не определено")
+        if not re.search(r"спирт|база|основа",title,re.I):raise ValueError("Нужна карточка спирта или основы")
+        vals=set()
+        for m in re.finditer(r"(?:свыше|более)\s*1\s*000\s*мл|1\s*000\s*\+\s*мл",area,re.I):
+            hit=re.match(r"\s*[:–—-]?\s*(\d+(?:[.,]\d{1,6})?)\s*(?:₽|руб\.?)\s*(?:/\s*(?:1\s*)?мл|за\s*1\s*мл)",area[m.end():m.end()+130],re.I)
+            if hit:vals.add(number(hit.group(1)))
+        if len(vals)!=1:raise ValueError("Тариф свыше 1000 мл с явной ценой за 1 мл не распознан")
+        value=vals.pop()
+        if not 0<value<=100000:raise ValueError("Некорректная цена")
+        return dict(title=title,price=value,unit="ml",rule="over_1000_ml")
+    try:
+        kind=data.get("kind")
+        if kind=="search":
+            query=str(data.get("query","")).strip()
+            if not query or len(query)>150:raise ValueError("Укажите название аромата")
+            search=base+"/index.php?"+urlencode({"dispatch":"products.search","search_performed":"Y","q":query})
+            p,_=page(search);items={}
+            for href,words in p.links:
+                try:
+                    u=safe_url(href,True);name=clean(" ".join(words))
+                    if 5<=len(name)<=250 and re.search(r"[а-яa-z]",name,re.I):items[u]=dict(url=u,title=name)
+                except ValueError:pass
+            return dict(items=list(items.values())[:50],search_url=search)
+        if kind not in ("oil","spirit"):raise ValueError("Неизвестный вид сырья")
+        p,final=page(safe_url(data.get("url",""),kind=="oil"))
+        safe_url(final,kind=="oil")
+        return dict(parse_price(p,kind),url=final,fetched_at=datetime.now(timezone.utc).isoformat())
+    except Exception as e:
+        if isinstance(e,ValueError):raise Bad(422,str(e)) from None
+        raise Bad(503,"Сайт поставщика не ответил или изменил формат карточки") from None
+
+def dispatch(data,header):
+    if isinstance(data,dict) and data.get("action")=="supplier_price_v1":
+        return _ae_supplier_v1(data,header)
+    return _dispatch_before_supplier_v1(data,header)
+'''
+    src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_supplier_v1(',1)+'\n'+helper,1)
+    print('Aroma Euro supplier adapter installed',file=sys.stderr)
 compile(src,'orders.py','exec')
 from decimal import Decimal
 class Bad(Exception):
