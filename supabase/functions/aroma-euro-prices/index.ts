@@ -20,7 +20,7 @@ async function page(value,oil=false){
  throw Error("Слишком много перенаправлений");
 }
 function price(s){return Number(String(s).replace(/\s/g,"").replace(",","."))}
-function parse(html,kind,url){
+function parse(html,kind,url,metadataOnly=false){
  const h=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/i);const title=clean(h?.[1]||"");if(!title)throw Error("Название товара не найдено");
  let area=clean(html.slice((h.index||0)+h[0].length)).slice(0,16000);
  // Stop before delivery or the other variants' inventory table.
@@ -31,10 +31,11 @@ function parse(html,kind,url){
  if(kind==="oil"){
   const codes=[...area.matchAll(/КОД\s*:\s*([\p{L}\p{N}._/-]+)/giu)].map(m=>m[1]);const code=codes[0]||area.match(/Артикул\s*([\p{L}\p{N}._/-]+)/iu)?.[1];if(!code)throw Error("Артикул не распознан");
   const values=[...new Set([...area.matchAll(/(\d+(?:[.,]\d{1,4})?)\s*(?:₽|руб\.?)\s*\/?\s*за\s*1\s*(?:грамм(?:а)?|гр\.?)(?=\s|$|[.,])/gi)].map(m=>price(m[1])))];
-  if(values.length!==1||!(values[0]>0&&values[0]<=100000))throw Error("Базовая цена за грамм не распознана однозначно");
+  const validPrice=values.length===1&&values[0]>0&&values[0]<=100000;
+  if(!validPrice&&!metadataOnly)throw Error("Базовая цена за грамм не распознана однозначно");
   const unavailable=/(?:нет\s+в\s+наличии|отсутствует\s+в\s+наличии)/i.test(area);
   const available=!unavailable&&/в\s+наличии/i.test(area);
-  return {title,code,price:values[0],unit:"g",rule:"base",availability:unavailable?"Нет в наличии":available?"В наличии":"Не определено",url,fetched_at:new Date().toISOString()};
+  return {title,code,price:validPrice?values[0]:null,unit:"g",rule:"base",availability:unavailable?"Нет в наличии":available?"В наличии":"Не определено",url,fetched_at:new Date().toISOString()};
  }
  if(url.replace(/\/$/,"")===BASE+"/aksessuary/voda-parfyumernaya-1-ml"){
   const code=area.match(/КОД\s*:\s*([\p{L}\p{N}._/-]+)/iu)?.[1];
@@ -77,25 +78,32 @@ function anchors(html,name,brand){
  return [...found.values()];
 }
 async function oilQuote(url){const p=await page(url,true);return parse(p.html,"oil",p.url);}
-async function search(query,name,brand){
+function exactName(title,name,brand){
+ const main=title.split(/\(\s*(?:мотив|моно аромат)\s*\)/i)[0];
+ const actual=normCompact(main),expected=normCompact(name),full=normCompact(brand+" "+name);
+ return actual===expected||(!!brand&&actual===full);
+}
+async function search(query,name,brand,seedUrl=""){
  if(!query||query.length>150||!name||name.length>150||brand.length>100)throw Error("Укажите название аромата");
  const u=new URL("/index.php",BASE);u.search=new URLSearchParams({dispatch:"products.search",search_performed:"Y",q:query}).toString();
- const p=await page(u.href);let list=anchors(p.html,name,brand);
- // If the full brand/name search has no matching product, retry the name only.
- if(!list.length&&normal(query)!==normal(name)){u.searchParams.set("q",name);const alt=await page(u.href);list=anchors(alt.html,name,brand);}
- // Prioritize Premium but never silently guess if multiple candidates match.
+ const found=new Map(),loaded=new Map();
+ function add(items){for(const x of items)found.set(x.url,x)}
+ const seedJob=seedUrl?(async()=>{try{const p=await page(seedUrl,true),q=parse(p.html,"oil",p.url,true);if(exactName(q.title,name,brand)){loaded.set(p.url,q);add([{url:p.url,title:q.title},...anchors(p.html,name,brand)]);}}catch{}})():Promise.resolve();
+ let searchError=null;
+ const searchJob=(async()=>{try{const p=await page(u.href);add(anchors(p.html,name,brand));if(!found.size&&normal(query)!==normal(name)){u.searchParams.set("q",name);const alt=await page(u.href);add(anchors(alt.html,name,brand));}}catch(e){searchError=e}})();
+ await Promise.all([seedJob,searchJob]);
+ if(!found.size&&searchError)throw searchError;
  const isPremium=x=>/(?:givaudan|giv)[\s-]*premium/i.test(x.title+" "+x.url);
- list.sort((a,b)=>Number(isPremium(b))-Number(isPremium(a)));
- const items=await Promise.all(list.slice(0,8).map(async item=>{
+ const list=[...found.values()].sort((a,b)=>Number(isPremium(b))-Number(isPremium(a)));
+ const items=await Promise.all(list.slice(0,12).map(async item=>{
   try{
-   const quote=await oilQuote(item.url);
-   const main=quote.title.split(/\(\s*(?:мотив|моно аромат)\s*\)/i)[0];
-   const expected=normCompact(name),full=normCompact(brand+" "+name),actual=normCompact(main);
-   const exact=actual===expected||(!!brand&&actual===full);
-   return {...item,url:quote.url,title:quote.title,quote,exact};
+   let info=loaded.get(item.url);
+   if(!info){const p=await page(item.url,true);info=parse(p.html,"oil",p.url,true)}
+   const exact=exactName(info.title,name,brand);
+   return {...item,url:info.url,title:info.title,code:info.code,availability:info.availability,quote:info.price===null?null:info,exact};
   }catch(e){return {...item,exact:false,unverified:true};}
  }));
- return {items,search_url:u.href,truncated:list.length>8};
+ return {items,search_url:u.href,truncated:list.length>12};
 }
 async function authorized(req){
  const token=req.headers.get("Authorization")||"";
@@ -114,7 +122,7 @@ async function handler(req){
  const raw=await req.text();if(raw.length>4096)return json({error:"Слишком большой запрос"},413);
  const data=JSON.parse(raw);
  if(!["gagarin","minina"].includes(data.shop))return json({error:"Неизвестный магазин"},400);
- if(data.kind==="search"){const q=String(data.query||"").trim(),n=String(data.name||q).trim(),b=String(data.brand||"").trim();return json(await search(q,n,b));}
+ if(data.kind==="search"){const q=String(data.query||"").trim(),n=String(data.name||q).trim(),b=String(data.brand||"").trim();return json(await search(q,n,b,String(data.seed_url||'')));}
  if(data.kind==="oil")return json(await oilQuote(data.url));
  if(data.kind==="spirit"){const p=await page(data.url);return json(parse(p.html,"spirit",p.url));}
  return json({error:"Неизвестный вид сырья"},400);
