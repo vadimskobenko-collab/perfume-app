@@ -265,11 +265,14 @@ window.initBannerPanel=function(options){
  });
  toolbar();
  return {
-   async selectShop(next){
-     if(!Object.hasOwn(shops,next)||busy||dialog.open)return false;
+   selectShop(next){
+     if(!Object.prototype.hasOwnProperty.call(shops,next)||busy||dialog.open)return false;
      if(next===shop)return true;
-     if(!root.open){if(dirty&&!confirm('Отменить неопубликованные изменения в '+shops[shop]+'?'))return false;gen++;dispose();shop=next;toolbar();info('');return true}
-     return await load(next)===true;
+     if(dirty&&!confirm('Отменить неопубликованные изменения в '+shops[shop]+'?'))return false;
+     // Switch locally; never await a network request from global navigation.
+     gen++;dispose();shop=next;toolbar();info('');
+     if(root.open)load(shop).catch(e=>{info('Не удалось получить баннеры. Нажмите «Обновить».',true)});
+     return true;
    }
  };
 };
