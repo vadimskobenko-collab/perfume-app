@@ -1,0 +1,42 @@
+name: Aroma Euro price smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/aroma-euro-prices/index.ts'
+      - '.github/workflows/aroma-price-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Test parsing and supplier connectivity
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const source=readFileSync('supabase/functions/aroma-euro-prices/index.ts','utf8');
+          const {parse,search,safe}=new Function(source.replace('Deno.serve(handler);','')+'\nreturn {parse,search,safe};')();
+          const oil=parse('<h1>Marc-Antoine Barrois - Tilia (мотив), Giv Premium</h1><p>КОД: DMT42318/28</p><p>25.00 ₽ /за 1 грамм</p><p>Оптовые цены 100+ 24.25 ₽</p><p>В наличии</p><p>Минимальное кол-во парфюмерного масла</p><p>Нет в наличии</p>','oil','https://aroma-euro.ru/perfume/test/');
+          assert.equal(oil.code,'DMT42318/28');
+          assert.equal(oil.price,25);
+          assert.equal(oil.availability,'В наличии');
+          const spirit=parse('<h1>Спирт парфюмерный</h1><p>Свыше 1000 мл 0,85 ₽/мл</p>','spirit','https://aroma-euro.ru/test/');
+          assert.equal(spirit.price,0.85);
+          assert.equal(spirit.rule,'over_1000_ml');
+          assert.throws(()=>safe('https://example.com/'));
+          console.log('Fixture parsing and URL allowlist: passed');
+          const rejected=await fetch('https://lsfvqgbcgykyyrdbgdtn.supabase.co/functions/v1/aroma-euro-prices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shop:'gagarin',kind:'search',query:'Tilia'}),signal:AbortSignal.timeout(10000)});
+          assert.ok([401,403].includes(rejected.status),'Unauthenticated invocation must be rejected');
+          console.log('Edge authorization rejection:',rejected.status);
+          const live=await search('Marc-Antoine Barrois Tilia','Tilia','Marc-Antoine Barrois');
+          console.log('Live matching variants:',JSON.stringify(live.items.map(x=>({title:x.title,exact:x.exact,code:x.quote?.code,price:x.quote?.price,availability:x.quote?.availability}))));
+          const preferred=live.items.find(x=>x.exact&&x.quote?.code==='DMT42318/28'&&/Giv(?:audan)? Premium/i.test(x.title));
+          assert.ok(preferred,'Tilia Giv Premium card and article must be verified');
+          console.log('Live Tilia supplier price:',preferred.quote.price,preferred.quote.unit,preferred.quote.availability);
+          JS
