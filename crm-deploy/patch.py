@@ -228,6 +228,38 @@ def quote(data,catalog,shop,check_amount=True):
         src,n=re.subn(pattern,r'\1,"sampleGiftV3"\2',src,count=1)
         assert n==1,'Missing request schema '+action
     src=src.replace('("items","method","set","box","bottle","promo","sampleGiftV1","sampleGiftV2")','("items","method","set","box","bottle","promo","sampleGiftV1","sampleGiftV2","sampleGiftV3")')
+# Archive pre-reset customer orders from every active order-history read.
+# No client profile or CRM order record is deleted; existing order IDs remain unique.
+if '# ORDER_HISTORY_RESET_20261224' not in src:
+    import re
+    cutoff="TIMESTAMPTZ '2026-12-24 09:16:14.291341+00'"
+    tree=ast.parse(src)
+    raw=src.encode('utf-8')
+    offsets=[0]
+    for line in raw.splitlines(keepends=True):offsets.append(offsets[-1]+len(line))
+    edits=[];reads=0;status_writes=0
+    for node in ast.walk(tree):
+        if not (isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr=='execute' and node.args and isinstance(node.args[0],ast.Constant) and isinstance(node.args[0].value,str)):continue
+        arg=node.args[0];sql=arg.value;new=sql
+        if re.match(r'\s*SELECT\b',sql,re.I):
+            new,n=re.subn(r'(\bFROM\s+crm\.orders\s+WHERE\s+)(?=shop\s*=\s*%s)',lambda m:m.group(1)+'at >= '+cutoff+' AND ',new,flags=re.I)
+            reads+=n
+            new,n=re.subn(r'(\bJOIN\s+crm\.orders\s+o\s+ON\s+)',lambda m:m.group(1)+'o.at >= '+cutoff+' AND ',new,flags=re.I)
+        elif re.match(r'\s*UPDATE\s+crm\.orders\s+SET\s+state\s*=',sql,re.I):
+            new,n=re.subn(r'(\bWHERE\s+)(?=shop\s*=\s*%s)',lambda m:m.group(1)+'at >= '+cutoff+' AND ',new,flags=re.I)
+            assert n==1,'Order status update predicate not recognized'
+            status_writes+=n
+        elif re.match(r'\s*UPDATE\s+crm\.customer_inbox\b',sql,re.I):
+            new,n=re.subn(r'(\bFROM\s+crm\.orders\s+o\s+WHERE\s+)',lambda m:m.group(1)+'o.at >= '+cutoff+' AND ',new,flags=re.I)
+        if new!=sql:
+            edits.append((offsets[arg.lineno-1]+arg.col_offset,offsets[arg.end_lineno-1]+arg.end_col_offset,repr(new).encode('utf-8')))
+    assert reads>=2 and status_writes>=1,'Required order history queries not found'
+    for a,b,v in sorted(edits,reverse=True):raw=raw[:a]+v+raw[b:]
+    src=raw.decode('utf-8')
+    src,n=re.subn(r'("shopSettingsV1"\s*:\s*True)',r'\1,"ordersResetAt":1798103774291',src,count=1)
+    assert n==1,'Missing config capability'
+    src+='\n# ORDER_HISTORY_RESET_20261224\n'
+    print('Order history archive filters verified',file=sys.stderr)
 compile(src,'orders.py','exec')
 from decimal import Decimal
 class Bad(Exception):
