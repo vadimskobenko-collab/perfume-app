@@ -322,7 +322,7 @@ def _ae_supplier_v1(data,header):
         area=all_text[all_text.index(title):][:12000]
         if kind=="oil":
             vals={number(m) for m in re.findall(r"(\d+(?:[.,]\d{1,4})?)\s*(?:₽|руб\.?)\s*/?\s*за\s*1\s*грамм",area,re.I)}
-            code=re.search(r"КОД:\s*([A-Za-zА-Яа-я0-9._-]+)",area,re.I)
+            code=re.search(r"КОД:\s*([A-Za-zА-Яа-я0-9._/-]+)",area,re.I)
             if len(vals)!=1 or not code:raise ValueError("Базовая цена за грамм или артикул не распознаны")
             value=vals.pop()
             if not 0<value<=100000:raise ValueError("Некорректная цена")
@@ -364,6 +364,9 @@ def dispatch(data,header):
 '''
     src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_supplier_v1(',1)+'\n'+helper,1)
     print('Aroma Euro supplier adapter installed',file=sys.stderr)
+
+# Upgrade already installed supplier adapter as well as fresh installations.
+src=src.replace("[A-Za-zА-Яа-я0-9._-]+","[A-Za-zА-Яа-я0-9._/-]+")
 compile(src,'orders.py','exec')
 from decimal import Decimal
 class Bad(Exception):
