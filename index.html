@@ -1350,7 +1350,7 @@ function pcButton(text,fn,secondary=false){const b=pcMake('button','pc-action'+(
 function pcRecordOrder(id,data){
   const old=pcLocalOrders.find(x=>x.id===id);
   const items=data.items.map(x=>({id:String(x.id),qty:x.qty,name:products.find(p=>String(p.id)===String(x.id))?.name||'Аромат',pack:!!products.find(p=>String(p.id)===String(x.id)&&isGiftPackaging(p))}));
-  const row={id,at:old?.at||Date.now(),amount:data.amount,method:data.method,set:data.set,items,box:data.box,bottle:data.bottle,recorded:!!old?.recorded};
+  const row={id,at:old?.at||Date.now(),amount:data.amount,method:data.method,set:data.set,items,box:data.box,bottle:data.bottle,sampleGiftV3:data.sampleGiftV3===true,recorded:!!old?.recorded};
   pcLocalOrders=[row,...pcLocalOrders.filter(x=>x.id!==id)].slice(0,50);
   pcWrite(pcOrdersKey,pcLocalOrders);
 }
@@ -1402,7 +1402,8 @@ function pcRefreshHistory(quiet=false){
 function pcRepeat(o){
   if(!pcCatalogReady){alert('Дождитесь загрузки каталога.');return}
   const items=Array.isArray(o.items)?o.items:[],found=[],missing=[];
-  for(const item of items){
+  for(const [index,item] of items.entries()){
+    if(o.sampleGiftV3===true&&index===items.length-1&&item.qty===3)continue;
     const p=products.find(x=>String(x.id)===String(item.id));
     if(p&&Number.isSafeInteger(item.qty)&&item.qty>0&&item.qty<=1000)found.push({p,qty:item.qty});
     else missing.push(item.name||'Недоступный товар');
@@ -1963,12 +1964,12 @@ function totalMl(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?0:(ca
 function sampleMainTotal(rate=promoUnit){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?0:(cart[p.id]||0)*rate(p)),0)}
 function giftEligible(){return giftEnabled&&(setOrder?(checkoutPromo?3500:setPrice)>=4500:sampleMainTotal()>=4500)}
 function selectedGift(){return giftEligible()?setGift:null}
-function checkoutItems(){const items=setOrder?setOrder.items.map(p=>({id:p.id,qty:10})):basketItems();const gift=selectedGift();return gift?[...items,{id:gift.id,qty:5}]:items}
+function checkoutItems(){const items=setOrder?setOrder.items.map(p=>({id:p.id,qty:10})):basketItems();const gift=selectedGift();return gift?[...items,{id:gift.id,qty:3}]:items}
 function drawGiftOffer(){
  const root=$('giftOffer'),text=$('giftOfferText'),choose=$('giftChoose'),picker=$('giftPicker');
  root.hidden=!giftEligible()||!!selectedGift();
  if(root.hidden){picker.hidden=true;return}
- text.textContent='Выберите аромат 5 мл в подарок к заказу.';
+ text.textContent='Выберите аромат 3 мл в подарок к заказу.';
  choose.hidden=false;
 }
 function perfumeSearch(p,q,extra=''){const norm=s=>String(s??'').toLocaleLowerCase('ru').replace(/ё/g,'е').normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();const hay=norm([p.name,p.name_ru,p.search_aliases,p.brand,p.filterMeta?.brand,extra].filter(Boolean).join(' '));const compact=hay.replace(/ /g,'');return norm(q).split(' ').every(t=>hay.includes(t))||compact.includes(norm(q).replace(/ /g,''));}
@@ -1986,7 +1987,7 @@ function drawSampleCheckout(){
   const row=document.createElement('div');row.className='sample-checkout-row';const info=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');name.textContent=p.name;meta.textContent=metaText;info.append(name,meta);const amount=document.createElement('span');amount.textContent=priceText;if(isGift)amount.classList.add('sample-free');const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Убрать '+p.name);remove.onclick=()=>{if(promoSubmitting||promoChecking)return;removeAction();refreshSamplePromo();render();$('checkoutError').hidden=true};row.append(info,amount,remove);list.append(row)
  }
  for(const p of rows){const count=sampleQty(p);addRow(p,'Пробник 3 мл'+(count>1?' × '+count:''),sampleMoney(count*3*promoUnit(p)),false,()=>{sampleCart[p.id]--;if(!sampleCart[p.id])delete sampleCart[p.id];if(!basketItems().length)closeCheckout()})}
- if(gift)addRow(gift,'Комплимент к заказу · 5 мл','0 ₽',true,()=>{setGift=null});
+ if(gift)addRow(gift,'Комплимент к заказу · 3 мл','0 ₽',true,()=>{setGift=null});
  drawGiftOffer()
 }
 
@@ -2937,7 +2938,7 @@ function promoTotal(){
 }
 function promoData(){
   const data={set:!!setOrder,method:'pickup',items:checkoutItems()};
-  if(giftEnabled)data.sampleGiftV2=true;
+  if(selectedGift())data.sampleGiftV3=true;
   if(setOrder)Object.assign(data,{box:choices.box,bottle:choices.bottle});
   return data;
 }
@@ -3026,7 +3027,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
   const method=new FormData(form).get('deliveryMethod');
   if(!method){$('checkoutError').textContent='Выберите способ получения заказа.';$('checkoutError').hidden=false;return}
   if(method==='ozon'&&pcPoints.length&&!$('pcCheckoutPoints').querySelector('input:checked')){$('checkoutError').textContent='Выберите ПВЗ для доставки.';$('checkoutError').hidden=false;return;}
-  const ml=(setOrder?30:totalMl())+(selectedGift()?5:0);
+  const ml=(setOrder?30:totalMl())+(selectedGift()?3:0);
   const hasItems=setOrder||basketItems().length>0;
   if(!hasItems)return;
   const city=$('ozonCity').value.trim();
@@ -3070,7 +3071,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
     else message+='▪️ '+p.name+' — '+qty+' мл ('+item.toLocaleString('ru-RU')+' ₽, по '+unit+' ₽/мл)\n';
   });
   if(!setOrder){for(const p of products.filter(p=>sampleQty(p))){const count=sampleQty(p),cost=promoUnit(p)*3*count;sum+=cost;message+='▪️ '+p.name+' — пробник 3 мл'+(count>1?' × '+count:'')+' ('+sampleMoney(cost)+')\n'}}
-  if(selectedGift())message+='▪️ '+selectedGift().name+' — комплимент 5 мл (подарок, 0 ₽)\n';
+  if(selectedGift())message+='▪️ '+selectedGift().name+' — комплимент 3 мл (подарок, 0 ₽)\n';
   message+='\n';
   if(ml)message+='Общий объём: '+ml+' мл\n';
   const giftQty=setOrder?0:totalGiftQty();
@@ -3188,7 +3189,7 @@ async function contactApi(action,extra={}){
 }
 async function saveRequest(sum,method,phone,promo=''){
  const items=checkoutItems();
- const data={set:!!setOrder,items,amount:sum,method};if(giftEnabled)data.sampleGiftV2=true;
+ const data={set:!!setOrder,items,amount:sum,method};if(selectedGift())data.sampleGiftV3=true;
  if(promo)data.promo=promo;
  if(setOrder)Object.assign(data,{box:choices.box,bottle:choices.bottle});
  const digits=String(phone).replace(/\D/g,'').replace(/^8/,'7');
@@ -3227,7 +3228,7 @@ async function saveRequest(sum,method,phone,promo=''){
 async function prepareContacts(){
  if(!crmConfigured)return;
  const info=await contactApi('config');
- crmReady=info.orders===true;samplesEnabled=info.samplesV1===true;giftEnabled=samplesEnabled&&info.sampleGiftV2===true;if(current)drawSampleButton();if($('checkoutOverlay').classList.contains('open'))drawCheckoutPromo();render();
+ crmReady=info.orders===true;samplesEnabled=info.samplesV1===true;giftEnabled=samplesEnabled&&info.sampleGiftV3===true;if(current)drawSampleButton();if($('checkoutOverlay').classList.contains('open'))drawCheckoutPromo();render();
  crmOrderPhoneRequired=info.orderPhoneRequired===true;
  if(info.contacts!==true||info.history!==true||!info.policy?.startsWith('https://')||!tg?.initData)return;
  try{
