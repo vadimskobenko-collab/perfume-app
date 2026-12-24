@@ -1,0 +1,20 @@
+name: Gagarin
+options:
+  bundleIdPrefix: ru.gagarinparfum
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Gagarin:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.gagarinparfum.store
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: GAGARIN
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
