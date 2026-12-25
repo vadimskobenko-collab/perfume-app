@@ -773,6 +773,7 @@ fieldset[data-fv-group]{border:1px solid var(--field-error)!important;border-rad
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/pwa-icon-180.png">
 <link rel="stylesheet" href="./assets/pwa-install.css">
+<link rel="stylesheet" href="./assets/pwa-customer-v1.css">
 <script src="./assets/pwa-install.js" defer></script>
 </head>
 <body class="v2-home">
@@ -1072,6 +1073,14 @@ fieldset[data-fv-group]{border:1px solid var(--field-error)!important;border-rad
     </form>
   </section>
 </div>
+<dialog id="pwaCustomerDialog" aria-labelledby="pwaCustomerTitle"><header class="pwa-account-head"><h2 id="pwaCustomerTitle">Личный кабинет</h2><button type="button" class="pwa-close" id="pwaCustomerClose" aria-label="Закрыть">×</button></header><div class="pwa-account-body">
+<p id="pwaCustomerStatus" class="pwa-status" role="status" aria-live="polite"></p>
+<section id="pwaCustomerPhonePanel"><h3>Вход по телефону</h3><p class="pwa-sub">Введите номер. Мы покажем, куда позвонить для подтверждения. Код вводить не нужно.</p><label>Номер телефона<input id="pwaCustomerPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 (999) 123-45-67" maxlength="22"></label><label class="pwa-consent"><input id="pwaCustomerAccept" type="checkbox"><span>Согласен на обработку номера, профиля и данных заказов. Для подтверждения номера используется SMS.RU. <a id="pwaCustomerPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a></span></label><button class="pwa-primary" type="button" id="pwaCustomerStart">Получить номер для звонка</button></section>
+<section id="pwaCustomerCallPanel" hidden><h3>Подтвердите номер</h3><p class="pwa-sub">Позвоните со своего телефона и вернитесь в приложение.</p><a id="pwaCustomerDial" class="pwa-primary"></a><a id="pwaCustomerBackup" class="pwa-secondary" hidden></a><button type="button" class="pwa-secondary" id="pwaCustomerPoll">Проверить звонок</button></section>
+<section id="pwaCustomerProfilePanel" hidden><h3>Ваши данные</h3><p class="pwa-sub" id="pwaCustomerVerifiedPhone"></p><form id="pwaCustomerProfileForm"><label>Имя *<input id="pwaCustomerFirst" autocomplete="given-name" maxlength="100" required></label><label>Фамилия *<input id="pwaCustomerLast" autocomplete="family-name" maxlength="100" required></label><label>Отчество<input id="pwaCustomerMiddle" autocomplete="additional-name" maxlength="100"></label><label>Дата рождения *<input id="pwaCustomerBirth" type="text" inputmode="numeric" autocomplete="bday" maxlength="8" placeholder="ДДММГГГГ" required></label><button type="submit" class="pwa-primary" id="pwaCustomerProfileSave">Сохранить</button></form></section>
+<section id="pwaCustomerAccountPanel" hidden><h3 id="pwaCustomerAccountName"></h3><p id="pwaCustomerAccountPhone" class="pwa-sub"></p><div class="pwa-account-actions"><button type="button" class="pwa-secondary" id="pwaCustomerEdit">Личные данные</button><button type="button" class="pwa-secondary" id="pwaCustomerFavorites">Избранное</button></div><div class="pwa-history-head"><h3>Мои заказы</h3><button type="button" class="pwa-secondary" id="pwaCustomerRefresh">Обновить</button></div><div id="pwaCustomerHistory"></div><button type="button" class="pwa-secondary" id="pwaCustomerLogout">Выйти</button><button type="button" class="pwa-delete" id="pwaCustomerDelete">Удалить личный кабинет</button></section>
+</div></dialog>
+<script src="./assets/pwa-customer-v1.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./supabase-config.js?v=3"></script>
 <script>
 (function(){
@@ -1425,12 +1434,12 @@ function pcRepeat(o){
       const radio=[...document.querySelectorAll('input[name="set-'+key+'"]')].find(x=>x.value===o[key]);
       if(radio){radio.checked=true;radio.dispatchEvent(new Event('change'))}
     }
-    crmLast='';$('pcDialog').close();openBuilder();return;
+    crmLast='';if($('pcDialog').open)$('pcDialog').close();openBuilder();return;
   }
   if(missing.length&&!confirm('Недоступные позиции: '+missing.join(', ')+'. Повторить только доступные?'))return;
   if(basketItems().length&&!confirm('Заменить текущую корзину товарами из этой заявки?'))return;
   cart=Object.create(null);sampleCart=Object.create(null);for(const {p,qty} of found){if(qty===5&&!isGiftPackaging(p))continue;if(qty===3&&!isGiftPackaging(p)){if(samplesEnabled)sampleCart[p.id]=sampleQty(p)+1}else cart[p.id]=qty;}
-  crmLast='';countBasket();$('pcDialog').close();render();
+  crmLast='';countBasket();if($('pcDialog').open)$('pcDialog').close();render();
   alert('Корзина восстановлена. Актуальная сумма: '+totalPrice().toLocaleString('ru-RU')+' ₽. Проверьте её перед оформлением.');
 }
 function pcDrawOrders(list){
@@ -1475,7 +1484,7 @@ function pcSavePoint(city,address,phone='',editingId=null){
   pcPoints=next;return true;
 }
 function pcPreferredPhone(fallback=''){
-  const value=pcProfile?.phone||fallback||'';
+  const value=(pwa?.enabled()?pwa.phone():pcProfile?.phone||fallback)||'';
   return value?formatRussianPhone(value):'';
 }
 function pcDrawPoints(list){
@@ -1517,6 +1526,7 @@ function pcDrawPoints(list){
 let pcCheckoutPhoneEdited=false;
 function pcCheckoutOptions(){
   const group=$('pcCheckoutPoints');group.replaceChildren();
+  if(pwa?.enabled()){ $('pcCheckoutPointsLabel').hidden=true;$('ozonCity').value='';$('ozonAddress').value='';$('pcRememberPoint').checked=false;return; }
   const addChoice=(value,title,subtitle,checked)=>{
     const label=pcMake('label','pc-point-choice'),radio=pcMake('input');radio.type='radio';radio.name='savedOzonPoint';radio.value=value;radio.checked=checked;
     const copy=pcMake('span','pc-point-choice-copy');copy.append(pcMake('strong','',title));if(subtitle)copy.append(pcMake('small','',subtitle));
@@ -1529,6 +1539,7 @@ function pcCheckoutOptions(){
 }
 function pcFillOzon(force=false){
   const isOzon=document.querySelector('input[name="deliveryMethod"]:checked')?.value==='ozon';
+  if(pwa?.enabled()){$('pcCheckoutPointsLabel').hidden=true;$('pcManualOzon').hidden=!isOzon;$('ozonCity').required=isOzon;$('ozonAddress').required=isOzon;$('pcRememberPoint').disabled=true;$('pcRememberPoint').checked=false;$('ozonPhone').value=pcPreferredPhone();return;}
   const radios=[...$('pcCheckoutPoints').querySelectorAll('input[type="radio"]')];
   for(const radio of radios){radio.disabled=!isOzon;radio.required=isOzon&&pcPoints.length>0}
   const choice=radios.find(r=>r.checked)?.value;
@@ -1715,6 +1726,7 @@ function pcInit(){
 
   $('pcOpen').onclick=()=>{
     haptic('light');
+    if(pwa&&(pwa.enabled()||pwa.standalone())){pwa.open();return;}
     if(pcAccountActive&&crmInfo?.accountConsent){
       pcShowConnectedCabinet();
       if(pcTab==='orders')pcRefreshHistory();else pcRefreshIdentity();
@@ -2994,7 +3006,8 @@ $('promoCode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyCheckou
 
 function openCheckout(order=null){
   if(!order&&!basketItems().length)return;
-  if(!ORDER_CHAT){alert('Не указан Telegram для приёма заказов.');return}
+  if(pwa&&(pwa.enabled()||pwa.standalone())&&!pwa.ready()){pwa.open(()=>openCheckout(order));return;}
+  if(!ORDER_CHAT&&!pwa?.enabled()){alert('Не указан Telegram для приёма заказов.');return}
   setOrder=order;setGift=null;$('giftPicker').hidden=true;
   $('setSummary').hidden=!order;
   $('setDetails').textContent=order?order.details:'';
@@ -3002,7 +3015,13 @@ function openCheckout(order=null){
   resetCheckoutPromo();
   pcCheckoutPhoneEdited=false;
   pcCheckoutOptions();
-  $('ozonPhone').value=pcPreferredPhone(pcPoints.find(p=>p.phone)?.phone);
+  const phoneCheckout=pwa?.enabled()===true;
+  $('ozonPhone').readOnly=phoneCheckout;
+  $('pcRememberPoint').closest('label').hidden=phoneCheckout;
+  const pickup=document.querySelector('input[name="deliveryMethod"][value="pickup"]');
+  if(pickup){pickup.disabled=phoneCheckout&&crmShop==='minina';pickup.closest('label').hidden=pickup.disabled;if(pickup.disabled){pickup.checked=false;document.querySelector('input[name="deliveryMethod"][value="ozon"]').checked=true;}}
+  document.querySelector('.checkout-footnote').textContent=phoneCheckout?'Заказ будет зарегистрирован в магазине. Номер и статус появятся в личном кабинете.':'После подтверждения откроется Telegram с подготовленным сообщением. Чтобы отправить заказ, нажмите «Отправить».';
+  $('ozonPhone').value=pcPreferredPhone(phoneCheckout?'':pcPoints.find(p=>p.phone)?.phone);
   $('ozonPhone').setCustomValidity('');
   updateDeliveryFields();
   $('checkoutOverlay').classList.add('open');
@@ -3034,7 +3053,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
   if(!fvValidate(form))return;
   const method=new FormData(form).get('deliveryMethod');
   if(!method){$('checkoutError').textContent='Выберите способ получения заказа.';$('checkoutError').hidden=false;return}
-  if(method==='ozon'&&pcPoints.length&&!$('pcCheckoutPoints').querySelector('input:checked')){$('checkoutError').textContent='Выберите ПВЗ для доставки.';$('checkoutError').hidden=false;return;}
+  if(!pwa?.enabled()&&method==='ozon'&&pcPoints.length&&!$('pcCheckoutPoints').querySelector('input:checked')){$('checkoutError').textContent='Выберите ПВЗ для доставки.';$('checkoutError').hidden=false;return;}
   const ml=(setOrder?30:totalMl())+(selectedGift()?3:0);
   const hasItems=setOrder||basketItems().length>0;
   if(!hasItems)return;
@@ -3097,17 +3116,34 @@ $('checkoutForm').addEventListener('submit',async e=>{
   if(comment){
     message+='\n💬 Комментарий к заказу:\n'+comment+'\n';
   }
-  if(method==='ozon'&&!$('pcManualOzon').hidden&&$('pcRememberPoint').checked){if(!pcSavePoint(city,address,phone))return;}
+  if(!pwa?.enabled()&&method==='ozon'&&!$('pcManualOzon').hidden&&$('pcRememberPoint').checked){if(!pcSavePoint(city,address,phone))return;}
+  const direct=pwa?.enabled()===true;
+  if(direct&&!pwa.ready()){pwa.open();return;}
+  let directNumber='';
   promoSubmitting=true;
   const submit=form.querySelector('button[type="submit"]');
   submit.disabled=true;submit.textContent='Подтверждаем заказ…';form.inert=true;
   try{
-    const number=await saveRequest(sum,method,phone,checkoutPromo);
-    message='Заказ № '+number+'\n\n'+message;
+    if(direct){
+      const data={set:!!setOrder,items:checkoutItems(),amount:sum,method,phone,city,address,comment};
+      if(selectedGift())data.sampleGiftV3=true;
+      if(checkoutPromo)data.promo=checkoutPromo;
+      if(setOrder)Object.assign(data,{box:choices.box,bottle:choices.bottle});
+      directNumber=await pwa.submitOrder(data);
+    }else{
+      const number=await saveRequest(sum,method,phone,checkoutPromo);
+      message='Заказ № '+number+'\n\n'+message;
+    }
   }catch(error){
-    $('checkoutError').textContent=error.status===409?'Цена или состав заказа изменились. Проверьте заказ ещё раз.':error.status===401?'Откройте магазин заново через Telegram и повторите заказ.':'Не удалось зарегистрировать заказ. Попробуйте ещё раз.';
+    if(direct&&error.status===401){pwa.invalidate();pwa.open();}
+    $('checkoutError').textContent=direct?(error.message||'Не удалось подтвердить заказ. Проверьте историю или повторите.') : error.status===409?'Цена или состав заказа изменились. Проверьте заказ ещё раз.':error.status===401?'Откройте магазин заново через Telegram и повторите заказ.':'Не удалось зарегистрировать заказ. Попробуйте ещё раз.';
     $('checkoutError').hidden=false;return;
   }finally{promoSubmitting=false;form.inert=false;submit.disabled=false;submit.textContent='Подтвердить заказ →'}
+  if(direct){
+    logWeek('checkout',setOrder?Array.from(new Set(setOrder.items)):products.filter(p=>cart[p.id]>0));
+    closeCheckout();cart=Object.create(null);sampleCart=Object.create(null);setGift=null;render();
+    v2Toast('Заказ № '+directNumber+' принят');haptic('heavy');pwa.open();return;
+  }
   const link='https://t.me/'+ORDER_CHAT+'?text='+encodeURIComponent(message);
   logWeek('checkout',setOrder?Array.from(new Set(setOrder.items)):products.filter(p=>cart[p.id]>0));
   closeCheckout();
@@ -3161,6 +3197,7 @@ v2Init();
 
 const crmShop='gagarin',crmBase='https://perfume-crm.duckdns.org';
 const crmConfigured=crmBase.startsWith('https://');
+const pwa=window.createPerfumePwaCustomer?.({shop:crmShop,base:crmBase,telegram:tg,onFavorites:()=>v2Navigate('favorites'),onRepeat:order=>pcRepeat(order),onProfile:()=>pcUpdateEntry()});
 let crmReady=false,crmOrderPhoneRequired=false,crmInfo=null,crmCart=false,crmOrdered=false,crmLast='',crmLastAt=0,crmId='';
 function countShop(event){
  if(db)Promise.resolve(db.rpc('perfume_count_v1',{p_shop:crmShop,p_event:event})).catch(()=>{});
@@ -3236,6 +3273,7 @@ async function saveRequest(sum,method,phone,promo=''){
 async function prepareContacts(){
  if(!crmConfigured)return;
  const info=await contactApi('config');
+ pwa?.configure(info);
  crmReady=info.orders===true;samplesEnabled=info.samplesV1===true;giftEnabled=samplesEnabled&&info.sampleGiftV3===true;if(current)drawSampleButton();if($('checkoutOverlay').classList.contains('open'))drawCheckoutPromo();render();
  crmOrderPhoneRequired=info.orderPhoneRequired===true;
  if(info.contacts!==true||info.history!==true||!info.policy?.startsWith('https://')||!tg?.initData)return;
