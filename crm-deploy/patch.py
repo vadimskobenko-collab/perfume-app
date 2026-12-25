@@ -377,6 +377,23 @@ if 'def _dispatch_before_pwa_admin_test_v1(' not in src:
     src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_pwa_admin_test_v1(',1)+'\n'+helper,1)
     print('Admin-only SMS.RU diagnostic installed',file=sys.stderr)
 
+# Publish a non-sensitive diagnostic capability only when this code is actually running.
+if 'def _dispatch_before_pwa_capability_v1(' not in src:
+    tree=ast.parse(src)
+    q=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='dispatch')
+    assert [a.arg for a in q.args.args]==['data','header'],'Unknown CRM dispatch interface'
+    old=ast.get_source_segment(src,q)
+    capability=r'''
+def dispatch(data,header):
+    result=_dispatch_before_pwa_capability_v1(data,header)
+    if isinstance(data,dict) and data.get("action")=="config" and data.get("shop") in ("gagarin","minina") and isinstance(result,dict):
+        result=dict(result)
+        result["pwaCallAdminTestV1"]=True
+    return result
+'''
+    src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_pwa_capability_v1(',1)+'\n'+capability,1)
+    print('CRM diagnostic capability installed',file=sys.stderr)
+
 compile(src,'orders.py','exec')
 from decimal import Decimal
 class Bad(Exception):

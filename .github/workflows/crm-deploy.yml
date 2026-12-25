@@ -6,7 +6,10 @@ on:
     paths:
       - crm-deploy/patch.py
       - crm-deploy/revision.txt
-permissions: {}
+      - crm-deploy/verify_live.py
+      - .github/workflows/crm-deploy.yml
+permissions:
+  contents: read
 concurrency:
   group: perfume-crm-production
   cancel-in-progress: false
@@ -14,11 +17,20 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     env:
       CRM_DEPLOY_BUNDLE: ${{ secrets.CRM_DEPLOY_BUNDLE }}
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Test diagnostic patch in isolation
+        run: python3 -m unittest discover -s tests -p 'test_pwa_admin_patch.py'
+      - name: Check whether VPS pull already deployed the update
+        id: precheck
+        continue-on-error: true
+        run: python3 crm-deploy/verify_live.py
       - name: Deploy through restricted SSH
+        if: steps.precheck.outcome != 'success'
+        continue-on-error: true
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -39,3 +51,6 @@ jobs:
           PY
           unset CRM_DEPLOY_BUNDLE
           ssh -T -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 perfume-deploy@perfume-crm.duckdns.org deploy
+
+      - name: Verify live CRM via HTTPS (including automatic VPS pull)
+        run: python3 crm-deploy/verify_live.py --attempts 20 --interval 15

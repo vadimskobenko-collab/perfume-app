@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Read-only public verification of live CRM, without credentials or calls."""
+import argparse
+import json
+import time
+from urllib import request, error
+
+BASE = "https://perfume-crm.duckdns.org"
+SHOPS = ("gagarin", "minina")
+
+class NoRedirect(request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise RuntimeError("Unexpected HTTP redirect")
+
+def get_status(opener, path, body=None):
+    data=None if body is None else json.dumps(body).encode("utf-8")
+    headers={"Accept":"application/json","Content-Type":"application/json",
+             "Origin":"https://vadimskobenko-collab.github.io"}
+    req=request.Request(BASE+path,data=data,headers=headers)
+    try:
+        with opener.open(req,timeout=10) as res:
+            status=res.status
+            raw=res.read(32769)
+            if len(raw)>32768:
+                raise RuntimeError("Response too long")
+            try:
+                payload=json.loads(raw)
+            except ValueError:
+                payload=None
+            return status,payload
+    except error.HTTPError as exc:
+        # Never output the remote response body.
+        return exc.code,None
+
+def check(opener):
+    status,_=get_status(opener,"/health")
+    if status!=200:
+        return "Health HTTP "+str(status)
+    for shop in SHOPS:
+        status,body=get_status(opener,"/api",{"action":"config","shop":shop})
+        if status!=200 or not isinstance(body,dict):
+            return shop+" config HTTP "+str(status)
+        if body.get("orders") is not True or body.get("samplesV1") is not True:
+            return shop+" existing order capabilities missing"
+        if body.get("pwaCallAdminTestV1") is not True:
+            return shop+" SMS.RU diagnostic not yet deployed"
+        # This is deliberately unauthenticated and never requests a call.
+        status,_=get_status(opener,"/api",{"action":"pwa_call_admin_check_v1","shop":shop})
+        if status not in (401,403):
+            return shop+" diagnostic authorization check HTTP "+str(status)
+    return None
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--attempts",type=int,default=1)
+    parser.add_argument("--interval",type=int,default=15)
+    args=parser.parse_args()
+    opener=request.build_opener(NoRedirect())
+    for i in range(args.attempts):
+        try:
+            reason=check(opener)
+        except Exception as exc:
+            reason="HTTPS verification failed: "+type(exc).__name__
+        if reason is None:
+            print("LIVE CRM VERIFIED: both shop configs, legacy order capabilities, protected SMS.RU diagnostic",flush=True)
+            return
+        print("Attempt "+str(i+1)+": "+reason,flush=True)
+        if i+1<args.attempts:
+            time.sleep(args.interval)
+    raise SystemExit(1)
+
+if __name__=="__main__":
+    main()

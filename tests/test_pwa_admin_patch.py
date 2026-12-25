@@ -21,6 +21,7 @@ class TestPatch(unittest.TestCase):
         exec(block,ns)
         exec(block,ns) # Idempotent
         self.assertEqual(ns["src"].count("def _dispatch_before_pwa_admin_test_v1("),1)
+        self.assertEqual(ns["src"].count("def _dispatch_before_pwa_capability_v1("),1)
         def admin(header):
             if header!="admin":
                 raise AuthError()
@@ -28,6 +29,11 @@ class TestPatch(unittest.TestCase):
         exec(compile(ns["src"],"test","exec"),self.runtime)
     def test_existing_actions_unchanged(self):
         self.assertEqual(self.runtime["dispatch"]({"action":"order"},"user"),{"legacy":True})
+    def test_capability_is_only_in_config(self):
+        for shop in ("gagarin","minina"):
+            self.assertEqual(self.runtime["dispatch"]({"action":"config","shop":shop},"user"),{"legacy":True,"pwaCallAdminTestV1":True})
+        self.assertEqual(self.runtime["dispatch"]({"action":"order","shop":"gagarin"},"user"),{"legacy":True})
+        self.assertEqual(self.runtime["dispatch"]({"action":"config","shop":"wrong"},"user"),{"legacy":True})
     def test_no_access_without_admin(self):
         for action in ("pwa_call_admin_check_v1","pwa_call_admin_start_v1","pwa_call_admin_status_v1"):
             with self.assertRaises(Bad) as cm:
