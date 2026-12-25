@@ -1369,19 +1369,16 @@ $('sendCRM').onclick=async()=>{
  $('newsletter').value='';$('mailImg').value='';alert('В очереди '+count);await loadCRM(true,true);
  }catch(e){alert(e.message)}finally{busy=false;refreshTarget()}
 };
-db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN){root.open=false;posCall('reset');$('adminPOS').hidden=true;wipe();shop=initialShop;activeSection='overview';lastStoreSection='overview';merchConfigReady=false;merchReady=false;merchSettings.clear();merchEpoch++;storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)))}});
-})();
-
 let pwaAdminTest=null,pwaAdminBusy=false;
-function pwaAdminReset(){pwaAdminTest=null;el('pwaTestDialBox').hidden=true;el('pwaTestDial').removeAttribute('href');el('pwaTestBackup').removeAttribute('href');}
+function pwaAdminReset(){pwaAdminTest=null;$('pwaTestDialBox').hidden=true;$('pwaTestDial').removeAttribute('href');$('pwaTestBackup').removeAttribute('href');}
 async function pwaAdminRun(action){
  if(pwaAdminBusy)return;
- const source=shop, out=el('pwaTestResult');
+ const source=shop, out=$('pwaTestResult');
  if(action==='pwa_call_admin_status_v1'&&(!pwaAdminTest||pwaAdminTest.shop!==source||Date.now()>=pwaAdminTest.expires)){pwaAdminReset();out.textContent='Проверка истекла. Начните заново.';return}
- pwaAdminBusy=true;for(const id of ['pwaTestCheck','pwaTestStart','pwaTestPoll'])el(id).disabled=true;
+ pwaAdminBusy=true;for(const id of ['pwaTestCheck','pwaTestStart','pwaTestPoll'])$(id).disabled=true;
  try{
   let extra={};
-  if(action==='pwa_call_admin_start_v1'){pwaAdminReset();extra.phone=el('pwaTestPhone').value.trim();if(!extra.phone)throw Error('Введите номер телефона');}
+  if(action==='pwa_call_admin_start_v1'){pwaAdminReset();extra.phone=$('pwaTestPhone').value.trim();if(!extra.phone)throw Error('Введите номер телефона');}
   if(action==='pwa_call_admin_status_v1')extra.challenge=pwaAdminTest.challenge;
   out.textContent='Проверяем…';
   const d=await api(action,extra,source);
@@ -1390,19 +1387,21 @@ async function pwaAdminRun(action){
   if(action==='pwa_call_admin_start_v1'){
    if(d.status!=='pending'||typeof d.challenge!=='string'||!/^\+[1-9]\d{6,14}$/.test(d.dial)||!Number.isInteger(d.expires_in)||d.expires_in<1||d.expires_in>300)throw Error('Некорректный ответ');
    pwaAdminTest={shop:source,challenge:d.challenge,expires:Date.now()+d.expires_in*1000};
-   el('pwaTestDial').textContent='Позвонить '+d.dial;el('pwaTestDial').href='tel:'+d.dial;
-   const backup=el('pwaTestBackup');backup.hidden=!/^\+[1-9]\d{6,14}$/.test(d.backup_dial||'');if(!backup.hidden){backup.textContent='Запасной номер '+d.backup_dial;backup.href='tel:'+d.backup_dial}
-   el('pwaTestDialBox').hidden=false;out.textContent='Ожидаем звонок. Проверка действует до 5 минут.';return;
+   $('pwaTestDial').textContent='Позвонить '+d.dial;$('pwaTestDial').href='tel:'+d.dial;
+   const backup=$('pwaTestBackup');backup.hidden=!/^\+[1-9]\d{6,14}$/.test(d.backup_dial||'');if(!backup.hidden){backup.textContent='Запасной номер '+d.backup_dial;backup.href='tel:'+d.backup_dial}
+   $('pwaTestDialBox').hidden=false;out.textContent='Ожидаем звонок. Проверка действует до 5 минут.';return;
   }
   if(d.status==='verified'){pwaAdminReset();out.textContent='Номер подтверждён! Тест пройден.';}
   else if(d.status==='expired'){pwaAdminReset();out.textContent='Время проверки истекло.';}
   else if(d.status==='pending'){out.textContent='Звонок пока не подтверждён. Повторите проверку через несколько секунд.';}
   else throw Error('Некорректный статус проверки');
- }catch(e){out.textContent='Проверка не выполнена: '+e.message;}finally{pwaAdminBusy=false;for(const id of ['pwaTestCheck','pwaTestStart','pwaTestPoll'])el(id).disabled=false;}
+ }catch(e){out.textContent='Проверка не выполнена: '+(e?.message||'Ошибка подключения')+'. Если сервер ещё не обновился, повторите после развёртывания.';}finally{pwaAdminBusy=false;for(const id of ['pwaTestCheck','pwaTestStart','pwaTestPoll'])$(id).disabled=false;}
 }
-el('pwaTestCheck').onclick=()=>pwaAdminRun('pwa_call_admin_check_v1');
-el('pwaTestStart').onclick=()=>pwaAdminRun('pwa_call_admin_start_v1');
-el('pwaTestPoll').onclick=()=>pwaAdminRun('pwa_call_admin_status_v1');
+$('pwaTestCheck').onclick=()=>pwaAdminRun('pwa_call_admin_check_v1');
+$('pwaTestStart').onclick=()=>pwaAdminRun('pwa_call_admin_start_v1');
+$('pwaTestPoll').onclick=()=>pwaAdminRun('pwa_call_admin_status_v1');
+db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN){pwaAdminReset();$('pwaTestPhone').value='';$('pwaTestResult').textContent='';root.open=false;posCall('reset');$('adminPOS').hidden=true;wipe();shop=initialShop;activeSection='overview';lastStoreSection='overview';merchConfigReady=false;merchReady=false;merchSettings.clear();merchEpoch++;storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)))}});
+})();
 
 el('mininaBotInspect').onclick=async()=>{const b=el('mininaBotInspect'),o=el('mininaBotResult');b.disabled=true;o.textContent='Проверяем…';try{const {data,error}=await db.functions.invoke('minina-bot-admin',{body:{action:'inspect'}});if(error)throw error;if(data.error)throw Error(data.error);o.textContent='Подключён: @'+data.bot.username+'\nWebhook: '+(data.webhook.configured?data.webhook.host:'не настроен')+'\nОписание: '+(data.description.description||'—')+'\nКраткое описание: '+(data.shortDescription.short_description||'—')+'\nКнопка: '+JSON.stringify(data.menu)+'\nКоманды: '+JSON.stringify(data.commands);}catch(e){o.textContent='Ошибка подключения: '+e.message;}finally{b.disabled=false;}};
 db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN)el('mininaBotResult').textContent='';});
