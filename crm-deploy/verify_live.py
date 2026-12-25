@@ -44,6 +44,9 @@ def check(opener):
             return shop+" existing order capabilities missing"
         if body.get("pwaCallAdminTestV1") is not True:
             return shop+" SMS.RU diagnostic not yet deployed"
+        if body.get("pwaServerV1") is not True:
+            return shop+" customer account server not yet deployed"
+        print(shop+" customer storage ready: "+str(body.get("pwaStorageV1") is True)+", schema owner required: "+str(body.get("pwaStorageSetupRequiredV1") is True),flush=True)
         # This is deliberately unauthenticated and never requests a call.
         status,_=get_status(opener,"/api",{"action":"pwa_call_admin_check_v1","shop":shop})
         if status not in (401,403):
