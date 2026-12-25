@@ -405,10 +405,10 @@ if 'def _dispatch_before_pwa_customer_v1(' not in src:
     print('Independent phone account module installed; customer access disabled',file=sys.stderr)
 
 # Explicit release state is applied even to already-patched servers.
+# Never enable customer access from a client flag or from a DB migration alone.
 import re as _pwa_release_re
 src,n=_pwa_release_re.subn(r'^_PWA_RELEASE_ENABLED_V1=(?:True|False)$','_PWA_RELEASE_ENABLED_V1=False',src,flags=_pwa_release_re.M)
 assert n==1,'PWA release state anchor missing'
-
 compile(src,'orders.py','exec')
 from decimal import Decimal
 class Bad(Exception):
