@@ -1,0 +1,23 @@
+name: PWA mobile storefront regression
+on:
+  push:
+    branches: [pwa-install]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - name: Choose browser
+        shell: bash
+        run: |
+          if command -v google-chrome >/dev/null; then
+            echo "CHROME_BIN=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install chromium --with-deps
+          fi
+      - run: node scripts/check-pwa-customer-browser.mjs

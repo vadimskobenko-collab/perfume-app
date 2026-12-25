@@ -6,15 +6,15 @@ window.createPerfumePwaCustomer=function(options){
  const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
  const external=()=>!telegram?.initData;
  const key='perfume-pwa-session-v1:'+shop,pendingKey=key+':pending-order';
- let config=null,session=null,identity=null,challenge=null,expires=0,nextPoll=0,timer=0,busy=false,epoch=0,afterReady=null,restoreTask=null;
+ let config=null,session=null,identity=null,challenge=null,expires=0,nextPoll=0,timer=0,busy=false,epoch=0,afterReady=null,restoreTask=null,pendingOrder=null;
  try{const t=sessionStorage.getItem(key);if(/^[A-Za-z0-9_-]{43}$/.test(t||''))session=t}catch{}
- const enabled=()=>external()&&config?.shop===shop&&config.pwaCallV1===true&&config.pwaCheckoutV1===true&&typeof config.pwaPolicyVersion==='string';
+ const enabled=()=>external()&&config?.shop===shop&&config.pwaCallV1===true&&config.pwaAccountV1===true&&config.pwaCheckoutV1===true&&typeof config.pwaPolicyVersion==='string';
  const ready=()=>enabled()&&!!identity?.profile&&!!session;
  const status=msg=>{$('pwaCustomerStatus').textContent=msg||''};
  const show=id=>{for(const panel of ['Phone','Call','Profile','Account'])$('pwaCustomer'+panel+'Panel').hidden='pwaCustomer'+panel+'Panel'!==id};
  function lock(value){busy=value;for(const id of ['Start','Poll','ProfileSave','Refresh','Logout','Edit','Delete'])$('pwaCustomer'+id).disabled=value;}
  function clearSession(){
-  epoch++;session=null;identity=null;challenge=null;expires=0;nextPoll=0;clearTimeout(timer);
+  epoch++;session=null;identity=null;challenge=null;expires=0;nextPoll=0;pendingOrder=null;clearTimeout(timer);
   try{sessionStorage.removeItem(key);sessionStorage.removeItem(pendingKey)}catch{}
   $('pwaCustomerHistory').replaceChildren();onProfile?.(null);
  }
@@ -49,7 +49,7 @@ window.createPerfumePwaCustomer=function(options){
  function configure(value){
   config=value;
   try{const link=new URL(config?.policy);if(link.protocol==='https:'&&link.origin===new URL(base).origin)$('pwaCustomerPolicy').href=link.href;}catch{}
-  if(enabled())restore();
+  if(enabled()){restore();if(dialog.open&&!busy){$('pwaCustomerStart').disabled=false;if(!challenge&&!identity)status('Введите номер телефона.');}}
  }
  function drawProfile(){
   $('pwaCustomerVerifiedPhone').textContent=identity?.verifiedPhone||'';
@@ -183,12 +183,12 @@ window.createPerfumePwaCustomer=function(options){
   if(!ready())throw Object.assign(Error('Войдите и заполните профиль'),{status:401});
   const signature=JSON.stringify(data);
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(signature)))).map(x=>x.toString(16).padStart(2,'0')).join('');
-  let prev=null;try{prev=JSON.parse(sessionStorage.getItem(pendingKey)||'null')}catch{}
+  let prev=pendingOrder;try{prev=prev||JSON.parse(sessionStorage.getItem(pendingKey)||'null')}catch{}
   const id=prev?.hash===hash&&/^[0-9a-f-]{36}$/i.test(prev?.id||'')?prev.id:crypto.randomUUID();
-  try{sessionStorage.setItem(pendingKey,JSON.stringify({hash,id}))}catch{}
+  pendingOrder={hash,id};try{sessionStorage.setItem(pendingKey,JSON.stringify(pendingOrder))}catch{}
   const result=await request('pwa_order_v1',{...data,id},true);
   if(result.id!==id||typeof result.orderNo!=='string'||!/^\d{6,}$/.test(result.orderNo))throw Error('Заказ не подтверждён. Повторите проверку.');
-  try{sessionStorage.removeItem(pendingKey)}catch{}
+  pendingOrder=null;try{sessionStorage.removeItem(pendingKey)}catch{}
   return result.orderNo;
  }
  $('pwaCustomerClose').onclick=()=>dialog.close();

@@ -3118,6 +3118,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
   }
   if(!pwa?.enabled()&&method==='ozon'&&!$('pcManualOzon').hidden&&$('pcRememberPoint').checked){if(!pcSavePoint(city,address,phone))return;}
   const direct=pwa?.enabled()===true;
+  if(pwa?.standalone()&&!direct){$('checkoutError').textContent='Подключение к приложению пока недоступно. Проверьте соединение.';$('checkoutError').hidden=false;return;}
   if(direct&&!pwa.ready()){pwa.open();return;}
   let directNumber='';
   promoSubmitting=true;
@@ -3141,7 +3142,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
   }finally{promoSubmitting=false;form.inert=false;submit.disabled=false;submit.textContent='Подтвердить заказ →'}
   if(direct){
     logWeek('checkout',setOrder?Array.from(new Set(setOrder.items)):products.filter(p=>cart[p.id]>0));
-    closeCheckout();cart=Object.create(null);sampleCart=Object.create(null);setGift=null;render();
+    const wasSet=!!setOrder;closeCheckout();if(!wasSet){cart=Object.create(null);sampleCart=Object.create(null);}setGift=null;render();
     v2Toast('Заказ № '+directNumber+' принят');haptic('heavy');pwa.open();return;
   }
   const link='https://t.me/'+ORDER_CHAT+'?text='+encodeURIComponent(message);
