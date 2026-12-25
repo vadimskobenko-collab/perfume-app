@@ -15,7 +15,7 @@ try {
  try{
  await page.addInitScript(mode=>{
   const item={id:'11111111-1111-4111-8111-111111111111',name:'Тестовый аромат',name_ru:'',search_aliases:'',category:'Унисекс',description:'Тест',price_per_ml:150,is_active:true,week_slot:null,sort_order:1,product_images:[]};
-  const query=table=>{const result={data:table==='products'?[item]:[],error:null};const chain=new Proxy({}, {get(t,k){if(k==='then')return (ok,fail)=>Promise.resolve(result).then(ok,fail);return ()=>chain}});return chain;};
+  const query=table=>{const result={data:table==='products'?[item,{...item,id:'22222222-2222-4222-8222-222222222222',name:'Tilia',name_ru:'',search_aliases:''}]:[],error:null};const chain=new Proxy({}, {get(t,k){if(k==='then')return (ok,fail)=>Promise.resolve(result).then(ok,fail);return ()=>chain}});return chain;};
   const db={from:query,rpc:async()=>({data:[],error:null}),storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:''}})})}};
   window.supabase={createClient:()=>db};window.GAGARIN_SUPABASE_URL='https://mock.invalid';window.GAGARIN_SUPABASE_PUBLISHABLE_KEY='test';window.MININA_SUPABASE_URL='https://mock.invalid';window.MININA_SUPABASE_PUBLISHABLE_KEY='test';
   if(mode==='telegram')window.Telegram={WebApp:{initData:'test',initDataUnsafe:{},ready(){},expand(){},onEvent(){},offEvent(){},isVersionAtLeast(){return false},setHeaderColor(){},setBackgroundColor(){},HapticFeedback:{impactOccurred(){},selectionChanged(){}},MainButton:{hide(){},show(){},setText(){},onClick(){},offClick(){}},BackButton:{hide(){},show(){},onClick(){},offClick(){}}}};
@@ -40,6 +40,19 @@ try {
  const search=page.locator('#search'),card=page.locator('.card-title').filter({hasText:'Тестовый аромат'});
  await card.waitFor({state:'visible',timeout:15000});
  assert.equal(await search.getAttribute('enterkeyhint'),'search');
+ await search.fill('Тили');
+ const suggestions=page.locator('#searchSuggestions');
+ await suggestions.locator('[role="option"]').filter({hasText:'Tilia'}).waitFor({state:'visible'});
+ assert.equal(await suggestions.locator('[role="option"]').count(),1);
+ await suggestions.locator('[role="option"]').click();
+ assert.equal(await search.inputValue(),'Tilia');
+ assert.equal(await search.evaluate(e=>document.activeElement===e),false);
+ await page.locator('.card-title').filter({hasText:'Tilia'}).waitFor({state:'visible'});
+ assert.equal(await page.locator('#ozonCitySuggestions,#ozonAddressSuggestions,#pcFirstNameSuggestions,#pcLastNameSuggestions,#pwaCustomerFirstSuggestions').count(),0);
+ await search.fill('Тили');
+ await search.press('ArrowDown');await search.press('Enter');
+ assert.equal(await search.inputValue(),'Tilia');
+ assert.equal(await suggestions.isVisible(),false);
  await search.fill('неттакогоаромата');
  await card.waitFor({state:'hidden'});
  await search.fill('Тестовый');
