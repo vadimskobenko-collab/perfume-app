@@ -9,8 +9,8 @@ return (async()=>{
  const ids=['pwaTestDialBox','pwaTestDial','pwaTestBackup','pwaTestResult','pwaTestCheck','pwaTestStart','pwaTestPoll','pwaTestPhone'];
  const fields=Object.fromEntries(ids.map(id=>[id,{hidden:true,disabled:false,textContent:'',value:'',removeAttribute(key){delete this[key]}}]));
  const el=id=>fields[id];
- let shop='gagarin',requests=[],fail=false;
- const document={querySelector:()=>({dataset:{store:shop}})},ADMIN='test-admin';
+ let selectedAdminShop='gagarin',requests=[],fail=false;
+ const ADMIN='test-admin';
  const db={auth:{getSession:async()=>({data:{session:{user:{id:ADMIN},access_token:'fake'}}})}};
  const AbortController=class{abort(){}};
  const setTimeout=()=>0,clearTimeout=()=>{};
@@ -19,7 +19,7 @@ return (async()=>{
  await fields.pwaTestCheck.onclick();assert.match(fields.pwaTestResult.textContent,/ключ принят/);
  fields.pwaTestPhone.value='+79990000000';await fields.pwaTestStart.onclick();assert.equal(fields.pwaTestDial.href,'tel:+78000000000');assert.equal(fields.pwaTestDialBox.hidden,false);
  await fields.pwaTestPoll.onclick();assert.match(fields.pwaTestResult.textContent,/Тест пройден/);assert.equal(fields.pwaTestDialBox.hidden,true);
- shop='minina';await fields.pwaTestCheck.onclick();assert.equal(requests.at(-1).shop,'minina');
+ selectedAdminShop='minina';await fields.pwaTestCheck.onclick();assert.equal(requests.at(-1).shop,'minina');
  fail=true;await fields.pwaTestCheck.onclick();assert.match(fields.pwaTestResult.textContent,/CRM unavailable/);assert.equal(fields.pwaTestCheck.disabled,false);
 })()
 `);

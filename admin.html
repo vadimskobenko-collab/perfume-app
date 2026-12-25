@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#171614">
 <script>
-(function(){var enabled=new URLSearchParams(location.search).get("diag")==="1",last="—",error="—",taps=0,clicks=0;function draw(){var n=document.getElementById("adminDiag");if(n)n.textContent="Сборка 2026-12-25.3 · касания "+taps+" · клики "+clicks+" · "+last+" · ошибка: "+error;}function record(e){error=String(e&&e.message||"Неизвестная ошибка").slice(0,180);draw();}window.addEventListener("error",function(e){if(e.message)record(e);});window.addEventListener("unhandledrejection",function(e){record(e.reason);});if(enabled){document.addEventListener("pointerdown",function(){taps++;draw();},true);document.addEventListener("click",function(e){clicks++;var b=e.target.closest&&e.target.closest("button,input,select,a");last=b?(b.id||b.getAttribute("data-admin-section")||b.getAttribute("data-store")||b.textContent.trim().slice(0,35))+(b.disabled?" [disabled]":""):"не кнопка";draw();},true);document.addEventListener("DOMContentLoaded",function(){var n=document.createElement("div");n.id="adminDiag";n.setAttribute("role","status");n.style.cssText="font:12px/1.5 system-ui;background:#f8eedc;color:#4b3521;padding:8px 12px;overflow-wrap:anywhere;";document.body.prepend(n);draw();});}})();
+(function(){var enabled=new URLSearchParams(location.search).get("diag")==="1",last="—",error="—",taps=0,clicks=0;function draw(){var n=document.getElementById("adminDiag");if(n)n.textContent="Сборка 2026-12-25.4 · касания "+taps+" · клики "+clicks+" · "+last+" · ошибка: "+error;}function record(e){error=String(e&&e.message||"Неизвестная ошибка").slice(0,180);draw();}window.addEventListener("error",function(e){if(e.message)record(e);});window.addEventListener("unhandledrejection",function(e){record(e.reason);});if(enabled){document.addEventListener("pointerdown",function(){taps++;draw();},true);document.addEventListener("click",function(e){clicks++;var b=e.target.closest&&e.target.closest("button,input,select,a");last=b?(b.id||b.getAttribute("data-admin-section")||b.getAttribute("data-store")||b.textContent.trim().slice(0,35))+(b.disabled?" [disabled]":""):"не кнопка";draw();},true);document.addEventListener("DOMContentLoaded",function(){var n=document.createElement("div");n.id="adminDiag";n.setAttribute("role","status");n.style.cssText="font:12px/1.5 system-ui;background:#f8eedc;color:#4b3521;padding:8px 12px;overflow-wrap:anywhere;";document.body.prepend(n);draw();});}})();
 </script><title>Gagarin Parfum — Управление каталогом</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -160,7 +160,7 @@ body:has(#bnDialog[open]){overflow:hidden}
 #adminStores button{border:0;border-radius:7px;background:transparent;padding:10px 14px;min-height:39px;font-size:12px;font-weight:750;color:var(--muted)}
 #adminStores button[aria-pressed=true]{background:#e8d9bf;color:#765627}
 #adminStores button:disabled{opacity:.6;cursor:default}
-#adminScope{font-size:11px;color:var(--muted)}
+#adminScope{font-size:11px;color:var(--muted)}#adminStoreName{font-size:13px;font-weight:800;color:var(--ink)}#adminShopChooser[hidden]{display:none!important}#adminShopChooser{max-width:680px;margin:64px auto;padding:30px}.shop-choose-eyebrow{font-size:10px;font-weight:800;letter-spacing:1.6px;color:var(--muted);margin-bottom:10px}.shop-choose-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:24px}.shop-choice{display:flex;flex-direction:column;justify-content:space-between;gap:26px;min-height:180px;border:1px solid var(--line);border-radius:14px;padding:22px;text-decoration:none;touch-action:manipulation;transition:box-shadow .15s,transform .15s}.shop-choice:hover,.shop-choice:focus-visible{box-shadow:0 6px 20px #211b1122;outline:2px solid var(--gold);outline-offset:2px}.shop-choice-gagarin{background:#1d1b18;color:#f5e8d2}.shop-choice-minina{background:#f1e7d8;color:#30251c}.shop-choice-name{font-weight:800;letter-spacing:1px;font-size:clamp(20px,4vw,27px);line-height:1.3}.shop-choice-name small{display:block;font-size:10px;letter-spacing:3px;margin-top:5px}.shop-choice-action{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:750}.shop-choice-action span{font-size:20px}@media(max-width:540px){#adminShopChooser{margin:24px auto;padding:20px}.shop-choose-grid{grid-template-columns:1fr;gap:12px}.shop-choice{min-height:135px;padding:18px;gap:20px}}
 #adminSections{display:flex;align-items:stretch;gap:14px;overflow-x:auto;padding:12px 14px;border-top:1px solid var(--line);scrollbar-width:thin}
 .admin-nav-group{flex:0 0 auto;min-width:0}
 .admin-nav-group+.admin-nav-group{border-left:1px solid var(--line);padding-left:14px}
@@ -182,17 +182,32 @@ body:has(#bnDialog[open]){overflow:hidden}
 </style>
 </head>
 <body>
-<header class="top"><div class="brand">GAGARIN PARFUM<small>ПАНЕЛЬ УПРАВЛЕНИЯ</small></div><div style="display:flex;align-items:center;gap:12px"><span class="email" id="email"></span><button class="btn light small hidden" id="logout">Выйти</button></div></header>
+<header class="top"><div class="brand"><span id="adminBrand">ПАРФЮМЕРНЫЕ МАГАЗИНЫ</span><small>ПАНЕЛЬ УПРАВЛЕНИЯ</small></div><div style="display:flex;align-items:center;gap:12px"><span class="email" id="email"></span><button class="btn light small hidden" id="logout">Выйти</button></div></header>
 <main class="page">
-<section class="panel login" id="loginPanel"><h1>Вход в админку</h1><p class="muted">Управление ароматами и фотографиями каталога.</p>
+<section class="panel" id="adminShopChooser"><div class="shop-choose-eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</div><h1>Выберите магазин</h1><p class="muted">Откроется отдельная рабочая область магазина.</p><div class="shop-choose-grid"><a class="shop-choice shop-choice-gagarin" href="?shop=gagarin" data-entry-shop="gagarin"><span class="shop-choice-name">GAGARIN<small>PARFUM</small></span><span class="shop-choice-action">Открыть админку <span aria-hidden="true">→</span></span></a><a class="shop-choice shop-choice-minina" href="?shop=minina" data-entry-shop="minina"><span class="shop-choice-name">by MININA<small>PERFUME</small></span><span class="shop-choice-action">Открыть админку <span aria-hidden="true">→</span></span></a></div></section>
+<section class="panel login hidden" id="loginPanel"><h1 id="adminLoginTitle">Вход в админку</h1><p class="muted">Войдите в свою учётную запись администратора.</p>
 <form id="loginForm"><div class="field"><label for="mail">Электронная почта</label><input id="mail" type="email" autocomplete="username" required></div><div class="field"><label for="pass">Пароль</label><input id="pass" type="password" autocomplete="current-password" required></div><button class="btn primary" id="loginBtn" style="width:100%">Войти</button></form><div class="notice" id="loginNotice"></div></section>
+<script>
+(function(){
+ const query=new URLSearchParams(location.search),value=query.get('shop'),shop=value==='gagarin'||value==='minina'?value:null;
+ document.documentElement.dataset.adminShop=shop||'';
+ document.getElementById('adminShopChooser').hidden=!!shop;
+ document.getElementById('loginPanel').classList.toggle('hidden',!shop);
+ if(shop){
+  const name=shop==='gagarin'?'GAGARIN PARFUM':'by MININA PERFUME';
+  document.getElementById('adminBrand').textContent=name;
+  document.getElementById('adminLoginTitle').textContent='Вход · '+name;
+  document.title=name+' — Админка';
+ }else{document.title='Выбор магазина — Админка';}
+})();
+</script>
 <section id="dashboard" class="hidden">
 <div class="admin-navigation">
   <div id="adminWorkspaces" role="group" aria-label="Рабочая область">
     <button type="button" data-admin-workspace="store" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l2-5h14l2 5M3 9v2a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0V9M5 14v7h14v-7M9 21v-6h6v6"/></svg><span><strong>Управление магазином</strong><small>Витрина, клиенты и заказы</small></span></button>
     <button type="button" data-admin-workspace="pos" data-admin-section="pos" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h1m6 0h1m-8 4h1m6 0h1"/></svg><span><strong>Касса и учёт</strong><small>Продажи, склад и финансы</small></span></button>
   </div>
-  <div class="admin-store-row"><div class="admin-store-choice"><span>МАГАЗИН</span><div id="adminStores" role="group" aria-label="Магазин"><button type="button" data-store="gagarin" aria-pressed="true">GAGARIN</button><button type="button" data-store="minina" aria-pressed="false">Perfume by Minina</button></div></div><span id="adminScope">Данные выбранного магазина</span></div><div id="adminNavNotice" role="status" hidden style="padding:10px 14px;color:#8f2d27;font-size:12px;background:#fff0ee"></div>
+  <div class="admin-store-row"><div class="admin-store-choice"><span>МАГАЗИН</span><strong id="adminStoreName"></strong></div><span id="adminScope">Данные выбранного магазина</span></div><div id="adminNavNotice" role="status" hidden style="padding:10px 14px;color:#8f2d27;font-size:12px;background:#fff0ee"></div>
   <nav id="adminSections" aria-label="Управление магазином">
     <div class="admin-nav-group"><span>Главное</span><div><button type="button" data-admin-section="overview" aria-pressed="true">Обзор</button><button type="button" data-admin-section="orders" aria-pressed="false">Заказы</button></div></div>
     <div class="admin-nav-group"><span>Витрина</span><div><button type="button" data-admin-section="catalog" aria-pressed="false">Каталог</button><button type="button" data-admin-section="week" aria-pressed="false">Топ-3 · HIT · SALE</button><button type="button" data-admin-section="banners" aria-pressed="false">Баннеры</button></div></div>
@@ -201,11 +216,9 @@ body:has(#bnDialog[open]){overflow:hidden}
   </nav>
 </div>
 <details id="bnPanel" hidden>
- <summary><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="1.55"/><path d="M2 17l5-4 4 3 5-6 6 6"/></svg>Баннеры <small>Два магазина</small></summary>
+ <summary><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="1.55"/><path d="M2 17l5-4 4 3 5-6 6 6"/></svg>Баннеры <small>Выбранный магазин</small></summary>
  <div class="bnBody">
-  <div class="bnNav"><div class="bnSwitch" role="group" aria-label="Выбор витрины">
-   <button type="button" data-bn-shop="gagarin">GAGARIN</button><button type="button" data-bn-shop="minina">by MININA</button>
-  </div><a id="bnShopLink" target="_blank" rel="noopener">Открыть магазин ↗</a></div>
+  <div class="bnNav"><a id="bnShopLink" target="_blank" rel="noopener">Открыть магазин ↗</a></div>
   <div id="bnGroups"></div>
   <footer>
     <div id="bnInfo" role="status" aria-live="polite"></div>
@@ -342,7 +355,7 @@ body:has(#bnDialog[open]){overflow:hidden}
 @media(max-width:380px){#insights .dash-kpis{grid-template-columns:1fr}}
 </style>
 <details id="insights" hidden>
-<summary>Клиенты и аналитика <small> · Два магазина</small></summary>
+<summary>Клиенты и аналитика <small> · Выбранный магазин</small></summary>
 <div class="pane">
 <div class="row">
 <select aria-label="Период" id="period"><option value="month" selected>Этот месяц</option><option value="previous">Прошлый месяц</option><option value="1">Сегодня</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option></select><button type="button" id="crmSound" aria-pressed="false">🔇 Включить звук</button><span id="crmLive" class="crm-live" data-state="loading">Автообновление</span></div>
@@ -442,15 +455,14 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
 <script>
 (function(){
 'use strict';
+const selectedAdminShop=document.documentElement.dataset.adminShop;
+if(selectedAdminShop!=='gagarin'&&selectedAdminShop!=='minina')return;
 const ADMIN='790e859f-04ee-414c-8743-f32fa3c7f532',BUCKET='product-images';
 if(!window.supabase?.createClient||!window.GAGARIN_SUPABASE_URL||!window.GAGARIN_SUPABASE_PUBLISHABLE_KEY){const e=document.getElementById('loginNotice');e.className='notice error';e.textContent='Не загрузилось подключение к базе. Обновите страницу или откройте в браузере.';return;}
 const db=window.supabase.createClient(window.GAGARIN_SUPABASE_URL,window.GAGARIN_SUPABASE_PUBLISHABLE_KEY);
 const el=id=>document.getElementById(id);let products=[],gallery=[];
 
-function pwaAdminShop(){
- const value=document.querySelector('#adminStores button[aria-pressed="true"]')?.dataset.store;
- return value==='minina'?'minina':'gagarin';
-}
+function pwaAdminShop(){return selectedAdminShop;}
 async function pwaAdminApi(action,extra,source){
  const {data,error}=await db.auth.getSession();
  if(error||!data?.session||data.session.user?.id!==ADMIN)throw Error('Войдите в админку');
@@ -693,7 +705,7 @@ function updatePriceLabel(){weekAvailability();el('saleField').style.display=el(
 el('pcat').addEventListener('input',updatePriceLabel);
 async function check(session){if(!session||!session.user){signedOut();return}if(session.user.id!==ADMIN){await db.auth.signOut();signedOut();notice('loginNotice','У этой учётной записи нет доступа к панели.','error');return}signedIn(session.user);await load()}
 el('loginForm').addEventListener('submit',async e=>{e.preventDefault();clear('loginNotice');el('loginBtn').disabled=true;el('loginBtn').textContent='Входим…';const r=await db.auth.signInWithPassword({email:el('mail').value.trim(),password:el('pass').value});el('loginBtn').disabled=false;el('loginBtn').textContent='Войти';if(r.error){notice('loginNotice','Не удалось войти: '+r.error.message,'error');return}await check(r.data.session)});
-el('logout').addEventListener('click',async()=>{await db.auth.signOut();signedOut()});
+el('logout').addEventListener('click',async()=>{const r=await db.auth.signOut();if(r?.error){alert('Не удалось выйти: '+r.error.message);return}signedOut();location.assign(location.pathname)});
 async function load(){el('list').innerHTML='<div class="empty">Загрузка…</div>';const r=await db.from('products').select('id,name,name_ru,search_aliases,category,description,price_per_ml,is_active,week_slot,sort_order,created_at,product_images(id,storage_path,alt_text,sort_order)').order('sort_order').order('created_at',{ascending:false});if(r.error){el('list').textContent='Ошибка загрузки: '+r.error.message;return}products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return {...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)}});render();readMerchSettings().then(()=>document.dispatchEvent(new Event('admin:catalog')));const categories=[...new Set([...products.map(p=>p.category).filter(Boolean),'Подарочная упаковка'])];el('cats').replaceChildren(...categories.map(v=>{const o=document.createElement('option');o.value=v;if(v==='Подарочная упаковка')o.label='ПОДАРОЧНАЯ УПАКОВКА';return o}))}
 function render(){safeRenderMerch();const q=el('search').value.toLowerCase().trim(),rows=products.filter(p=>{const m=p.filterMeta||normalizeFilterMeta({});return perfumeSearch(p,q,[p.category,p.description,m.brand,m.gender,m.family,...(m.notes||[])].join(' '))});el('count').textContent='· '+products.length;el('list').replaceChildren();if(!rows.length){const d=document.createElement('div');d.className='empty';d.textContent=products.length?'Ничего не найдено.':'Пока нет ароматов. Нажми «Новый аромат».';el('list').append(d);return}rows.forEach(p=>{const row=document.createElement('div');row.className='item';const img=document.createElement('img');img.className='thumb';img.alt=p.name;img.src=p.product_images[0]?url(p.product_images[0].storage_path):'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="70" height="90"%3E%3Crect width="100%25" height="100%25" fill="%23eeeae2"/%3E%3C/svg%3E';const info=document.createElement('div'),name=document.createElement('div'),meta=document.createElement('div');name.className='name';name.textContent=p.name;meta.className='meta';const m=p.filterMeta||normalizeFilterMeta({});meta.textContent=(p.category==='Подарочная упаковка'?'ПОДАРОЧНАЯ УПАКОВКА':p.category)+' · '+Number(p.price_per_ml).toLocaleString('ru-RU')+' ₽/'+(p.category==='Подарочная упаковка'?'упаковку':'мл')+' · '+(p.is_active?'Активен':'Скрыт')+' · '+p.product_images.length+' фото'+[m.brand,m.gender,m.family].filter(Boolean).map(x=>' · '+x).join('');info.append(name,meta);const actions=document.createElement('div');actions.className='actions';const edit=document.createElement('button');edit.className='btn light small';edit.textContent='Изменить';edit.onclick=()=>open(p);const del=document.createElement('button');del.className='btn danger small';del.textContent='Удалить';del.onclick=()=>removeProduct(p);actions.append(edit,del);row.append(img,info,actions);el('list').append(row)})}
 function reset(){gallery.forEach(im=>{if(im.pending&&im.previewUrl)URL.revokeObjectURL(im.previewUrl)});el('productForm').reset();el('pid').value='';el('active').checked=true;gallery=[];renderImages();el('files').value='';el('fileStatus').textContent='Фотографии ещё не выбраны.';clear('formNotice');el('editorTitle').textContent='Новый аромат';el('saveBtn').textContent='Сохранить аромат';updatePriceLabel()}
@@ -825,8 +837,8 @@ async function importOldCatalog(){
 (()=>{
 const base='https://perfume-crm.duckdns.org',configured=base.startsWith('https://'),$=id=>document.getElementById(id);
 const root=$('insights'),shops={gagarin:'GAGARIN',minina:'Perfume by Minina'},statuses={new:'Новый',confirmed:'Подтверждён',assembling:'Собирается',ready:'Готов к выдаче',sent:'Отправлен',done:'Выполнен',cancelled:'Отменён'};
-const initialShop=new URLSearchParams(location.search).get('shop')==='minina'?'minina':'gagarin';
-let shop=initialShop,tab=0,version=0,stats=[],crm=null,shown=[],busy=false;
+const shop=selectedAdminShop;
+let tab=0,version=0,stats=[],crm=null,shown=[],busy=false;
 let crmLoading=false,crmSignature='',crmWrites=0,crmLastSync=0,crmLastAttempt=0,crmFailures=0;
 const fmt=n=>n.toLocaleString('ru-RU')+' ₽',stamp=t=>new Date(t).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}),day=t=>new Date(t+10800000).toISOString().slice(0,10);
 const el=(tag,txt)=>{const a=document.createElement(tag);if(txt!=null)a.textContent=txt;return a};
@@ -1236,7 +1248,7 @@ setInterval(autoCRM,2000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
 window.addEventListener('focus',()=>{if(root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
 function wipe(){ccClose(true);clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all';$('crmStatusFilter').value='all'}
-let activeSection='overview',lastStoreSection='overview',switchingStore=false;
+let activeSection='overview',lastStoreSection='overview';
 let pos=null;try{pos=window.createPerfumePOS?.({root:$('adminPOS'),db,products:()=>productsForShop(shop),refreshPricing:readMerchSettings,image:url,orders:source=>api('dashboard',{},source),savePayment:posSaveOrderPayment,saveDelivery:posSaveOrderDelivery,changeOrderState:posChangeOrderState,statuses});if(!pos)throw Error('Кассовый модуль не загружен')}catch(e){console.error('POS init',e);$('adminPOS').textContent='Не удалось подключить кассу. Обновите страницу. Остальные разделы доступны.';}
 document.addEventListener('admin:catalog',()=>posCall('updateCatalog'));
 // The calculator is a dedicated warehouse tab, not a collapsed stock detail.
@@ -1338,21 +1350,21 @@ mixOptions();mixDrawCosts();
 }catch(e){console.error('Mix supplier controls',e);}
 
 const crmSections=['overview','clients','orders','mail'];
-const navButtons=[...document.querySelectorAll('.admin-navigation [data-admin-section]')],workspaceButtons=[...$('adminWorkspaces').querySelectorAll('[data-admin-workspace]')],storeButtons=[...$('adminStores').querySelectorAll('[data-store]')];
+const navButtons=[...document.querySelectorAll('.admin-navigation [data-admin-section]')],workspaceButtons=[...$('adminWorkspaces').querySelectorAll('[data-admin-workspace]')];
 function navNotice(message=''){const e=$('adminNavNotice');e.textContent=message;e.hidden=!message;}
 function posBlocksNavigation(){if(activeSection!=='pos')return false;try{return typeof pos?.isBusy==='function'&&pos.isBusy()}catch(e){console.error('POS navigation',e);return !!$('posDialog')?.open}}
 function posCall(method,...args){try{return typeof pos?.[method]==='function'?pos[method](...args):undefined}catch(e){console.error('POS '+method,e);if(activeSection==='pos')navNotice('Кассовый модуль не ответил. Остальные разделы доступны.');}}
 
 function adminScope(){
  const shared=activeSection==='catalog';
- $('adminScope').textContent=shared?'Общий раздел обоих магазинов':'Выбранный магазин: '+shops[shop];
+ $('adminStoreName').textContent=shops[shop];$('adminScope').textContent=shared?'Общий каталог обоих магазинов':'Рабочая область магазина';
  if($('mixShop'))$('mixShop').textContent=shops[shop];
  $('adminMininaBot').hidden=shop!=='minina';
  $('adminBotsUnavailable').hidden=shop!=='gagarin';
 }
 function selectSection(next){
  if(!navButtons.some(b=>b.dataset.adminSection===next))return;
- if(switchingStore||mixBusy||posBlocksNavigation()){navNotice('Завершите текущую операцию или закройте диалог.');return;}
+ if(mixBusy||posBlocksNavigation()){navNotice('Завершите текущую операцию или закройте диалог.');return;}
  navNotice();
  activeSection=next;
  if(next!=='pos')lastStoreSection=next;
@@ -1379,26 +1391,6 @@ function selectSection(next){
 root.ontoggle=()=>{if(!root.open)clearView();else if(!$('dashboard').classList.contains('hidden')&&!crmLoading&&!crm&&!stats.length)loadCRM()};
 for(const btn of navButtons)btn.onclick=()=>{try{selectSection(btn.dataset.adminSection)}catch(e){console.error('Navigation',e);navNotice('Ошибка переключения раздела. Откройте панель заново.')}};
 for(const btn of workspaceButtons)if(btn.dataset.adminWorkspace==='store')btn.onclick=()=>selectSection(lastStoreSection);
-for(const btn of storeButtons)btn.onclick=async()=>{
- const next=btn.dataset.store;
- if(next===shop)return;
- if(switchingStore||merchBusy||busy||crmWrites||mixBusy||mixPending||posBlocksNavigation()){navNotice('Завершите текущую операцию перед сменой магазина.');return;}
- navNotice();
- switchingStore=true;
- storeButtons.forEach(b=>b.disabled=true);
- try{
-   if(adminBannerController){const selected=await adminBannerController.selectShop(next);if(selected!==true){navNotice('Завершите редактирование или публикацию баннеров перед сменой магазина.');return;}}
-   if($('dashboard').classList.contains('hidden'))return;
-   wipe();shop=next;
-   storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)));
-   adminScope();
-   try{const receipt=$('mixReceiptStatus'),oil=$('mixOil'),tools=$('mixStockTools');if(receipt)receipt.textContent='';if(oil){oil.value='';oil.dispatchEvent(new Event('input'))}if(tools)tools.open=false;mixResetSupplier();}catch(e){console.error('Mix reset',e);}
-   if(root.open)loadCRM();
-   if(activeSection==='week')openMerch(shop);
-   if(activeSection==='pos'){posCall('show',shop);readMerchSettings().then(ok=>{if(ok&&activeSection==='pos')posCall('updateCatalog')})}
- }catch(e){console.error('Shop switch',e);navNotice('Не удалось переключить магазин: '+String(e?.message||e).slice(0,160));}finally{switchingStore=false;storeButtons.forEach(b=>b.disabled=false)}
-};
-storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)));
 document.addEventListener('admin:ready',()=>selectSection(activeSection));
 $('period').onchange=()=>loadCRM();
 $('crmQuery').oninput=draw;$('crmStatusFilter').onchange=draw;$('target').onchange=$('newsletter').oninput=refreshTarget;
@@ -1419,7 +1411,7 @@ $('sendCRM').onclick=async()=>{
  $('newsletter').value='';$('mailImg').value='';alert('В очереди '+count);await loadCRM(true,true);
  }catch(e){alert(e.message)}finally{busy=false;refreshTarget()}
 };
-db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN){pwaAdminReset();$('pwaTestPhone').value='';$('pwaTestResult').textContent='';root.open=false;posCall('reset');$('adminPOS').hidden=true;wipe();shop=initialShop;activeSection='overview';lastStoreSection='overview';merchConfigReady=false;merchReady=false;merchSettings.clear();merchEpoch++;storeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.store===shop)))}});
+db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN){pwaAdminReset();$('pwaTestPhone').value='';$('pwaTestResult').textContent='';root.open=false;posCall('reset');$('adminPOS').hidden=true;wipe();activeSection='overview';lastStoreSection='overview';merchConfigReady=false;merchReady=false;merchSettings.clear();merchEpoch++}});
 })();
 
 el('mininaBotInspect').onclick=async()=>{const b=el('mininaBotInspect'),o=el('mininaBotResult');b.disabled=true;o.textContent='Проверяем…';try{const {data,error}=await db.functions.invoke('minina-bot-admin',{body:{action:'inspect'}});if(error)throw error;if(data.error)throw Error(data.error);o.textContent='Подключён: @'+data.bot.username+'\nWebhook: '+(data.webhook.configured?data.webhook.host:'не настроен')+'\nОписание: '+(data.description.description||'—')+'\nКраткое описание: '+(data.shortDescription.short_description||'—')+'\nКнопка: '+JSON.stringify(data.menu)+'\nКоманды: '+JSON.stringify(data.commands);}catch(e){o.textContent='Ошибка подключения: '+e.message;}finally{b.disabled=false;}};
@@ -1427,7 +1419,7 @@ db.auth.onAuthStateChange((event,session)=>{if(!session||session.user.id!==ADMIN
 el('importBtn').onclick=importOldCatalog;
 el('newBtn').onclick=()=>open(null);el('cancel').onclick=()=>{el('editor').classList.add('hidden');reset()};el('search').addEventListener('input',render);
 document.addEventListener('DOMContentLoaded',()=>{
- if(db&&ADMIN)adminBannerController=window.initBannerPanel?.({db,bucket:BUCKET,admin:ADMIN,initial:document.querySelector('#adminStores button[aria-pressed=true]')?.dataset.store||'gagarin'});
+ if(db&&ADMIN)adminBannerController=window.initBannerPanel?.({db,bucket:BUCKET,admin:ADMIN,initial:selectedAdminShop});
 },{once:true});
 (async()=>{if(!window.GAGARIN_SUPABASE_URL||!window.GAGARIN_SUPABASE_PUBLISHABLE_KEY){notice('loginNotice','Проверь supabase-config.js: не найдена конфигурация.','error');return}const r=await db.auth.getSession();if(r.error){notice('loginNotice',r.error.message,'error');return}await check(r.data.session)})().catch(e=>{console.error('Admin startup',e);notice('loginNotice','Не удалось загрузить панель: '+(e.message||'ошибка подключения'),'error')});
 })();

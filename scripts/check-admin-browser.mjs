@@ -9,7 +9,7 @@ const adminId=html.match(/const ADMIN='([^']+)'/)[1];
 const launch=process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{};
 const browser=await chromium.launch({...launch,headless:true,args:['--no-sandbox']});
 try {
- for(const mode of ['desktop','iphone']){
+ for(const mode of ['desktop','iphone']) for(const selected of ['gagarin','minina']){
   const ctx=await browser.newContext(mode==='iphone'?devices['iPhone 13']:{viewport:{width:1280,height:900}});
   const page=await ctx.newPage(), requests=[], errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -42,13 +42,23 @@ try {
    if(path.startsWith(root+'/')&&existsSync(path)&&path.endsWith('.js'))return route.fulfill({status:200,contentType:'application/javascript',body:readFileSync(path)});
    return route.fulfill({status:404,body:''});
   });
-  await page.goto('https://admin-test.invalid/admin.html?shop=gagarin&diag=1',{waitUntil:'domcontentloaded'});
+  await page.goto('https://admin-test.invalid/admin.html?diag=1',{waitUntil:'domcontentloaded'});
   try{
+   await page.locator('#adminShopChooser').waitFor({state:'visible',timeout:10000});
+   assert.equal(await page.locator('#loginPanel').isVisible(),false);
+   assert.equal(await page.locator('#dashboard').isVisible(),false);
+   assert.equal(requests.length,0);
+   await page.locator('[data-entry-shop="'+selected+'"]').click({timeout:10000});
    await page.locator('#dashboard').waitFor({state:'visible',timeout:15000});
+   assert.equal(await page.locator('#adminShopChooser').isVisible(),false);
+   assert.equal(await page.locator('#adminStores, [data-bn-shop]').count(),0);
+   assert.equal(await page.locator('#adminStoreName').textContent(),selected==='minina'?'Perfume by Minina':'GAGARIN');
+   await page.locator('[data-admin-section="banners"]').click();
+   assert.match(await page.locator('#bnShopLink').getAttribute('href'),selected==='minina'?/Perfume-by-Minina/:/perfume-app/);
    await page.locator('[data-admin-section="bots"]').click({timeout:10000});
    await page.locator('#pwaTestCheck').click({timeout:10000});
    await page.locator('#pwaTestResult').filter({hasText:'ключ принят'}).waitFor({timeout:10000});
-   assert.ok(requests.some(r=>r.action==='pwa_call_admin_check_v1'&&r.shop==='gagarin'));
+   assert.ok(requests.some(r=>r.action==='pwa_call_admin_check_v1'&&r.shop===selected));
    await page.locator('#pwaTestPhone').fill('+79990000000');
    await page.locator('#pwaTestStart').click();
    await page.locator('#pwaTestDialBox').waitFor({state:'visible'});
@@ -56,7 +66,8 @@ try {
    await page.locator('#pwaTestPoll').click();
    await page.locator('#pwaTestResult').filter({hasText:'Тест пройден'}).waitFor({timeout:10000});
    assert.equal(await page.locator('#pwaTestDialBox').isVisible(),false);
-   console.log(mode+': actual clicks on complete admin HTML passed (mocked network)');
+   assert.ok(requests.every(r=>!r.shop||r.shop===selected),'No cross-shop CRM requests');
+   console.log(mode+' / '+selected+': entry selection, fixed store and SMS.RU clicks passed (mocked network)');
   }catch(e){console.error(mode+' page errors: '+errors.join('; '));console.error('UI diagnostics: '+await page.locator('#adminDiag').textContent().catch(()=>''));throw e}
   finally{await ctx.close()}
  }
