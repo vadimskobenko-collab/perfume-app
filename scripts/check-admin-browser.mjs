@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import {resolve,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium,devices} from 'playwright';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+const html=readFileSync(resolve(root,'admin.html'),'utf8');
+const adminId=html.match(/const ADMIN='([^']+)'/)[1];
+const launch=process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{};
+const browser=await chromium.launch({...launch,headless:true,args:['--no-sandbox']});
+try {
+ for(const mode of ['desktop','iphone']){
+  const ctx=await browser.newContext(mode==='iphone'?devices['iPhone 13']:{viewport:{width:1280,height:900}});
+  const page=await ctx.newPage(), requests=[], errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  // All auth, database and CRM traffic is simulated; no real user, orders or provider calls.
+  await page.addInitScript(id=>{
+   const session={user:{id,email:'test@example.invalid'},access_token:'test-only'};
+   const result={data:[],error:null};
+   const chain=new Proxy({}, {get(t,k){if(k==='then')return (ok,fail)=>Promise.resolve(result).then(ok,fail);return ()=>chain}});
+   const db={auth:{getSession:async()=>({data:{session},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({})},from:()=>chain,rpc:async()=>result,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:''}})})},functions:{invoke:async()=>result}};
+   window.supabase={createClient:()=>db};
+   window.GAGARIN_SUPABASE_URL='https://mock.invalid';
+   window.GAGARIN_SUPABASE_PUBLISHABLE_KEY='test-only';
+  },adminId);
+  await page.route('**/*',async route=>{
+   const url=new URL(route.request().url());
+   if(url.hostname==='perfume-crm.duckdns.org'){
+    let r={};try{r=route.request().postDataJSON()||{}}catch{}
+    requests.push(r);
+    let response={shop:r.shop};
+    if(r.action==='dashboard') response={people:[],orders:[],mail:false,shop:r.shop};
+    else if(r.action==='pwa_call_admin_check_v1')response.ready=true;
+    else if(r.action==='pwa_call_admin_start_v1')Object.assign(response,{status:'pending',challenge:'test-only',dial:'+78000000000',expires_in:300});
+    else if(r.action==='pwa_call_admin_status_v1')response.status='verified';
+    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(response)});
+   }
+   if(url.hostname!=='admin-test.invalid')return route.fulfill({status:200,body:''});
+   if(url.pathname==='/admin.html')return route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:html});
+   if(url.pathname==='/supabase-config.js')return route.fulfill({status:200,contentType:'application/javascript',body:''});
+   const path=resolve(root,'.'+url.pathname);
+   if(path.startsWith(root+'/')&&existsSync(path)&&path.endsWith('.js'))return route.fulfill({status:200,contentType:'application/javascript',body:readFileSync(path)});
+   return route.fulfill({status:404,body:''});
+  });
+  await page.goto('https://admin-test.invalid/admin.html?shop=gagarin&diag=1',{waitUntil:'domcontentloaded'});
+  try{
+   await page.locator('#dashboard').waitFor({state:'visible',timeout:15000});
+   await page.locator('[data-admin-section="bots"]').click({timeout:10000});
+   await page.locator('#pwaTestCheck').click({timeout:10000});
+   await page.locator('#pwaTestResult').filter({hasText:'ключ принят'}).waitFor({timeout:10000});
+   assert.ok(requests.some(r=>r.action==='pwa_call_admin_check_v1'&&r.shop==='gagarin'));
+   await page.locator('#pwaTestPhone').fill('+79990000000');
+   await page.locator('#pwaTestStart').click();
+   await page.locator('#pwaTestDialBox').waitFor({state:'visible'});
+   assert.equal(await page.locator('#pwaTestDial').getAttribute('href'),'tel:+78000000000');
+   await page.locator('#pwaTestPoll').click();
+   await page.locator('#pwaTestResult').filter({hasText:'Тест пройден'}).waitFor({timeout:10000});
+   assert.equal(await page.locator('#pwaTestDialBox').isVisible(),false);
+   console.log(mode+': actual clicks on complete admin HTML passed (mocked network)');
+  }catch(e){console.error(mode+' page errors: '+errors.join('; '));console.error('UI diagnostics: '+await page.locator('#adminDiag').textContent().catch(()=>''));throw e}
+  finally{await ctx.close()}
+ }
+}finally{await browser.close()}
