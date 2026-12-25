@@ -23,7 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Test diagnostic patch in isolation
-        run: python3 -m unittest discover -s tests -p 'test_pwa_admin_patch.py'
+        run: |
+          python3 -m unittest discover -s tests -p 'test_pwa_admin_patch.py'
+          python3 -m unittest discover -s tests -p 'test_pwa_customer_gate.py'
       - name: Check whether VPS pull already deployed the update
         id: precheck
         continue-on-error: true
