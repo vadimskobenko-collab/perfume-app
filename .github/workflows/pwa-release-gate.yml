@@ -1,0 +1,18 @@
+name: PWA production readiness
+on:
+  push:
+    branches: [pwa-install]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: python3 -m pip install 'Pillow>=11,<13'
+      - run: python3 scripts/check-pwa.py
+      - run: node --test tests/pwa-call.test.mjs tests/pwa-account.test.mjs
+      - run: python3 -m unittest discover -s tests -p 'test_pwa_release_gate.py'
+      - run: python3 scripts/pwa_release_gate.py gagarin
