@@ -46,6 +46,25 @@ try {
  await card.waitFor({state:'visible'});
  assert.equal(await search.evaluate(e=>document.activeElement===e),true);
  assert.equal(await search.evaluate(e=>{const ref=document.createElement('span');ref.style.color='var(--gold-dark)';e.parentElement.append(ref);const ok=getComputedStyle(e).caretColor===getComputedStyle(ref).color;ref.remove();return ok}),true);
+
+ // Check every editable text field, including hidden/dynamically generated controls.
+ const allFields=await page.evaluate(()=>{
+  const selector='input:not([type]),input[type=text],input[type=search],input[type=tel],input[type=email],input[type=url],input[type=password],input[type=number],textarea,[contenteditable=true],[contenteditable=plaintext-only]';
+  const probe=document.createElement('span');probe.style.color='var(--gold-dark)';document.body.append(probe);
+  const expected=getComputedStyle(probe).color;probe.remove();
+  const scratch=document.createElement('div');scratch.style.cssText='position:fixed;left:-10000px;top:0;';
+  for(const type of ['text','tel','email','url','password','number','search']){const f=document.createElement('input');f.type=type;scratch.append(f)}
+  scratch.append(document.createElement('textarea'));
+  const ed=document.createElement('div');ed.contentEditable='true';scratch.append(ed);
+  document.body.append(scratch);
+  const results=[...document.querySelectorAll(selector)].map(e=>{const style=getComputedStyle(e);return {id:e.id||e.type||e.tagName,caret:style.caretColor,expected,ratio:parseFloat(style.lineHeight)/parseFloat(style.fontSize)}});
+  scratch.remove();return results;
+ });
+ assert.ok(allFields.length>=20);
+ for(const field of allFields){
+  assert.equal(field.caret,field.expected,field.id+' caret color');
+  assert.ok(field.ratio>=1.15&&field.ratio<=1.25,field.id+' text line height: '+field.ratio);
+ }
  await search.evaluate(e=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true})));
  assert.equal(await search.evaluate(e=>document.activeElement===e),true);
  await search.press('Enter');

@@ -767,8 +767,18 @@ fieldset[data-fv-group]{border:1px solid var(--field-error)!important;border-rad
 <style id="store-hit-v2">
 .photo .sale-tag.hit-tag{top:10px;left:8px;bottom:auto;background:#ffdf36;color:#151515;pointer-events:none;z-index:2}
 </style>
-<style id="aroma-search-keyboard-v1">
-input[data-aroma-search]{caret-color:var(--gold-dark,#8c6b37)}
+<style id="store-text-caret-v2">
+/* Use the native blinking insertion caret, so selection, IME, and iOS editing stay accessible.
+   Bound the text line box rather than stretching the caret to the control height. */
+html body :is(input:not([type]),input[type="text"],input[type="search"],input[type="tel"],input[type="email"],input[type="url"],input[type="password"],input[type="number"],textarea,[contenteditable="true"],[contenteditable="plaintext-only"]){
+ caret-color:var(--gold-dark,#8c6b37);
+ line-height:1.2!important;
+}
+html body input[type="search"]{
+ -webkit-appearance:none;
+ appearance:none;
+}
+html body #search{padding-block:0;line-height:1.2!important}
 </style>
 </head>
 <body class="v2-home">
