@@ -1984,7 +1984,7 @@ async function load(){
   pcCatalogReady=true;
   products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return applyShopSettings({...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)},settings)});
   weekIds=products.filter(p=>p.week_slot!=null).sort((a,b)=>a.week_slot-b.week_slot).map(p=>String(p.id));
-  scInitFromUrl();renderCategories();renderAttributeFilters();scentGuide.refresh();render();loadWeek();if(builder.open)displaySet();aromaOpenDeepLink();
+  restoreBasket();scInitFromUrl();renderCategories();renderAttributeFilters();scentGuide.refresh();render();loadWeek();if(builder.open)displaySet();aromaOpenDeepLink();
 }
 function toggleSale(enabled){
   v2SetPage('catalog',false);
@@ -2143,6 +2143,7 @@ function catalogSearchAllowed(p){
   }
 }
 function render(){
+  persistBasket();
   const sort=$('collectionSort');$('collectionSortLabel').textContent=sort.selectedOptions[0]?.textContent||'Сортировка';
   pcUpdateEntry();
   if($('pcDialog').open)pcDraw();
@@ -2553,6 +2554,36 @@ $('addModal').onclick=()=>{if(!current)return;if(!cart[current.id]&&selectedQty>
 const setPrice=4900;
 const builder=$('setDialog'), slots=[null,null,null];
 let setOrder=null;
+const basketStorageKey='perfume.gagarin.basket.v1';
+let basketRestored=false;
+function persistBasket(){
+  if(!basketRestored)return;
+  try{localStorage.setItem(basketStorageKey,JSON.stringify({cart,samples:sampleCart,slots:slots.map(p=>p?String(p.id):null),choices:{box:choices.box,bottle:choices.bottle}}))}catch{}
+}
+function restoreBasket(){
+  if(basketRestored)return;
+  basketRestored=true;
+  let saved;try{saved=JSON.parse(localStorage.getItem(basketStorageKey)||'null')}catch{return}
+  if(!saved||typeof saved!=='object')return;
+  const valid=(v)=>Number.isSafeInteger(v)&&v>0&&v<=1000;
+  for(const p of products){
+    const q=saved.cart?.[p.id],n=saved.samples?.[p.id];
+    if(valid(q))cart[p.id]=q;
+    if(!isGiftPackaging(p)&&valid(n)&&n<=100)sampleCart[p.id]=n;
+  }
+  if(Array.isArray(saved.slots))for(let i=0;i<3;i++)slots[i]=products.find(p=>String(p.id)===saved.slots[i]&&isScent(p))||null;
+  for(const key of ['box','bottle']){
+    const radio=[...document.querySelectorAll('input[name="set-'+key+'"]')].find(x=>x.value===saved.choices?.[key]);
+    if(radio){radio.checked=true;radio.dispatchEvent(new Event('change'))}
+  }
+}
+function clearPurchasedBasket(wasSet){
+  if(wasSet)slots.fill(null);
+  else{cart=Object.create(null);sampleCart=Object.create(null)}
+  setGift=null;persistBasket();
+}
+window.addEventListener('pagehide',persistBasket);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)persistBasket()});
 let picking=-1;
 const colors={
   box:['Выбери цвет бокса',['Красный','#a31c26'],['Чёрный','#242323'],['Болотный','#626138']],
@@ -2620,6 +2651,7 @@ for(const [key,[title,...options]] of Object.entries(colors)){
     radio.style.setProperty('--swatch',paint);
     const apply=()=>{
       choices[key]=name;
+      persistBasket();
       row.querySelector('small').textContent=name;
       paintSet();
     };
@@ -2934,6 +2966,7 @@ const scentGuide=(()=>{
 })();
 const setName=p=>[p.name,p.filterMeta.brand].filter(Boolean).join(' · ');
 function displaySet(){
+  persistBasket();
   const eligible=products.some(isScent);
   $('setSlots').replaceChildren();
   slots.forEach((p,i)=>{
@@ -3228,7 +3261,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
   }finally{promoSubmitting=false;form.inert=false;submit.disabled=false;submit.textContent='Сохранить тестовый заказ'}
   if(direct){
     logWeek('checkout',setOrder?Array.from(new Set(setOrder.items)):products.filter(p=>cart[p.id]>0));
-    const wasSet=!!setOrder;closeCheckout();if(!wasSet){cart=Object.create(null);sampleCart=Object.create(null);}setGift=null;render();
+    const wasSet=!!setOrder;closeCheckout();clearPurchasedBasket(wasSet);render();
     v2Toast('Тестовый заказ № '+directNumber+' сохранён на устройстве');haptic('heavy');pwa.open();return;
   }
   return;
