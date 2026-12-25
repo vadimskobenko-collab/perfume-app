@@ -860,7 +860,7 @@ async function posSaveOrderPayment(o,payment,source){
 }
 async function posSaveOrderDelivery(o,delivery_cost,source){return posOnlineRPC(source,'delivery',{id:String(o.id),delivery_cost});}
 async function posChangeOrderState(o,next,source){
- if(['sent','done'].includes(o.state)&&!['sent','done'].includes(next))throw Error('После отправки заказ нельзя отменить или вернуть на этап до отправки.');
+ if(['ready','sent','done'].includes(o.state)&&!['ready','sent','done'].includes(next))throw Error('После готовности к выдаче заказ нельзя отменить или вернуть на более ранний этап.');
  const report=await posOnlineRPC(source,'report',{});
  const entry=(report.entries||[]).find(x=>String(x.id)===String(o.id));
  const stock=await db.rpc('perfume_pos_online_stock_v1',{p_shop:source,p_action:'list',p_data:{}});
@@ -1125,7 +1125,7 @@ function draw(){
  const p=people.get(o.person),row=[(o.orderNo||o.id.slice(0,8).toUpperCase()),stamp(o.at),p?[p.fullName||p.name,p.username?'@'+p.username:''].filter(Boolean).join(' '):'Без профиля',o.phone?'+'+o.phone:p?.phone?'+'+p.phone:'—',o.detail,fmt(o.amount)];
  const cancellation=o.state==='cancelled'&&o.cancelReason?String(o.cancelReason):'';
  if(!matches([...row,statuses[o.state]||'',cancellation]))return null;
- const sel=el('select');sel.className='order-status';sel.setAttribute('aria-label','Статус заявки '+(o.orderNo||o.id.slice(0,8).toUpperCase()));for(const [value,title] of Object.entries(statuses))sel.add(new Option(title,value));sel.value=o.state;sel.dataset.state=o.state;if(['sent','done'].includes(o.state)){for(const option of sel.options)option.disabled=!['sent','done'].includes(option.value);}
+ const sel=el('select');sel.className='order-status';sel.setAttribute('aria-label','Статус заявки '+(o.orderNo||o.id.slice(0,8).toUpperCase()));for(const [value,title] of Object.entries(statuses))sel.add(new Option(title,value));sel.value=o.state;sel.dataset.state=o.state;if(['ready','sent','done'].includes(o.state)){for(const option of sel.options)option.disabled=!['ready','sent','done'].includes(option.value);}
  const source=shop;
  const entry=(crm?.posOnlineReport?.entries||[]).find(x=>String(x.id)===String(o.id));
  const pay=el('select');pay.className='order-status';pay.setAttribute('aria-label','Способ оплаты заявки '+(o.orderNo||o.id.slice(0,8)));

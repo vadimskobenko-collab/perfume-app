@@ -189,7 +189,7 @@ class PwaTests(unittest.TestCase):
                 order=self.order("gagarin",h)
                 with connect() as db,db.cursor() as cur:
                     cur.execute("UPDATE crm.orders SET state=%s WHERE id=%s",(state,order["id"]))
-                if state in ("new","confirmed","assembling","ready"):
+                if state in ("new","confirmed","assembling"):
                     self.assertEqual(self.request("pwa_cancel_v1",header=h,id=order["id"],reason="Test")["state"],"cancelled")
                 else:
                     with self.assertRaises(PwaError):

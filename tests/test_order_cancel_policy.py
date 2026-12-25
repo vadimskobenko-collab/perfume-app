@@ -32,16 +32,16 @@ class CancellationPolicy(unittest.TestCase):
     def test_customer_update(self):
         c=Cursor()
         self.runtime["cancel"](c,"reason","gagarin","id","owner")
-        self.assertIn("state IN ('new','confirmed','assembling','ready')",c.sql)
+        self.assertIn("state IN ('new','confirmed','assembling')",c.sql)
         self.assertEqual(c.args,("reason","gagarin","id","owner"))
         self.assertIn("person=%s",c.sql)
     def test_admin_guard_and_parameter_order(self):
         c=Cursor()
         self.runtime["change"](c,"cancelled","gagarin","id","sent")
-        self.assertIn("(state NOT IN ('sent','done') OR %s IN ('sent','done'))",c.sql)
+        self.assertIn("(state NOT IN ('ready','sent','done') OR %s IN ('ready','sent','done'))",c.sql)
         self.assertIn("AND state=%s",c.sql)
         self.assertEqual(c.args,("cancelled","cancelled","gagarin","id","sent"))
         self.assertEqual(c.sql.count("%s"),len(c.args))
     def test_config(self):
-        self.assertTrue(self.runtime["dispatch"]({"action":"config"},"")["orderCancelBeforeSentV1"])
-        self.assertNotIn("orderCancelBeforeSentV1",self.runtime["dispatch"]({"action":"order"},""))
+        self.assertTrue(self.runtime["dispatch"]({"action":"config"},"")["orderCancelBeforeReadyV2"])
+        self.assertNotIn("orderCancelBeforeReadyV2",self.runtime["dispatch"]({"action":"order"},""))

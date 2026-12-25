@@ -133,7 +133,7 @@ window.createPerfumePwaCustomer=function(options){
     if(onRepeat){
      const repeat=node('button','Повторить заказ','pwa-secondary');repeat.type='button';repeat.onclick=()=>{dialog.close();onRepeat(order)};card.append(repeat);
     }
-    if(['new','confirmed','assembling','ready'].includes(order.state)){
+    if(['new','confirmed','assembling'].includes(order.state)){
      const cancel=node('button','Отменить заказ','pwa-secondary');cancel.type='button';cancel.onclick=async()=>{
       if(busy)return;
       const reason=window.prompt('Укажите причину отмены:');
