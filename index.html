@@ -788,6 +788,16 @@ html body input[type="search"]{
 }
 html body #search{padding-block:0;line-height:1.2!important}
 </style>
+<style id="catalog-search-suggest-v1">
+.search-wrap>.aroma-suggestions{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:25;margin:0}
+.aroma-suggestions{display:grid;gap:0;max-height:200px;overflow:auto;overscroll-behavior:contain;margin:5px 0 9px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 6px 20px #211b1114;text-align:left}
+.aroma-suggestions[hidden]{display:none!important}
+.aroma-suggestions .aroma-suggest-option{display:grid;gap:3px;text-align:left;width:100%;min-height:44px;padding:9px 13px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font:inherit;touch-action:manipulation;cursor:pointer}
+.aroma-suggestions .aroma-suggest-option:last-child{border-bottom:0}
+.aroma-suggest-option strong{font-size:13px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}
+.aroma-suggest-option small{font-size:11px;color:var(--muted);line-height:1.3}
+.aroma-suggestions .aroma-suggest-option[aria-selected="true"],.aroma-suggestions .aroma-suggest-option:hover{background:var(--paper)}
+</style>
 </head>
 <body class="v2-home">
 <header class="store-banner-wrap" data-banner-slot="hero">
@@ -2005,7 +2015,12 @@ function drawGiftOffer(){
  text.textContent='Выберите аромат 3 мл в подарок к заказу.';
  choose.hidden=false;
 }
-function perfumeSearch(p,q,extra=''){const norm=s=>String(s??'').toLocaleLowerCase('ru').replace(/ё/g,'е').normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();const hay=norm([p.name,p.name_ru,p.search_aliases,p.brand,p.filterMeta?.brand,extra].filter(Boolean).join(' '));const compact=hay.replace(/ /g,'');return norm(q).split(' ').every(t=>hay.includes(t))||compact.includes(norm(q).replace(/ /g,''));}
+function aromaSearchNorm(s){return String(s??'').toLocaleLowerCase('ru').replace(/ё/g,'е').normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
+function aromaSearchLatin(s){const map={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'zh',з:'z',и:'i',й:'i',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'iu',я:'ia'};return aromaSearchNorm(s).replace(/[а-я]/g,c=>map[c]??c).replace(/iia/g,'ia').replace(/iiu/g,'iu')}
+function aromaTextMatch(hay,q){return [aromaSearchNorm,aromaSearchLatin].some(norm=>{const h=norm(hay),v=norm(q);return !v||v.split(' ').every(t=>h.includes(t))||h.replace(/ /g,'').includes(v.replace(/ /g,''))})}
+function perfumeSearch(p,q,extra=''){return aromaTextMatch([p.name,p.name_ru,p.search_aliases,p.brand,p.filterMeta?.brand,extra].filter(Boolean).join(' '),q)}
+function aromaSuggestionRank(p,q){const forms=[aromaSearchNorm,aromaSearchLatin];const titles=[p.name,p.name_ru].filter(Boolean);for(const n of forms){const v=n(q);if(titles.some(t=>n(t)===v))return 0}for(const n of forms){const v=n(q);if(titles.some(t=>n(t).startsWith(v)))return 1}for(const n of forms){const v=n(q);if(titles.some(t=>n(t).split(' ').some(w=>w.startsWith(v))))return 2}return 3}
+
 function drawGiftChoices(){const q=$('giftSearch').value.trim().toLocaleLowerCase('ru'),list=$('giftSelect');list.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Выберите аромат';list.append(blank);for(const p of products.filter(p=>!isGiftPackaging(p)&&p.is_active!==false&&perfumeSearch(p,q)).slice(0,100)){const o=document.createElement('option');o.value=String(p.id);o.textContent=p.name;list.append(o)}$('giftConfirm').disabled=true}
 function refreshSamplePromo(){const code=checkoutPromo;resetCheckoutPromo();if(code){$('promoCode').value=code;applyCheckoutPromo()}}
 function chooseGift(){if(!giftEligible()||promoSubmitting||promoChecking)return;const p=products.find(x=>String(x.id)===$('giftSelect').value&&!isGiftPackaging(x));if(!p)return;if(!setOrder&&basketItems().length>=100){v2Toast('В заказе может быть не более 100 позиций');return}setGift=p; $('giftPicker').hidden=true;refreshSamplePromo();render();haptic('light')}
@@ -2100,6 +2115,18 @@ async function logWeek(kind,items){
   }catch{}
 }
 $('collectionSort').addEventListener('change',render);
+function catalogSearchAllowed(p){
+  if(scActiveIds.length)return scActiveIds.includes(String(p.id))&&!isGiftPackaging(p);
+  const gender=$('filterGender').value,family=$('filterFamily').value,brand=$('filterBrand').value;
+  {
+    if(saleOnly&&!onSale(p))return false;
+    if(activeCategory===hitCategory&&!onHit(p))return false;
+    if(activeCategory===favoriteCategory&&(isGiftPackaging(p)||!favorites.has(String(p.id))))return false;
+    const meta=p.filterMeta||normalizeFilterMeta({});
+    const notesMatch=notePicker.matches(meta.notes||[]);
+    return (activeCategory==='Все'||activeCategory===favoriteCategory||activeCategory===hitCategory||p.category===activeCategory)&&(!gender||meta.gender===gender)&&(!family||meta.family===family)&&(!brand||meta.brand===brand)&&notesMatch;
+  }
+}
 function render(){
   const sort=$('collectionSort');$('collectionSortLabel').textContent=sort.selectedOptions[0]?.textContent||'Сортировка';
   pcUpdateEntry();
@@ -2111,17 +2138,7 @@ function render(){
   drawWeek();
   if(scActiveIds.length){scRenderPublic();return}
   const query=$('search').value.trim().toLocaleLowerCase('ru');
-  const gender=$('filterGender').value,family=$('filterFamily').value,brand=$('filterBrand').value;
-  const filtered=products.filter(p=>{
-    if(saleOnly&&!onSale(p))return false;
-    if(activeCategory===hitCategory&&!onHit(p))return false;
-    if(activeCategory===favoriteCategory&&(isGiftPackaging(p)||!favorites.has(String(p.id))))return false;
-    const meta=p.filterMeta||normalizeFilterMeta({});
-    const searchable=(p.name+' '+p.category+' '+(p.description||'')+' '+meta.brand+' '+meta.gender+' '+meta.family+' '+(meta.notes||[]).join(' ')).toLocaleLowerCase('ru');
-    const textMatch=perfumeSearch(p,query,searchable);
-    const notesMatch=notePicker.matches(meta.notes||[]);
-    return (activeCategory==='Все'||activeCategory===favoriteCategory||activeCategory===hitCategory||p.category===activeCategory)&&textMatch&&(!gender||meta.gender===gender)&&(!family||meta.family===family)&&(!brand||meta.brand===brand)&&notesMatch;
-  });
+  const filtered=products.filter(p=>catalogSearchAllowed(p)&&perfumeSearch(p,query,[p.category,p.description,p.filterMeta?.gender,p.filterMeta?.family,...(p.filterMeta?.notes||[])].filter(Boolean).join(' ')));
   $('count').textContent=filtered.length+' из '+products.length;
   $('catalog').replaceChildren();
   if(!filtered.length){state(activeCategory===favoriteCategory&&!products.some(p=>!isGiftPackaging(p)&&favorites.has(String(p.id)))?'Пока нет избранных ароматов. Нажмите на сердечко, чтобы сохранить аромат.':saleOnly&&!products.some(onSale)?'Сейчас нет ароматов со скидкой. Загляни позже.':activeCategory===hitCategory&&!products.some(onHit)?'Пока нет ароматов с отметкой HIT.':products.length?'По вашему запросу ничего не найдено.':'Каталог пока наполняется. Скоро здесь появятся ароматы.');updateCart();return}
@@ -2268,7 +2285,7 @@ function scLeave(){
  try{const u=new URL(location.href);u.searchParams.delete('collection');u.searchParams.delete('collectionTitle');history.replaceState(history.state,'',u.href)}catch{}
 }
 function scRenderPublic(){
- const list=scActiveIds.map(id=>products.find(p=>String(p.id)===id&&!isGiftPackaging(p))).filter(Boolean);
+ const list=scActiveIds.map(id=>products.find(p=>String(p.id)===id&&!isGiftPackaging(p))).filter(p=>p&&perfumeSearch(p,$('search').value));
  document.querySelector('.section-head .section-title').textContent=scActiveTitle;
  $('count').textContent=list.length+' из '+scActiveIds.length;
  $('catalog').replaceChildren(...list.map(p=>productCard(p)));
@@ -2473,18 +2490,46 @@ function updateCart(){
   $('cartTotal').textContent=totalPrice().toLocaleString('ru-RU')+' ₽';
   v2UpdateCart();
 }
-// Keep live filtering unchanged; close the software keyboard on Search/Enter.
+// Catalog-only autocomplete. Personal data fields are deliberately excluded.
 for(const field of document.querySelectorAll('input[data-aroma-search]')){
+  const list=document.createElement('div');
+  list.className='aroma-suggestions';list.id=field.id+'Suggestions';list.hidden=true;
+  list.setAttribute('role','listbox');list.setAttribute('aria-label','Товары из каталога');
+  field.after(list);
+  let rows=[],active=-1;
+  const enabled=()=>field.id!=='guideFind'||field.dataset.catalogFavorite==='true';
+  function hide(){list.hidden=true;rows=[];active=-1;list.replaceChildren();field.setAttribute('aria-expanded','false');field.removeAttribute('aria-activedescendant')}
+  field.setAttribute('aria-autocomplete','list');field.setAttribute('aria-controls',list.id);field.setAttribute('aria-expanded','false');
+  function choose(p){hide();field.value=p.name;field.dispatchEvent(new Event('input',{bubbles:true}));hide();field.blur()}
+  function highlight(i){active=i;for(const [n,b] of [...list.children].entries())b.setAttribute('aria-selected',String(n===i));if(i<0){field.removeAttribute('aria-activedescendant');return}const option=list.children[i];field.setAttribute('aria-activedescendant',option.id);option.scrollIntoView({block:'nearest',inline:'nearest'})}
+  function suggestions(){
+    const q=field.value.trim();
+    if(!enabled()||aromaSearchNorm(q).replace(/ /g,'').length<2||document.activeElement!==field){hide();return}
+    const available=field.id==='search'?products.filter(catalogSearchAllowed):field.id==='guideFind'?scentGuide.searchProducts():field.id==='setQuery'?products.filter(isScent):products.filter(p=>!isGiftPackaging(p)&&p.is_active!==false);
+    rows=available.filter(p=>p.is_active!==false&&perfumeSearch(p,q)).sort((a,b)=>aromaSuggestionRank(a,q)-aromaSuggestionRank(b,q)||a.name.localeCompare(b.name,'ru')).slice(0,5);
+    active=-1;field.removeAttribute('aria-activedescendant');list.replaceChildren();
+    for(const [i,p] of rows.entries()){
+      const button=document.createElement('button');button.type='button';button.className='aroma-suggest-option';button.id=list.id+'-'+i;button.setAttribute('role','option');button.setAttribute('aria-selected','false');button.tabIndex=-1;
+      const name=document.createElement('strong');name.textContent=p.name;button.append(name);
+      const note=[p.name_ru&&p.name_ru!==p.name?p.name_ru:'',p.filterMeta?.brand||p.brand||''].filter(Boolean).join(' · ');
+      if(note){const small=document.createElement('small');small.textContent=note;button.append(small)}
+      button.addEventListener('pointerdown',e=>e.preventDefault());
+      button.addEventListener('click',()=>choose(p));list.append(button);
+    }
+    list.hidden=!rows.length;field.setAttribute('aria-expanded',String(!!rows.length));
+  }
+  field.addEventListener('input',suggestions);field.addEventListener('focus',suggestions);field.addEventListener('blur',hide);
   field.addEventListener('keydown',event=>{
-    if(event.key!=='Enter'||event.isComposing||event.keyCode===229)return;
+    if(event.isComposing||event.keyCode===229)return;
+    if(event.key==='Escape'&&!list.hidden){event.preventDefault();event.stopPropagation();hide();return}
+    if((event.key==='ArrowDown'||event.key==='ArrowUp')&&!list.hidden&&rows.length){event.preventDefault();highlight(active<0?(event.key==='ArrowDown'?0:rows.length-1):(active+(event.key==='ArrowDown'?1:-1)+rows.length)%rows.length);return}
+    if(event.key!=='Enter')return;
     event.preventDefault();
-    field.blur();
+    if(!list.hidden&&active>=0){choose(rows[active]);return}
+    hide();field.blur();
   });
-  // WebKit can dispatch a native search event instead of a key event.
-  // Clearing with the built-in × must not dismiss the keyboard.
-  field.addEventListener('search',()=>{
-    if(document.activeElement===field&&field.value.trim())field.blur();
-  });
+  field.addEventListener('search',()=>{if(document.activeElement===field&&field.value.trim()){hide();field.blur()}else suggestions()});
+  field.closest('dialog')?.addEventListener('close',hide);
 }
 $('search').addEventListener('input',()=>{v2SetPage('catalog',false);render()});$('filterGender').addEventListener('change',render);$('filterFamily').addEventListener('change',render);$('filterBrand').addEventListener('change',render);$('resetFilters').addEventListener('click',resetAttributeFilters);$('close').onclick=closeModal;$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeModal()});$('prev').onclick=()=>changeSlide(-1);$('next').onclick=()=>changeSlide(1);$('minus').onclick=()=>{const step=isGiftPackaging(current)?1:10;selectedQty=Math.max(step,selectedQty-step);drawModalPrice();haptic('light')};$('plus').onclick=()=>{selectedQty+=isGiftPackaging(current)?1:10;drawModalPrice();haptic('light')};
 $('addModal').onclick=()=>{if(!current)return;if(!cart[current.id]&&selectedQty>0)logWeek('add',[current]);countBasket();cart[current.id]=selectedQty;closeModal();render();haptic('medium')};
@@ -2751,7 +2796,7 @@ const scentGuide=(()=>{
     choices.replaceChildren();
     choices.classList.toggle('list',key==='favorite'||key==='gender');
     for(const [v,label] of list.slice(0,limit)){
-      if(q&&!guideKey(label).includes(q)&&!selected(v))continue;
+      if(q&&!(key==='favorite'?perfumeSearch(pool.find(x=>x.p.id===v)?.p||{name:label},find.value):guideKey(label).includes(q))&&!selected(v))continue;
       const b=document.createElement('button');
       b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(selected(v)));
       b.onclick=()=>{
@@ -2784,7 +2829,7 @@ const scentGuide=(()=>{
     $('guideTrack').firstElementChild.style.width=(step+1)*100/steps.length+'%';
     $('guidePrev').hidden=step===0;
     showMore=false;
-    find.hidden=step<2;find.value='';
+    find.hidden=step<2;find.value='';find.dataset.catalogFavorite=String(key==='favorite');
     find.placeholder=key==='favorite'?'Название или бренд':'Найти ноту';
     find.setAttribute('aria-label',find.placeholder);
     drawChoices();choices.scrollTop=0;dialog.scrollTop=0;
@@ -2868,7 +2913,7 @@ const scentGuide=(()=>{
     $('guideCards').replaceChildren();$('guideResults').hidden=true;$('guideStart').hidden=false;
     $('guideStart').focus();
   };
-  return {refresh,draw,similar:p=>similarList(pool,p)};
+  return {refresh,draw,similar:p=>similarList(pool,p),searchProducts:()=>steps[step][0]==='favorite'?pool.map(x=>x.p):[]};
 })();
 const setName=p=>[p.name,p.filterMeta.brand].filter(Boolean).join(' · ');
 function displaySet(){
@@ -2904,9 +2949,7 @@ function closePicker(){
 function renderPicker(){
   const list=$('setResults');
   list.replaceChildren();
-  const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
-  const words=normalize($('setQuery').value).split(/\s+/);
-  const items=products.filter(isScent).filter(p=>words.every(w=>normalize(setName(p)).includes(w))).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  const items=products.filter(isScent).filter(p=>perfumeSearch(p,$('setQuery').value)).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   for(const p of items){
     const option=document.createElement('button');
     option.type='button';option.setAttribute('aria-pressed',String(slots[picking]===p));
