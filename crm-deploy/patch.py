@@ -367,6 +367,42 @@ def dispatch(data,header):
 
 # Upgrade already installed supplier adapter as well as fresh installations.
 src=src.replace("[A-Za-zА-Яа-я0-9._-]+","[A-Za-zА-Яа-я0-9._/-]+")
+# BLOGER: validate the full basket at ordinary prices, then waive the payable amount.
+if 'def _quote_before_bloger_v1(' not in src:
+    tree=ast.parse(src)
+    q=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='quote')
+    old=ast.get_source_segment(src,q)
+    new=r'''
+def quote(data,catalog,shop,check_amount=True):
+    if data.get("promo")!="BLOGER":
+        return _quote_before_bloger_v1(data,catalog,shop,check_amount)
+    from decimal import Decimal
+    if shop not in ("gagarin","minina","by_minina"):
+        raise Bad(400,"Unknown store")
+    normal=dict(data)
+    normal.pop("promo",None)
+    if any(normal.get(k) is True for k in ("sampleGiftV1","sampleGiftV2","sampleGiftV3")):
+        raise Bad(400,"Compliment unavailable with BLOGER")
+    total,detail=_quote_before_bloger_v1(normal,catalog,shop,False)
+    amount=data.get("amount")
+    if check_amount and (type(amount) not in (int,float) or not Decimal(str(amount)).is_finite() or Decimal(str(amount))!=0):
+        raise Bad(409,"Catalog price mismatch")
+    return Decimal(0),detail+"; BLOGER: скидка 100%, к оплате 0 ₽"
+'''
+    src=src.replace(old,old.replace('def quote(','def _quote_before_bloger_v1(',1)+'\n\n'+new,1)
+# Expose the BLOGER revision through the read-only configuration endpoint.
+if 'def _dispatch_before_bloger_config_v1(' not in src:
+    tree=ast.parse(src)
+    q=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='dispatch')
+    old=ast.get_source_segment(src,q)
+    helper=r'''
+def dispatch(data,header):
+    result=_dispatch_before_bloger_config_v1(data,header)
+    if isinstance(data,dict) and data.get("action")=="config" and data.get("shop") in ("gagarin","minina") and isinstance(result,dict):
+        result=dict(result,blogerZeroTotalV1=True)
+    return result
+'''
+    src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_bloger_config_v1(',1)+'\n'+helper,1)
 # Cancellation policy: all pre-dispatch statuses, never after dispatch.
 # Patch the actual legacy SQL, preserving order ownership and compare-and-set conditions.
 if '# ORDER_CANCEL_BEFORE_SENT_V1' not in src:
@@ -422,42 +458,6 @@ src=src.replace("('new','confirmed','assembling','ready')","('new','confirmed','
 src=src.replace("(state NOT IN ('sent','done') OR %s IN ('sent','done'))","(state NOT IN ('ready','sent','done') OR %s IN ('ready','sent','done'))")
 src=src.replace("orderCancelBeforeSentV1","orderCancelBeforeReadyV2")
 
-# BLOGER: validate the full basket at ordinary prices, then waive the payable amount.
-if 'def _quote_before_bloger_v1(' not in src:
-    tree=ast.parse(src)
-    q=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='quote')
-    old=ast.get_source_segment(src,q)
-    new=r'''
-def quote(data,catalog,shop,check_amount=True):
-    if data.get("promo")!="BLOGER":
-        return _quote_before_bloger_v1(data,catalog,shop,check_amount)
-    from decimal import Decimal
-    if shop not in ("gagarin","minina","by_minina"):
-        raise Bad(400,"Unknown store")
-    normal=dict(data)
-    normal.pop("promo",None)
-    if any(normal.get(k) is True for k in ("sampleGiftV1","sampleGiftV2","sampleGiftV3")):
-        raise Bad(400,"Compliment unavailable with BLOGER")
-    total,detail=_quote_before_bloger_v1(normal,catalog,shop,False)
-    amount=data.get("amount")
-    if check_amount and (type(amount) not in (int,float) or not Decimal(str(amount)).is_finite() or Decimal(str(amount))!=0):
-        raise Bad(409,"Catalog price mismatch")
-    return Decimal(0),detail+"; BLOGER: скидка 100%, к оплате 0 ₽"
-'''
-    src=src.replace(old,old.replace('def quote(','def _quote_before_bloger_v1(',1)+'\n\n'+new,1)
-# Expose the BLOGER revision through the read-only configuration endpoint.
-if 'def _dispatch_before_bloger_config_v1(' not in src:
-    tree=ast.parse(src)
-    q=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='dispatch')
-    old=ast.get_source_segment(src,q)
-    helper=r'''
-def dispatch(data,header):
-    result=_dispatch_before_bloger_config_v1(data,header)
-    if isinstance(data,dict) and data.get("action")=="config" and data.get("shop") in ("gagarin","minina") and isinstance(result,dict):
-        result=dict(result,blogerZeroTotalV1=True)
-    return result
-'''
-    src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_bloger_config_v1(',1)+'\n'+helper,1)
 # Add a closed admin-only call diagnostic. Public login capabilities remain disabled.
 if 'def _dispatch_before_pwa_admin_test_v1(' not in src:
     tree=ast.parse(src)
