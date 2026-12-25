@@ -1,0 +1,24 @@
+name: Aroma search keyboard regression
+on:
+  push:
+    branches: [main, pwa-install]
+    paths: ['index.html','scripts/check-search-keyboard.mjs','.github/workflows/search-keyboard.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - name: Choose browser
+        shell: bash
+        run: |
+          if command -v google-chrome >/dev/null; then
+            echo "CHROME_BIN=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install chromium --with-deps
+          fi
+      - run: node scripts/check-search-keyboard.mjs
