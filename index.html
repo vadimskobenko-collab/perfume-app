@@ -2001,7 +2001,7 @@ function standardItems(){return products.filter(p=>cart[p.id]>0).map(p=>({id:p.i
 function basketItems(){return [...standardItems(),...sampleItems()]}
 function totalMl(){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?0:(cart[p.id]||0)+3*sampleQty(p)),0)}
 function sampleMainTotal(rate=promoUnit){return products.reduce((sum,p)=>sum+(isGiftPackaging(p)?0:(cart[p.id]||0)*rate(p)),0)}
-function giftEligible(){return giftEnabled&&(setOrder?(checkoutPromo?3500:setPrice)>=4500:sampleMainTotal()>=4500)}
+function giftEligible(){return giftEnabled&&(setOrder?(checkoutPromo==='BLOGER'?0:checkoutPromo?3500:setPrice)>=4500:sampleMainTotal()>=4500)}
 function selectedGift(){return giftEligible()?setGift:null}
 function checkoutItems(){const items=setOrder?setOrder.items.map(p=>({id:p.id,qty:10})):basketItems();const gift=selectedGift();return gift?[...items,{id:gift.id,qty:3}]:items}
 function drawGiftOffer(){
@@ -3014,14 +3014,15 @@ $('ozonPhone').addEventListener('input',()=>{
 
 let checkoutPromo='',promoQuoteTotal=null,promoSeq=0,promoChecking=false,promoSubmitting=false;
 function promoEligible(){
-  return !!setOrder||products.some(p=>(cart[p.id]||0)>0&&!isGiftPackaging(p)&&!onSale(p));
+  return !!setOrder||products.some(p=>(cart[p.id]||0)>0);
 }
 function promoUnit(p){
   const regular=unitPrice(p);
+  if(checkoutPromo==='BLOGER')return 0;
   return checkoutPromo&&!isGiftPackaging(p)&&!onSale(p)?Math.min(regular,100):regular;
 }
 function promoTotal(){
-  return setOrder?(checkoutPromo?3500:setPrice):products.reduce((sum,p)=>sum+((cart[p.id]||0)+3*sampleQty(p))*promoUnit(p),0);
+  return setOrder?(checkoutPromo==='BLOGER'?0:checkoutPromo?3500:setPrice):products.reduce((sum,p)=>sum+((cart[p.id]||0)+3*sampleQty(p))*promoUnit(p),0);
 }
 function promoData(){
   const data={set:!!setOrder,method:'pickup',items:checkoutItems()};
@@ -3147,7 +3148,7 @@ $('checkoutForm').addEventListener('submit',async e=>{
     if(contact)message+='👤 Покупатель: '+contact+'\n\n';
   }
   if(setOrder){
-    sum=checkoutPromo?3500:setPrice;
+    sum=checkoutPromo==='BLOGER'?0:checkoutPromo?3500:setPrice;
     message+='🎁 Подарочный сет 30 мл (3 × 10 мл)\n'+setOrder.details+'\n';
   }else products.forEach(p=>{
     const qty=cart[p.id]||0;

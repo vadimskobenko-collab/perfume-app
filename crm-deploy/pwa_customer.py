@@ -313,7 +313,7 @@ class PwaCustomer:
         payload["source"]="pwa"
         try:
             amount=Decimal(str(data["amount"]))
-            if type(data["amount"]) not in (int,float) or not amount.is_finite() or amount!=amount.to_integral_value() or not 0<amount<=10000000:
+            if type(data["amount"]) not in (int,float) or not amount.is_finite() or amount!=amount.to_integral_value() or not 0<=amount<=10000000 or (amount==0 and data.get('promo')!='BLOGER'):
                 raise ValueError()
             fingerprint=hashlib.sha256(json.dumps([payload,int(amount),submitted_phone],sort_keys=True,ensure_ascii=False,allow_nan=False,separators=(",",":")).encode()).hexdigest()
         except (ValueError,TypeError,KeyError,ArithmeticError):
