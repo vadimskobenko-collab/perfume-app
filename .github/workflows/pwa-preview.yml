@@ -18,6 +18,7 @@ jobs:
       - run: python -m unittest discover -s tests -p 'test_smsru_call.py'
       - run: python -m unittest discover -s tests -p 'test_smsru_setup.py'
       - run: python -m unittest discover -s tests -p 'test_pwa_call_sessions.py'
+      - run: python -m unittest discover -s tests -p 'test_pwa_admin_patch.py'
       - run: |
           node --check assets/pwa-install.js
           node --check sw.js
