@@ -42,6 +42,8 @@ def check(opener):
             return shop+" config HTTP "+str(status)
         if body.get("orders") is not True or body.get("samplesV1") is not True:
             return shop+" existing order capabilities missing"
+        if body.get("blogerZeroTotalV1") is not True:
+            return shop+" BLOGER zero-total policy not yet deployed"
         if body.get("orderCancelBeforeReadyV2") is not True:
             return shop+" order cancellation policy not yet deployed"
         if body.get("pwaCallAdminTestV1") is not True:

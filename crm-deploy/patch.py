@@ -445,6 +445,19 @@ def quote(data,catalog,shop,check_amount=True):
     return Decimal(0),detail+"; BLOGER: скидка 100%, к оплате 0 ₽"
 '''
     src=src.replace(old,old.replace('def quote(','def _quote_before_bloger_v1(',1)+'\n\n'+new,1)
+# Expose the BLOGER revision through the read-only configuration endpoint.
+if 'def _dispatch_before_bloger_config_v1(' not in src:
+    tree=ast.parse(src)
+    q=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='dispatch')
+    old=ast.get_source_segment(src,q)
+    helper=r'''
+def dispatch(data,header):
+    result=_dispatch_before_bloger_config_v1(data,header)
+    if isinstance(data,dict) and data.get("action")=="config" and data.get("shop") in ("gagarin","minina") and isinstance(result,dict):
+        result=dict(result,blogerZeroTotalV1=True)
+    return result
+'''
+    src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_bloger_config_v1(',1)+'\n'+helper,1)
 # Add a closed admin-only call diagnostic. Public login capabilities remain disabled.
 if 'def _dispatch_before_pwa_admin_test_v1(' not in src:
     tree=ast.parse(src)
