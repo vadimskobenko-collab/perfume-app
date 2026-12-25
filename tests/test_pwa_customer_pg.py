@@ -182,6 +182,21 @@ class PwaTests(unittest.TestCase):
         self.assertEqual(self.order("minina",m)["orderNo"],"000002")
         self.assertIn("gagarin",self.catalog_shops)
         self.assertIn("by_minina",self.catalog_shops)
+    def test_cancel_before_dispatch_only(self):
+        h=self.login();self.profile("gagarin",h)
+        for state in ("new","confirmed","assembling","ready","sent","done","cancelled"):
+            with self.subTest(state=state):
+                order=self.order("gagarin",h)
+                with connect() as db,db.cursor() as cur:
+                    cur.execute("UPDATE crm.orders SET state=%s WHERE id=%s",(state,order["id"]))
+                if state in ("new","confirmed","assembling","ready"):
+                    self.assertEqual(self.request("pwa_cancel_v1",header=h,id=order["id"],reason="Test")["state"],"cancelled")
+                else:
+                    with self.assertRaises(PwaError):
+                        self.request("pwa_cancel_v1",header=h,id=order["id"],reason="Test")
+                    with connect() as db,db.cursor() as cur:
+                        cur.execute("SELECT state FROM crm.orders WHERE id=%s",(order["id"],))
+                        self.assertEqual(cur.fetchone()[0],state)
     def test_cancellation_and_account_delete_preserves_order(self):
         h=self.login();self.profile("gagarin",h)
         a=self.order("gagarin",h)

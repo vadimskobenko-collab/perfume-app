@@ -393,7 +393,7 @@ class PwaCustomer:
             (aid,_,_),_=self.authenticate(c,shop,header)
             c.execute("""UPDATE crm.orders o SET state='cancelled',cancel_reason=%s,cancelled_at=now()
                 FROM crm.pwa_order_owners_v1 x WHERE o.id=x.order_id AND o.shop=x.shop
-                AND x.shop=%s AND x.account_id=%s AND o.id=%s AND o.state IN ('new','confirmed')
+                AND x.shop=%s AND x.account_id=%s AND o.id=%s AND o.state IN ('new','confirmed','assembling','ready')
                 RETURNING o.id::text,o.state""",(reason,shop,aid,oid))
             row=c.fetchone()
             if not row:

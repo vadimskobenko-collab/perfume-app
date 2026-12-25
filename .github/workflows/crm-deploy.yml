@@ -26,6 +26,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -p 'test_pwa_admin_patch.py'
           python3 -m unittest discover -s tests -p 'test_pwa_customer_gate.py'
+          python3 -m unittest discover -s tests -p 'test_order_cancel_policy.py'
       - name: Check whether VPS pull already deployed the update
         id: precheck
         continue-on-error: true

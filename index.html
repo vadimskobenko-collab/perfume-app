@@ -1320,7 +1320,7 @@ function pcAskAccount(action){
 }
 let pcCancelTarget=null,pcCancelBusy=false;
 function pcOpenCancel(order){
-  if(!pcAccountActive||!crmInfo?.customerCancel||!order.remote||!['new','confirmed'].includes(order.state))return;
+  if(!pcAccountActive||!crmInfo?.customerCancel||!order.remote||!['new','confirmed','assembling','ready'].includes(order.state))return;
   pcCancelTarget=order;
   $('pcCancelForm').reset();
   $('pcCancelOtherLabel').hidden=true;$('pcCancelOther').required=false;
@@ -1484,7 +1484,7 @@ function pcDrawOrders(list){
     if(o.remote&&o.state==='cancelled'&&o.cancelReason)card.append(pcMake('p','pc-cancel-reason','Причина отмены: '+o.cancelReason));
     const actions=pcMake('div','pc-actions');
     actions.append(pcButton('Повторить заказ',()=>pcRepeat(o)));
-    if(o.remote&&crmInfo?.customerCancel&&['new','confirmed'].includes(o.state)){
+    if(o.remote&&crmInfo?.customerCancel&&['new','confirmed','assembling','ready'].includes(o.state)){
       const button=pcButton('Отменить заказ',()=>pcOpenCancel(o),true);button.classList.add('pc-cancel-action');actions.append(button);
     }
     card.append(actions);
