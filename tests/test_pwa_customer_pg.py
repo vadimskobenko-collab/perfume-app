@@ -93,6 +93,30 @@ class PwaTests(unittest.TestCase):
         self.assertTrue(self.app.ready())
         with self.assertRaises(PwaError):
             self.request("pwa_call_start_v1",phone="+79990000000",accept=False,version=POLICY)
+    def test_storage_contract_and_idempotent_provision(self):
+        self.assertEqual(self.app.provision("THIS MUST NOT EXECUTE"),"ready")
+        with connect() as db,db.cursor() as c:
+            c.execute("ALTER TABLE crm.orders ADD COLUMN unexpected_required text NOT NULL")
+        try:
+            self.assertFalse(self.app.ready())
+            self.assertEqual(self.app.provision("THIS MUST NOT EXECUTE"),"legacy_contract_mismatch")
+        finally:
+            with connect() as db,db.cursor() as c:
+                c.execute("ALTER TABLE crm.orders DROP COLUMN unexpected_required")
+        self.assertTrue(self.app.ready())
+
+    def test_missing_storage_requires_existing_schema_privileges(self):
+        # The production role normally has no CREATE. Do not silently elevate it.
+        with connect() as db,db.cursor() as c:
+            c.execute("ALTER TABLE crm.pwa_order_owners_v1 RENAME TO pwa_order_owners_v1_test")
+        try:
+            self.assertFalse(self.app.ready())
+            self.assertEqual(self.app.provision("THIS MUST NOT EXECUTE"),"schema_owner_required")
+        finally:
+            with connect() as db,db.cursor() as c:
+                c.execute("ALTER TABLE crm.pwa_order_owners_v1_test RENAME TO pwa_order_owners_v1")
+        self.assertTrue(self.app.ready())
+
     def test_one_call_and_no_replay(self):
         c=self.begin()
         self.assertNotIn("provider_id",c)

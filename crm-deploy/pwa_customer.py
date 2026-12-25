@@ -88,16 +88,74 @@ class PwaCustomer:
             with conn,conn.cursor() as cur:
                 yield cur
 
+    def legacy_contract(self,c):
+        # Validate the existing database without changing or reading personal data.
+        c.execute("""SELECT column_name,udt_name,is_nullable,column_default,is_identity,is_generated
+            FROM information_schema.columns WHERE table_schema='crm' AND table_name='orders'""")
+        cols={row[0]:row[1:] for row in c.fetchall()}
+        required={"id":"uuid","shop":"text","payload":"jsonb","detail":"text",
+                  "contact_phone":"text","state":"text","cancel_reason":"text","at":"timestamptz",
+                  "cancelled_at":"timestamptz"}
+        if any(name not in cols or cols[name][0]!=kind for name,kind in required.items()):
+            return False
+        if any(name not in cols or cols[name][0] not in ("int2","int4","int8","numeric") for name in ("amount","order_no")):
+            return False
+        if "person" not in cols or cols["person"][1]!="YES":
+            return False
+        supplied={"id","shop","amount","detail","payload","person","order_no","contact_phone"}
+        if any(name not in supplied and v[1]=="NO" and v[2] is None and v[3]!="YES" and v[4]!="ALWAYS"
+               for name,v in cols.items()):
+            return False
+        if cols["at"][2] is None or cols["state"][2] is None:
+            return False
+        c.execute("SELECT next_no FROM crm.order_number_counter WHERE singleton=true")
+        rows=c.fetchall()
+        if len(rows)!=1 or not isinstance(rows[0][0],int) or rows[0][0]<1:
+            return False
+        c.execute("""SELECT has_table_privilege(current_user,'crm.orders','SELECT'),
+            has_table_privilege(current_user,'crm.orders','INSERT'),
+            has_table_privilege(current_user,'crm.orders','UPDATE'),
+            has_table_privilege(current_user,'crm.order_number_counter','SELECT'),
+            has_table_privilege(current_user,'crm.order_number_counter','UPDATE')""")
+        return all(c.fetchone())
+
     def ready(self):
         try:
             with self.tx() as c:
-                c.execute("""SELECT id,shop,phone,consent_version,profile FROM crm.pwa_phone_accounts_v1 LIMIT 0""")
+                if not self.legacy_contract(c):
+                    return False
+                c.execute("SELECT id,shop,phone,consent_version,profile FROM crm.pwa_phone_accounts_v1 LIMIT 0")
                 c.execute("SELECT id,provider_id,next_poll FROM crm.pwa_call_challenges_v1 LIMIT 0")
                 c.execute("SELECT id,account_id,expires FROM crm.pwa_sessions_v1 LIMIT 0")
                 c.execute("SELECT order_id,account_id,request_hash FROM crm.pwa_order_owners_v1 LIMIT 0")
+                for name in ("pwa_phone_accounts_v1","pwa_call_challenges_v1","pwa_sessions_v1","pwa_order_owners_v1"):
+                    for action in ("SELECT","INSERT","UPDATE","DELETE"):
+                        c.execute("SELECT has_table_privilege(current_user,%s,%s)",("crm."+name,action))
+                        if not c.fetchone()[0]:
+                            return False
             return True
         except Exception:
             return False
+
+    def provision(self,migration):
+        # Fixed, additive DDL only. Never elevate the CRM database role.
+        if self.ready():
+            return "ready"
+        try:
+            with self.tx() as c:
+                c.execute("SET LOCAL lock_timeout='2s'")
+                c.execute("SET LOCAL statement_timeout='5s'")
+                c.execute("SELECT pg_advisory_xact_lock(%s)",(CALL_LOCK+1,))
+                if not self.legacy_contract(c):
+                    return "legacy_contract_mismatch"
+                c.execute("SELECT has_schema_privilege(current_user,'crm','CREATE')")
+                if not c.fetchone()[0]:
+                    return "schema_owner_required"
+                # Caller supplies reviewed migration without transaction boundaries.
+                c.execute(migration)
+            return "ready" if self.ready() else "storage_check_failed"
+        except Exception:
+            return "migration_failed"
 
     def authenticate(self,c,shop,header):
         if not isinstance(header,str) or not header.startswith("Bearer "):

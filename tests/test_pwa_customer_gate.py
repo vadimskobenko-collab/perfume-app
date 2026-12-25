@@ -24,6 +24,8 @@ class TestGate(unittest.TestCase):
             r=self.runtime["dispatch"]({"action":"config","shop":shop},"")
             self.assertFalse(r["pwaCallV1"])
             self.assertFalse(r["pwaAccountV1"])
+            self.assertTrue(r["pwaServerV1"])
+            self.assertFalse(r["pwaStorageV1"])
             self.assertFalse(r["pwaCheckoutV1"])
         with self.assertRaises(Bad) as cm:
             self.runtime["dispatch"]({"action":"pwa_order_v1","shop":"gagarin"},"")
