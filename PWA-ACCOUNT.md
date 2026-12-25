@@ -12,3 +12,6 @@ Orders must reuse existing authoritative quote logic and CRM insert transaction,
 
 ## Acceptance
 Valid/invalid/expired token; wrong shop; no account link by phone alone; duplicate order retry; price changed; Ozon and pickup; saved profile; history/cancel only own orders; Telegram regression; Telegram unavailable; iPhone installed PWA. Server code and staging environment access required before implementation and end-to-end testing. 
+
+## Call verification frontend (staging)
+`assets/pwa-call-v1.mjs` provides shop-scoped phone entry, safe dial number validation, expiry, retry/poll state and an in-memory session. It is not imported by the public storefront. Requires `pwaCallV1` in the server configuration; `pwa_call_start_v1` must return shop, pending status, opaque challenge, dial, optional backup_dial and expires_in (maximum 300 seconds). `pwa_call_status_v1` returns shop, status and a revocable opaque session_token only when verified. The backend must enforce rate limits, atomic one-time challenge consumption, verified phone binding and session revocation. Existing OTP prototype stays disabled. Durable login, UI integration and checkout still require the real CRM backend. Never log tokens or phone numbers. No real SMS.RU calls in tests.

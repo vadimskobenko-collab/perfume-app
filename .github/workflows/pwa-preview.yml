@@ -19,7 +19,7 @@ jobs:
       - run: |
           node --check assets/pwa-install.js
           node --check sw.js
-          node --test tests/pwa-account.test.mjs
+          node --test tests/pwa-account.test.mjs tests/pwa-call.test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: pwa-png-icons
