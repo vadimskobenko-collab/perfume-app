@@ -17,6 +17,14 @@ DSN=os.environ["PWA_TEST_DATABASE"]
 def connect():
     return psycopg2.connect(DSN)
 
+def app_connect():
+    conn=connect()
+    conn.autocommit=True
+    with conn.cursor() as c:
+        c.execute('SET ROLE crm_orders')
+    conn.autocommit=False
+    return conn
+
 class Provider:
     def __init__(self):
         self.counter=0
@@ -42,6 +50,9 @@ class PwaTests(unittest.TestCase):
                 contact_phone text,state text NOT NULL DEFAULT 'new',cancel_reason text,cancelled_at timestamptz)""")
             c.execute("CREATE TABLE crm.order_number_counter(singleton boolean PRIMARY KEY,next_no bigint NOT NULL)")
             c.execute("INSERT INTO crm.order_number_counter VALUES(true,1)")
+            c.execute("GRANT USAGE ON SCHEMA crm TO crm_orders")
+            c.execute("GRANT SELECT,INSERT,UPDATE ON crm.orders TO crm_orders")
+            c.execute("GRANT SELECT,UPDATE ON crm.order_number_counter TO crm_orders")
             c.execute((root/"crm-deploy/pwa-v1.sql").read_text())
             c.execute((root/"crm-deploy/pwa-v1.sql").read_text())
     def setUp(self):
@@ -56,7 +67,7 @@ class PwaTests(unittest.TestCase):
             if data["amount"]!=1500:
                 raise PwaError(409,"Wrong price")
             return Decimal(1500),"Test: 10 ml"
-        self.app=PwaCustomer(connect,self.provider,lambda:{"a":{}},quote,clock=lambda:self.now)
+        self.app=PwaCustomer(app_connect,self.provider,lambda:{"a":{}},quote,clock=lambda:self.now)
     def request(self,action,shop="gagarin",header="",**kw):
         return self.app.dispatch(dict(action=action,shop=shop,**kw),header)
     def begin(self,shop="gagarin",phone="+79990000000"):
