@@ -46,7 +46,7 @@ def check(opener):
             return shop+" BLOGER zero-total policy not yet deployed"
         if body.get("orderCancelBeforeReadyV2") is not True:
             return shop+" order cancellation policy not yet deployed"
-        if body.get("pwaCallAdminTestV1") is not True:
+        if body.get("pwaCallAdminTestV1") is not True or body.get("pwaCallAdminDiagnosticsV2") is not True:
             return shop+" SMS.RU diagnostic not yet deployed"
         if body.get("pwaServerV1") is not True:
             return shop+" customer account server not yet deployed"
