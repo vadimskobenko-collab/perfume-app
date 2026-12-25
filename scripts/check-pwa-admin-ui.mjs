@@ -6,7 +6,7 @@ assert.ok(start>0&&end>start&&end<html.indexOf("const base='https://perfume-crm.
 const block=html.slice(start,end);
 const harness=new Function('assert',String.raw`
 return (async()=>{
- const ids=['pwaTestDialBox','pwaTestDial','pwaTestBackup','pwaTestResult','pwaTestCheck','pwaTestStart','pwaTestPoll','pwaTestPhone'];
+ const ids=['pwaPilotEnroll','pwaTestDialBox','pwaTestDial','pwaTestBackup','pwaTestResult','pwaTestCheck','pwaTestStart','pwaTestPoll','pwaTestPhone'];
  const fields=Object.fromEntries(ids.map(id=>[id,{hidden:true,disabled:false,textContent:'',value:'',removeAttribute(key){delete this[key]}}]));
  const el=id=>fields[id];
  let selectedAdminShop='gagarin',requests=[],fail=false;

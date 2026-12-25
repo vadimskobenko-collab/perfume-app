@@ -565,6 +565,93 @@ assert n==1,'PWA release state anchor missing'
 src=src.replace("o.state IN ('new','confirmed')","o.state IN ('new','confirmed','assembling')").replace("o.state IN ('new','confirmed','assembling','ready')","o.state IN ('new','confirmed','assembling')")
 
 src=src.replace("not 0<amount<=10000000","not 0<=amount<=10000000 or (amount==0 and data.get('promo')!='BLOGER')")
+# Install a separate, one-number pilot alongside the closed public release.
+if 'def _pwa_pilot_dispatch_v1(' not in src:
+    node=next(n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name=='dispatch')
+    old=ast.get_source_segment(src,node)
+    pilot=r'''
+def _pwa_pilot_phone_v1(value):
+    import re
+    if not isinstance(value,str) or not re.fullmatch(r"[+0-9 ()-]{10,22}",value.strip()):
+        raise Bad(400,"Введите российский номер телефона целиком.")
+    digits=re.sub(r"[^0-9]","",value)
+    if not re.fullmatch(r"[78][0-9]{10}",digits):
+        raise Bad(400,"Введите российский номер телефона целиком.")
+    return "7"+digits[1:]
+
+def _pwa_pilot_dispatch_v1(data,header):
+    shop=data.get("shop")
+    if shop not in ("gagarin","minina"):
+        raise Bad(400,"Неизвестный магазин")
+    action=data["action"]
+    enroll=action=="pwa_call_admin_enroll_v1"
+    if enroll:
+        try:
+            require_admin(header)
+        except AuthError:
+            raise Bad(401,"Войдите в админку") from None
+        if set(data)!={"shop","action","phone"}:
+            raise Bad(400,"Проверьте параметры запроса")
+    routes={"pwa_pilot_start_v1":"pwa_call_start_v1","pwa_pilot_status_v1":"pwa_call_status_v1",
+            "pwa_pilot_identity_v1":"pwa_identity_v1","pwa_pilot_profile_v1":"pwa_profile_v1",
+            "pwa_pilot_logout_v1":"pwa_logout_v1","pwa_pilot_delete_v1":"pwa_delete_v1"}
+    if not enroll and action not in routes:
+        raise Bad(403,"Действие недоступно в закрытой проверке")
+    if _pwa_provision_once_v1()!="ready":
+        raise Bad(503,"Хранилище кабинета пока недоступно")
+    instance=_pwa_customer_v1()
+    try:
+        with instance.tx() as c:
+            if enroll:
+                phone=_pwa_pilot_phone_v1(data["phone"])
+                c.execute("INSERT INTO crm.pwa_login_pilot_v1(singleton,phone) VALUES(true,%s) ON CONFLICT(singleton) DO NOTHING",(phone,))
+            c.execute("SELECT phone FROM crm.pwa_login_pilot_v1 WHERE singleton")
+            row=c.fetchone()
+            if enroll:
+                if not row or row[0]!=phone:
+                    raise Bad(409,"Для проверки уже назначен другой номер.")
+                return {"shop":shop,"enrolled":True}
+            if not row:
+                raise Bad(403,"Владелец ещё не подключил номер в админке.")
+            allowed=row[0]
+            store="by_minina" if shop=="minina" else "gagarin"
+            if action=="pwa_pilot_start_v1":
+                permitted=_pwa_pilot_phone_v1(data.get("phone"))==allowed
+            elif action=="pwa_pilot_status_v1":
+                import re,hashlib
+                token=data.get("challenge")
+                if not isinstance(token,str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",token):
+                    raise Bad(401,"Проверка недоступна")
+                c.execute("SELECT 1 FROM crm.pwa_call_challenges_v1 WHERE id=%s AND shop=%s AND phone=%s",
+                          (hashlib.sha256(token.encode("ascii")).hexdigest(),store,allowed))
+                permitted=bool(c.fetchone())
+            else:
+                (_,phone,_),_=instance.authenticate(c,store,header)
+                permitted=phone==allowed
+            if not permitted:
+                raise Bad(403,"Вход доступен только с номера закрытой проверки.")
+        return instance.dispatch(dict(data,action=routes[action]),header)
+    except instance.error_type as exc:
+        raise Bad(exc.status,exc.message) from None
+
+def dispatch(data,header):
+    action=data.get("action") if isinstance(data,dict) else None
+    if isinstance(action,str) and (action=="pwa_call_admin_enroll_v1" or action.startswith("pwa_pilot_")):
+        return _pwa_pilot_dispatch_v1(data,header)
+    result=_dispatch_before_pwa_pilot_v1(data,header)
+    if action=="config" and isinstance(result,dict) and result.get("pwaStorageV1") is True:
+        try:
+            with _pwa_customer_v1().tx() as c:
+                c.execute("SELECT to_regclass('crm.pwa_login_pilot_v1') IS NOT NULL")
+                result["pwaLoginPilotV1"]=bool(c.fetchone()[0])
+        except Exception:
+            result["pwaLoginPilotV1"]=False
+        if result["pwaLoginPilotV1"]:
+            result["pwaPilotPolicyVersion"]="pwa-phone-v1-20261225"
+    return result
+'''
+    src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_pwa_pilot_v1(',1)+'\n'+pilot,1)
+
 compile(src,'orders.py','exec')
 from decimal import Decimal
 class Bad(Exception):

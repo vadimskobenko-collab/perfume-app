@@ -86,3 +86,47 @@ class TestPatch(unittest.TestCase):
             remote.open.return_value=io.BytesIO(b'{"status":"OK","status_code":100,"check_id":"123-456","call_phone":"+78000000000"}')
             started=self.runtime["dispatch"]({**request,"phone":"+79990000001"},"admin")
             self.assertEqual((started["status"],started["dial"]),("pending","+78000000000"))
+
+    def test_closed_pilot_enrollment_and_boundaries(self):
+        from contextlib import contextmanager
+        class Store:
+            error_type=AuthError
+            phone=None
+            def __init__(self):
+                self.dispatched=[]
+            @contextmanager
+            def tx(self):
+                yield self
+            def execute(self,sql,args=()):
+                if sql.startswith("INSERT") and self.phone is None:
+                    self.phone=args[0]
+                self.result=(self.phone,) if self.phone else None
+                if "call_challenges_v1" in sql:
+                    self.result=None
+            def fetchone(self):
+                return self.result
+            def dispatch(self,data,header):
+                self.dispatched.append(data["action"])
+                return {"shop":data["shop"]}
+        store=Store()
+        self.runtime["_pwa_customer_v1"]=lambda:store
+        self.runtime["_pwa_provision_once_v1"]=lambda:"ready"
+        dispatch=self.runtime["dispatch"]
+        enroll={"shop":"gagarin","action":"pwa_call_admin_enroll_v1","phone":"+79990000001"}
+        start={**enroll,"action":"pwa_pilot_start_v1","accept":True,"version":"pwa-phone-v1-20261225"}
+        def blocked(payload,header,status):
+            with self.assertRaises(Bad) as cm:
+                dispatch(payload,header)
+            self.assertEqual(cm.exception.args[0],status)
+        blocked(enroll,"user",401)
+        blocked(start,"",403)
+        self.assertTrue(dispatch(enroll,"admin")["enrolled"])
+        self.assertTrue(dispatch(dict(enroll,shop="minina"),"admin")["enrolled"])
+        blocked(dict(enroll,phone="+79990000002"),"admin",409)
+        for shop in ("gagarin","minina"):
+            self.assertEqual(dispatch(dict(start,shop=shop),""),{"shop":shop})
+            blocked(dict(start,shop=shop,phone="+79990000002"),"",403)
+            blocked({"action":"pwa_pilot_status_v1","shop":shop,"challenge":"x"*43},"",403)
+            for name in ("pwa_order_v1","pwa_pilot_order_v1","pwa_call_start_v1"):
+                blocked(dict(start,shop=shop,action=name),"",403)
+        self.assertEqual(store.dispatched,["pwa_call_start_v1"]*2)

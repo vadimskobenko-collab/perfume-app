@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./assets/pwa-icon-180.png?v=2">
+<title>GAGARIN · Личный кабинет</title><link rel="stylesheet" href="./assets/pwa-customer-v1.css">
+<style>body{margin:0;background:#f6f4f0;font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}input{caret-color:currentColor}</style>
+<script defer src="./assets/pilot-account.js"></script></head><body data-shop="gagarin">
+<dialog id="pwaCustomerDialog" aria-labelledby="pwaCustomerTitle"><header class="pwa-account-head"><h2 id="pwaCustomerTitle">GAGARIN · Личный кабинет</h2><button type="button" class="pwa-close" id="pwaCustomerClose" aria-label="Закрыть">×</button></header><div class="pwa-account-body">
+<p id="pwaCustomerStatus" class="pwa-status" role="status" aria-live="polite"></p>
+<section id="pwaCustomerPhonePanel"><h3>Вход по телефону</h3><p class="pwa-sub">Введите номер. Мы покажем, куда позвонить для подтверждения. Код вводить не нужно.</p><label>Номер телефона<input id="pwaCustomerPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 (999) 123-45-67" maxlength="22"></label><label class="pwa-consent"><input id="pwaCustomerAccept" type="checkbox"><span>Согласен на обработку номера, профиля и данных заказов. Для подтверждения номера используется SMS.RU. <a id="pwaCustomerPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a></span></label><button class="pwa-primary" type="button" id="pwaCustomerStart">Получить номер для звонка</button></section>
+<section id="pwaCustomerCallPanel" hidden><h3>Подтвердите номер</h3><p class="pwa-sub">Позвоните со своего телефона и вернитесь в приложение.</p><a id="pwaCustomerDial" class="pwa-primary"></a><a id="pwaCustomerBackup" class="pwa-secondary" hidden></a><button type="button" class="pwa-secondary" id="pwaCustomerPoll">Проверить звонок</button></section>
+<section id="pwaCustomerProfilePanel" hidden><h3>Ваши данные</h3><p class="pwa-sub" id="pwaCustomerVerifiedPhone"></p><form id="pwaCustomerProfileForm"><label>Имя *<input id="pwaCustomerFirst" autocomplete="given-name" maxlength="100" required></label><label>Фамилия *<input id="pwaCustomerLast" autocomplete="family-name" maxlength="100" required></label><label>Отчество<input id="pwaCustomerMiddle" autocomplete="additional-name" maxlength="100"></label><label>Дата рождения *<input id="pwaCustomerBirth" type="text" inputmode="numeric" autocomplete="bday" maxlength="8" placeholder="ДДММГГГГ" required></label><button type="submit" class="pwa-primary" id="pwaCustomerProfileSave">Сохранить</button></form></section>
+<section id="pwaCustomerAccountPanel" hidden><h3 id="pwaCustomerAccountName"></h3><p id="pwaCustomerAccountPhone" class="pwa-sub"></p><div class="pwa-account-actions"><button type="button" class="pwa-secondary" id="pwaCustomerEdit">Личные данные</button></div><button type="button" class="pwa-secondary" id="pwaCustomerLogout">Выйти</button><button type="button" class="pwa-delete" id="pwaCustomerDelete">Удалить личный кабинет</button></section>
+</div></dialog>
+</body></html>

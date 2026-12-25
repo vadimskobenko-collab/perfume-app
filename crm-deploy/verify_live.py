@@ -48,6 +48,8 @@ def check(opener):
             return shop+" order cancellation policy not yet deployed"
         if body.get("pwaCallAdminTestV1") is not True or body.get("pwaCallAdminDiagnosticsV2") is not True:
             return shop+" SMS.RU diagnostic not yet deployed"
+        if body.get("pwaLoginPilotV1") is not True:
+            return shop+" closed login pilot not yet deployed"
         if body.get("pwaServerV1") is not True:
             return shop+" customer account server not yet deployed"
         print(shop+" customer storage ready: "+str(body.get("pwaStorageV1") is True)+", schema owner required: "+str(body.get("pwaStorageSetupRequiredV1") is True),flush=True)
