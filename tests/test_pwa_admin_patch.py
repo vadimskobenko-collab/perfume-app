@@ -64,3 +64,25 @@ class TestPatch(unittest.TestCase):
     def test_embedded_code_compiles(self):
         for name in ("provider","core","setup"):
             compile(self.runtime["_pwa_test_"+name+"_src_v1"],name,"exec")
+
+    def test_provider_rejection_and_local_cooldown(self):
+        import io
+        import os
+        from unittest.mock import Mock
+        with patch.dict(os.environ, {"SMS_RU_API_ID":"unit-test-key"}):
+            auth=self.runtime["_pwa_test_init_v1"]()
+            self.addCleanup(self.runtime["_pwa_test_state_v1"][0].cleanup)
+            remote=Mock()
+            auth.provider._opener=remote
+            remote.open.return_value=io.BytesIO(b'{"status":"ERROR","status_code":202,"status_text":"private-provider-details"}')
+            request={"action":"pwa_call_admin_start_v1","shop":"gagarin","phone":"+79990000000"}
+            with self.assertRaises(Bad) as rejected:
+                self.runtime["dispatch"](request,"admin")
+            self.assertEqual(rejected.exception.args,(502,"SMS.RU отклонил запрос. Код 202. Проверьте номер телефона."))
+            with self.assertRaises(Bad) as limited:
+                self.runtime["dispatch"]({**request,"shop":"minina"},"admin")
+            self.assertEqual(limited.exception.args[0],429)
+            self.assertEqual(remote.open.call_count,1)
+            remote.open.return_value=io.BytesIO(b'{"status":"OK","status_code":100,"check_id":"123-456","call_phone":"+78000000000"}')
+            started=self.runtime["dispatch"]({**request,"phone":"+79990000001"},"admin")
+            self.assertEqual((started["status"],started["dial"]),("pending","+78000000000"))

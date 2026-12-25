@@ -502,12 +502,12 @@ async function pwaAdminRun(action){
   else if(d.status==='expired'){pwaAdminReset();out.textContent='Время проверки истекло.';}
   else if(d.status==='pending'){out.textContent='Звонок пока не подтверждён. Повторите проверку через несколько секунд.';}
   else throw Error('Некорректный статус проверки');
- }catch(e){out.textContent='Проверка не выполнена: '+(e?.message||'Ошибка подключения')+'. Если сервер ещё не обновился, повторите после развёртывания.';}finally{pwaAdminBusy=false;for(const id of ['pwaTestCheck','pwaTestStart','pwaTestPoll'])el(id).disabled=false;}
+ }catch(e){out.textContent='Проверка не выполнена: '+(e?.message||'Ошибка подключения');}finally{pwaAdminBusy=false;for(const id of ['pwaTestCheck','pwaTestStart','pwaTestPoll'])el(id).disabled=false;}
 }
 el('pwaTestCheck').onclick=()=>pwaAdminRun('pwa_call_admin_check_v1');
 el('pwaTestStart').onclick=()=>pwaAdminRun('pwa_call_admin_start_v1');
 el('pwaTestPoll').onclick=()=>pwaAdminRun('pwa_call_admin_status_v1');
-el('pwaTestBuild').textContent='Версия проверки: 25.12.2026 · 3';el('pwaTestResult').textContent='Готово к проверке подключения.';
+el('pwaTestBuild').textContent='Версия проверки: 25.12.2026 · 4';el('pwaTestResult').textContent='Готово к проверке подключения.';
 
 function perfumeSearch(p,q,extra=''){const norm=s=>String(s??'').toLocaleLowerCase('ru').replace(/ё/g,'е').normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();const hay=norm([p.name,p.name_ru,p.search_aliases,p.brand,p.filterMeta?.brand,extra].filter(Boolean).join(' '));return norm(q).split(' ').every(t=>hay.includes(t))||hay.replace(/ /g,'').includes(norm(q).replace(/ /g,''));}
 function normalizeFilterMeta(meta){

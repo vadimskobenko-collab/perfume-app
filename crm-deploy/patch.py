@@ -485,6 +485,68 @@ def dispatch(data,header):
     src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_pwa_capability_v1(',1)+'\n'+capability,1)
     print('CRM diagnostic capability installed',file=sys.stderr)
 
+# Upgrade the admin diagnostic on both existing and first-time deployments.
+if 'def _pwa_admin_call_error_v2(' not in src:
+    def update_test_source(name, replacements):
+        node=next(n for n in ast.parse(src).body if isinstance(n,ast.Assign)
+                  and any(isinstance(t,ast.Name) and t.id==name for t in n.targets))
+        code=ast.literal_eval(node.value)
+        for old,new in replacements:
+            if code.count(old)!=1:
+                raise RuntimeError('Unexpected admin diagnostic source: '+name)
+            code=code.replace(old,new)
+        return src.replace(ast.get_source_segment(src,node),name+'='+repr(code),1)
+
+    src=update_test_source('_pwa_test_provider_src_v1', [
+        ('raise ProviderError("SMS.RU rejected request")',
+         'code = str(result.get("status_code", "")) if isinstance(result, dict) else ""\n'
+         '            if re.fullmatch(r"[0-9]{3}", code):\n'
+         '                raise ProviderError("SMS.RU code " + code)\n'
+         '            raise ProviderError("SMS.RU rejected request")'),
+    ])
+    src=update_test_source('_pwa_test_core_src_v1', [
+        ('        except Exception:\n            # Retain reservation',
+         '        except Exception as exc:\n            # Retain reservation'),
+        ('            raise LoginError("Verification temporarily unavailable") from None',
+         '            if isinstance(exc, ProviderError):\n                raise\n'
+         '            raise LoginError("Verification temporarily unavailable") from None'),
+        ('        except Exception:\n            raise LoginError("Verification status temporarily unavailable")',
+         '        except ProviderError:\n            raise\n'
+         '        except Exception:\n            raise LoginError("Verification status temporarily unavailable")'),
+    ])
+    diagnostic=r'''
+def _pwa_admin_call_error_v2(exc):
+    import re
+    # Return only local fixed messages or a three-digit service code.
+    message=str(exc)
+    if type(exc).__name__=="ProviderError":
+        code=re.fullmatch(r"SMS\.RU code ([0-9]{3})",message)
+        if code:
+            detail={"202":"Проверьте номер телефона."}.get(code[1],"")
+            return Bad(502,("SMS.RU отклонил запрос. Код "+code[1]+". "+detail).strip())
+        if message in ("Invalid provider dial number","Invalid provider verification ID","Unknown verification status"):
+            return Bad(502,"SMS.RU вернул неожиданный формат данных проверки.")
+        return Bad(502,"Не удалось получить корректный ответ от SMS.RU.")
+    if type(exc).__name__=="LoginError":
+        errors={
+            "Invalid login parameters":(400,"Введите телефон в формате +7 и десять цифр."),
+            "Verification already requested; wait before retrying":(429,"Для этого номера уже был запрос. Между попытками должно пройти 5 минут."),
+            "Too many verification requests":(429,"Достигнут часовой лимит попыток. Повторите через час."),
+            "Unknown verification":(404,"Проверка не найдена. Начните заново."),
+        }
+        if message in errors:
+            return Bad(*errors[message])
+    return Bad(503,"Внутренняя ошибка проверки звонка в CRM.")
+'''
+    target='def _pwa_test_dispatch_v1(data,header):'
+    old='    except Exception:\n        raise Bad(503,"SMS.RU test unavailable or rate limited. Try later.") from None'
+    assert src.count(target)==1 and src.count(old)==1,'Unknown admin diagnostic handler'
+    src=src.replace(target,diagnostic+'\n'+target,1).replace(old,
+        '    except Bad:\n        raise\n    except Exception as exc:\n        raise _pwa_admin_call_error_v2(exc) from None',1)
+    cap='        result["pwaCallAdminTestV1"]=True'
+    assert src.count(cap)==1,'Missing admin test capability'
+    src=src.replace(cap,cap+'\n        result["pwaCallAdminDiagnosticsV2"]=True',1)
+
 # Phone-only PWA customer flow; disabled in this staging build.
 if 'def _dispatch_before_pwa_customer_v1(' not in src:
     tree=ast.parse(src)
