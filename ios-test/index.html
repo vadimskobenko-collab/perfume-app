@@ -778,11 +778,11 @@ fieldset[data-fv-group]{border:1px solid var(--field-error)!important;border-rad
 <link rel="stylesheet" href="./assets/pwa-install.css">
 <link rel="stylesheet" href="./assets/pwa-customer-v1.css">
 <script src="./assets/pwa-install.js" defer></script>
-<style id="store-text-caret-v2">
+<style id="store-text-caret-v3">
 /* Use the native blinking insertion caret, so selection, IME, and iOS editing stay accessible.
    Bound the text line box rather than stretching the caret to the control height. */
 html body :is(input:not([type]),input[type="text"],input[type="search"],input[type="tel"],input[type="email"],input[type="url"],input[type="password"],input[type="number"],textarea,[contenteditable="true"],[contenteditable="plaintext-only"]){
- caret-color:var(--gold-dark,#8c6b37);
+ caret-color:currentColor!important;
  line-height:1.2!important;
 }
 html body input[type="search"]{
@@ -2506,7 +2506,9 @@ function updateCart(){
   v2UpdateCart();
 }
 // Catalog-only autocomplete. Personal data fields are deliberately excluded.
+// Explicit allowlist prevents catalog suggestions in profile, delivery and other fields.
 for(const field of document.querySelectorAll('input[data-aroma-search]')){
+  if(!['search','setQuery','guideFind','scSearch','giftSearch'].includes(field.id))continue;
   const list=document.createElement('div');
   list.className='aroma-suggestions';list.id=field.id+'Suggestions';list.hidden=true;
   list.setAttribute('role','listbox');list.setAttribute('aria-label','Товары из каталога');
