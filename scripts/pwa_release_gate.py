@@ -10,13 +10,18 @@ class NoRedirect(request.HTTPRedirectHandler):
         raise RuntimeError("Unexpected redirect")
 
 BASE="https://perfume-crm.duckdns.org"
-REQUIRED=("pwaCallV1","pwaAccountV1","pwaCheckoutV1")
+REQUIRED=("pwaServerV1","pwaStorageV1","pwaCallV1","pwaAccountV1","pwaCheckoutV1")
 def evaluate(shop, body):
     if not isinstance(body,dict):
         return ["Invalid config"]
     missing=[key for key in ("orders","samplesV1",*REQUIRED) if body.get(key) is not True]
     if body.get("shop")!=shop:
         missing.append("explicit shop scope")
+    if body.get("pwaPolicyVersion")!="pwa-phone-v1-20261225":
+        missing.append("phone consent version")
+    expected=BASE+"/policy/"+("by_minina" if shop=="minina" else "gagarin")
+    if body.get("policy")!=expected:
+        missing.append("shop policy URL")
     return missing
 
 def fetch(opener,path,body=None):

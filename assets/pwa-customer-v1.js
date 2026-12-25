@@ -8,13 +8,56 @@ window.createPerfumePwaCustomer=function(options){
  const key='perfume-pwa-session-v1:'+shop,pendingKey=key+':pending-order';
  let config=null,session=null,identity=null,challenge=null,expires=0,nextPoll=0,timer=0,busy=false,epoch=0,afterReady=null,restoreTask=null,pendingOrder=null;
  try{const t=sessionStorage.getItem(key);if(/^[A-Za-z0-9_-]{43}$/.test(t||''))session=t}catch{}
- const enabled=()=>external()&&config?.shop===shop&&config.pwaCallV1===true&&config.pwaAccountV1===true&&config.pwaCheckoutV1===true&&typeof config.pwaPolicyVersion==='string';
+ const policyVersion='pwa-phone-v1-20261225';
+ const policyURL=new URL('/policy/'+(shop==='minina'?'by_minina':'gagarin'),base).href;
+ const enabled=()=>external()&&config?.shop===shop&&config.policy===policyURL&&config.pwaPolicyVersion===policyVersion&&
+  ['orders','samplesV1','pwaServerV1','pwaStorageV1','pwaCallV1','pwaAccountV1','pwaCheckoutV1'].every(k=>config[k]===true);
+ const consent=$('pwaCustomerAccept').closest('label');
+ const policyLink=$('pwaCustomerPolicy');
+ const notice=document.createElement('details');
+ notice.id='pwaPrivacy';notice.className='pwa-sub';
+ const summary=document.createElement('summary');summary.textContent='Как магазин использует данные';
+ notice.append(summary);
+ for(const line of [
+  'Для входа в '+(shop==='minina'?'Perfume by MININA':'GAGARIN')+' ваш номер передаётся в SMS.RU. Звонок подтверждает, что номер принадлежит вам. Магазин сохраняет сведения о проверке, дату и версию согласия.',
+  'В профиле хранятся телефон, имя, фамилия, отчество при наличии и дата рождения. В заказе сохраняются состав, сумма, статус, способ получения, контактный телефон, адрес ПВЗ и комментарий, если вы их указали.',
+  'Кабинет и история заказов в этом приложении отделены от Telegram и второго магазина. Согласие на вход не включает рекламную рассылку.',
+  'Выйти или удалить кабинет можно в профиле. Удаление разрывает связь с заказами. Данные оформленных заказов остаются в учёте магазина.',
+  'Версия от 25 декабря 2026 г.'
+ ]){
+  const p=document.createElement('p');p.textContent=line;notice.append(p);
+ }
+ policyLink.textContent='Контакты оператора и условия для Telegram';
+ policyLink.hidden=true;notice.append(policyLink);
+ consent.before(notice);
+ const callKey=key+':call';
+ function forgetCall(){
+  challenge=null;expires=0;nextPoll=0;clearTimeout(timer);
+  try{sessionStorage.removeItem(callKey)}catch{}
+ }
+ // Resume only the status check after a reload. Never restore dial links from storage.
+ function resumeCall(){
+  if(session||challenge||!enabled())return;
+  try{
+   const state=JSON.parse(sessionStorage.getItem(callKey));
+   const now=Date.now();
+   if(state?.version!==policyVersion||typeof state.challenge!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(state.challenge)||
+      !Number.isSafeInteger(state.expires)||state.expires<=now||state.expires>now+300000){forgetCall();return}
+   challenge=state.challenge;expires=state.expires;nextPoll=0;
+   for(const name of ['Dial','Backup']){
+    const el=$('pwaCustomer'+name);el.hidden=true;el.removeAttribute('href');el.textContent='';
+   }
+  }catch{forgetCall()}
+ }
  const ready=()=>enabled()&&!!identity?.profile&&!!session;
  const status=msg=>{$('pwaCustomerStatus').textContent=msg||''};
  const show=id=>{for(const panel of ['Phone','Call','Profile','Account'])$('pwaCustomer'+panel+'Panel').hidden='pwaCustomer'+panel+'Panel'!==id};
  function lock(value){busy=value;for(const id of ['Start','Poll','ProfileSave','Refresh','Logout','Edit','Delete'])$('pwaCustomer'+id).disabled=value;}
  function clearSession(){
-  epoch++;session=null;identity=null;challenge=null;expires=0;nextPoll=0;pendingOrder=null;clearTimeout(timer);
+  epoch++;session=null;identity=null;forgetCall();pendingOrder=null;lock(false);
+  $('pwaCustomerAccept').checked=false;notice.open=false;
+  for(const name of ['Phone','First','Last','Middle','Birth'])$('pwaCustomer'+name).value='';
+  for(const name of ['VerifiedPhone','AccountName','AccountPhone'])$('pwaCustomer'+name).textContent='';
   try{sessionStorage.removeItem(key);sessionStorage.removeItem(pendingKey)}catch{}
   $('pwaCustomerHistory').replaceChildren();onProfile?.(null);
  }
@@ -48,7 +91,12 @@ window.createPerfumePwaCustomer=function(options){
  }
  function configure(value){
   config=value;
-  try{const link=new URL(config?.policy);if(link.protocol==='https:'&&link.origin===new URL(base).origin)$('pwaCustomerPolicy').href=link.href;}catch{}
+  policyLink.hidden=config?.policy!==policyURL;
+  if(policyLink.hidden)policyLink.removeAttribute('href');else policyLink.href=policyURL;
+  $('pwaCustomerStart').disabled=busy||!enabled();
+  if(!enabled())return;
+  resumeCall();
+  if(dialog.open&&challenge){show('pwaCustomerCallPanel');schedule();return}
   if(enabled()){restore();if(dialog.open&&!busy){$('pwaCustomerStart').disabled=false;if(!challenge&&!identity)status('Введите номер телефона.');}}
  }
  function drawProfile(){
@@ -80,7 +128,12 @@ window.createPerfumePwaCustomer=function(options){
   if(!dialog.open)return;
   if(ready()){finishReady();return}
   if(identity&&session){drawProfile();return}
-  if(challenge&&Date.now()<expires){show('pwaCustomerCallPanel');schedule();return}
+  if(challenge&&Date.now()<expires){
+   show('pwaCustomerCallPanel');
+   if($('pwaCustomerDial').hidden)poll();else schedule();
+   return;
+  }
+  if(challenge)forgetCall();
   show('pwaCustomerPhonePanel');
  }
  function schedule(){
@@ -92,15 +145,16 @@ window.createPerfumePwaCustomer=function(options){
   if(busy||!enabled())return;
   const phone=$('pwaCustomerPhone').value.trim();
   if(!$('pwaCustomerAccept').checked){status('Подтвердите согласие на обработку данных.');return}
-  if(!/^[+0-9 ()-]{10,22}$/.test(phone)){status('Введите номер телефона +7 и 10 цифр.');return}
+  if(!/^[+0-9 ()-]{10,22}$/.test(phone)||!/^[78][0-9]{10}$/.test(phone.replace(/\D/g,''))){status('Введите номер телефона +7 и 10 цифр.');return}
   const g=++epoch;
-  challenge=null;clearTimeout(timer);lock(true);status('Получаем номер для звонка…');
+  forgetCall();lock(true);status('Получаем номер для звонка…');
   try{
    const result=await request('pwa_call_start_v1',{phone,accept:true,version:config.pwaPolicyVersion});
    if(g!==epoch)return;
    if(result.status!=='pending'||!/^[A-Za-z0-9_-]{43}$/.test(result.challenge||'')||!/^\+[1-9]\d{6,14}$/.test(result.dial||'')||!Number.isInteger(result.expires_in)||result.expires_in<1||result.expires_in>300)throw Error('Не удалось получить номер для звонка');
    challenge=result.challenge;expires=Date.now()+result.expires_in*1000;nextPoll=Date.now()+5000;
-   const link=$('pwaCustomerDial');link.href='tel:'+result.dial;link.textContent='Позвонить '+result.dial;
+   try{sessionStorage.setItem(callKey,JSON.stringify({challenge,expires,version:policyVersion}))}catch{}
+   const link=$('pwaCustomerDial');link.hidden=false;link.href='tel:'+result.dial;link.textContent='Позвонить '+result.dial;
    const backup=$('pwaCustomerBackup');backup.hidden=!/^\+[1-9]\d{6,14}$/.test(result.backup_dial||'');
    if(!backup.hidden){backup.href='tel:'+result.backup_dial;backup.textContent='Запасной номер '+result.backup_dial}else backup.removeAttribute('href');
    show('pwaCustomerCallPanel');status('Позвоните с указанного телефона. После звонка вернитесь в приложение.');schedule();
@@ -109,7 +163,7 @@ window.createPerfumePwaCustomer=function(options){
  }
  async function poll(){
   if(!challenge||!dialog.open||busy)return;
-  if(Date.now()>=expires){challenge=null;clearTimeout(timer);show('pwaCustomerPhonePanel');status('Время проверки истекло. Запросите новый звонок.');return}
+  if(Date.now()>=expires){forgetCall();show('pwaCustomerPhonePanel');status('Время проверки истекло. Запросите новый звонок.');return}
   if(Date.now()<nextPoll){schedule();return}
   const g=epoch;lock(true);nextPoll=Date.now()+5000;status('Проверяем звонок…');
   try{
@@ -117,16 +171,18 @@ window.createPerfumePwaCustomer=function(options){
    if(g!==epoch)return;
    if(data.status==='verified'){
     if(!/^[A-Za-z0-9_-]{43}$/.test(data.session_token||''))throw Error('Не удалось получить защищённую сессию');
-    session=data.session_token;challenge=null;clearTimeout(timer);
+    session=data.session_token;forgetCall();
     try{sessionStorage.setItem(key,session)}catch{}
     const result=await request('pwa_identity_v1',{},true);
     if(g!==epoch)return;
     setIdentity(result);status('Телефон подтверждён.');
     if(dialog.open){if(ready())finishReady();else drawProfile()}
-   }else if(data.status==='expired'){challenge=null;show('pwaCustomerPhonePanel');status('Время проверки истекло. Начните заново.')}
+   }else if(data.status==='expired'){forgetCall();show('pwaCustomerPhonePanel');status('Время проверки истекло. Начните заново.')}
    else if(data.status==='pending'){status('Ожидаем звонок.');schedule()}
    else throw Error('Некорректный статус проверки');
-  }catch(error){if(g===epoch){status(error.message||'Не удалось проверить звонок');if(challenge)schedule();else if(session){await restore();if(identity&&dialog.open){if(ready())finishReady();else drawProfile()}}}}
+  }catch(error){if(g===epoch){
+   if(error.status===401||error.status===403){forgetCall();show('pwaCustomerPhonePanel');status('Проверка недоступна. Начните заново.');return}
+   status(error.message||'Не удалось проверить звонок');if(challenge)schedule();else if(session){await restore();if(identity&&dialog.open){if(ready())finishReady();else drawProfile()}}}}
   finally{if(g===epoch)lock(false)}
  }
  async function saveProfile(){
