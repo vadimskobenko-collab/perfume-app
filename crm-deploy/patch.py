@@ -405,90 +405,10 @@ if 'def _dispatch_before_pwa_customer_v1(' not in src:
     print('Independent phone account module installed; customer access disabled',file=sys.stderr)
 
 # Explicit release state is applied even to already-patched servers.
-# Never enable customer access from a client flag or from a DB migration alone.
 import re as _pwa_release_re
-src,n=_pwa_release_re.subn(r'^_PWA_RELEASE_ENABLED_V1=(?:True|False)
-from decimal import Decimal
-class Bad(Exception):
-    pass
-ns=dict(Decimal=Decimal,Bad=Bad,PROMOS={'gagarin':('TEST',)},sale_flag=lambda p: p.get('sale',False))
-tree=ast.parse(src)
-funcs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('_quote_before_samples_v1','_quote_before_gift_v1','_quote_before_gift_v2','_quote_before_gift_v3','quote')]
-exec(compile(ast.Module(body=funcs,type_ignores=[]),'quote-test','exec'),ns)
-catalog={'a':{'name':'A','price_per_ml':150},'b':{'name':'B','price_per_ml':100},'c':{'name':'C','price_per_ml':200},'p':{'name':'P','price_per_ml':1000,'category':'Подарочная упаковка'}}
-def test(items,total,promo=None,flag=True,**kw):
-    data=dict(items=[dict(id=k,qty=q) for k,q in items],method='pickup',set=False,amount=total,sampleGiftV1=flag)
-    data.update(kw)
-    if promo:data['promo']=promo
-    return ns['quote'](data,catalog,'gagarin')
-assert test([('a',30),('a',3)],4500)[0]==4500
-assert test([('a',30),('a',3),('c',3)],4950)[0]==4950
-assert test([('a',30),('a',3)],4950,flag=False)[0]==4950
-assert test([('a',20),('a',3)],3450)[0]==3450
-assert test([('a',30),('a',3)],3300,'TEST')[0]==3300
-assert test([('a',10),('a',10),('b',10),('c',3)],4900,set=True,box='Красный',bottle='Белый')[0]==4900
-assert test([('a',10),('a',10),('b',10),('c',3)],3800,'TEST',set=True,box='Красный',bottle='Белый')[0]==3800
-for items,total in [([('a',3)],0),([('a',20),('p',2),('a',3)],5000),([('a',30),('a',3),('a',3)],4500)]:
-    try:test(items,total)
-    except Bad:pass
-    else:raise AssertionError('Sample threshold/amount bypass')
-def test_v2(items,total,promo=None,check_amount=True,**kw):
-    d=dict(items=[dict(id=k,qty=q) for k,q in items],method='pickup',set=False,amount=total,sampleGiftV2=True)
-    d.update(kw)
-    if promo:d['promo']=promo
-    return ns['_quote_before_gift_v3'](d,catalog,'gagarin',check_amount)
-assert test_v2([('a',30),('a',5)],4500)[0]==4500
-assert '5 ml (комплимент' in test_v2([('a',30),('a',5)],4500)[1]
-assert test_v2([('a',30),('a',3),('a',5)],4950)[0]==4950
-assert test_v2([('a',100),('c',5)],10000)[0]==10000
-assert test_v2([('a',30),('c',5)],3000,'TEST',False)[0]==3000
-assert test_v2([('a',10),('a',10),('b',10),('c',5)],4900,set=True,box='Красный',bottle='Белый')[0]==4900
-for items,total in [([('a',20),('a',5)],3000),([('a',30),('a',5),('c',5)],4500),([('a',20),('p',2),('a',5)],5000),([('a',30),('a',3),('a',5)],4500),([('a',90),('a',3),('a',5)],9300)]:
-    try:test_v2(items,total)
-    except Bad:pass
-    else:raise AssertionError('Gift V2 validation bypass')
-# Test the real sale function together with the existing quote logic.
-import re,json
-from urllib.parse import unquote
-sale_node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='sale_flag')
-ns.update(re=re,json=json,unquote=unquote)
-exec(compile(ast.Module(body=[sale_node],type_ignores=[]),'sale-test','exec'),ns)
-catalog['a']['_shop_sale']=True
-assert test_v2([('a',30)],3000)[0]==3000
-try:test_v2([('a',30),('b',5)],3000)
-except Bad:pass
-else:raise AssertionError('Gift threshold ignored shop SALE')
-catalog['a']['_shop_sale']=False
-assert test_v2([('a',30),('b',5)],4500)[0]==4500
-def test_v3(items,total,promo=None,check_amount=True,**kw):
-    d=dict(items=[dict(id=k,qty=q) for k,q in items],method='pickup',set=False,amount=total,sampleGiftV3=True)
-    d.update(kw)
-    if promo:d['promo']=promo
-    return ns['quote'](d,catalog,'gagarin',check_amount)
-assert test_v3([('a',30),('b',3)],4500)[0]==4500
-assert '3 ml (комплимент' in test_v3([('a',30),('b',3)],4500)[1]
-assert test_v3([('a',30),('b',3),('b',3)],4800)[0]==4800
-assert test_v3([('a',30),('b',3)],3000,'TEST',False)[0]==3000
-assert test_v3([('a',10),('a',10),('b',10),('c',3)],4900,set=True,box='Красный',bottle='Белый')[0]==4900
-for items,total in [([('a',20),('b',3)],3000),([('a',30),('b',3),('b',3)],4500),([('a',30),('b',5)],4500),([('a',20),('p',2),('b',3)],5000)]:
-    try:test_v3(items,total)
-    except Bad:pass
-    else:raise AssertionError('Gift V3 validation bypass')
-catalog['a']['_shop_sale']=True
-try:test_v3([('a',30),('b',3)],3000)
-except Bad:pass
-else:raise AssertionError('Gift V3 threshold ignored shop SALE')
-catalog['a']['_shop_sale']=False
-try:ns['quote'](dict(items=[dict(id='a',qty=30),dict(id='b',qty=5)],method='pickup',set=False,amount=4500,sampleGiftV2=True),catalog,'gagarin')
-except Bad:pass
-else:raise AssertionError('Old 5 ml gift accepted')
-print('Gift 3 ml quote tests passed',file=sys.stderr)
-print('Independent shop SALE tests passed',file=sys.stderr)
-print('Gift 5 ml quote tests passed',file=sys.stderr)
-print('Gift quote tests passed',file=sys.stderr)
-sys.stdout.write(src) if sys.argv[2]=="/dev/stdout" else Path(sys.argv[2]).write_text(src)
-,'_PWA_RELEASE_ENABLED_V1=False',src,flags=_pwa_release_re.M)
+src,n=_pwa_release_re.subn(r'^_PWA_RELEASE_ENABLED_V1=(?:True|False)$','_PWA_RELEASE_ENABLED_V1=False',src,flags=_pwa_release_re.M)
 assert n==1,'PWA release state anchor missing'
+
 compile(src,'orders.py','exec')
 from decimal import Decimal
 class Bad(Exception):
