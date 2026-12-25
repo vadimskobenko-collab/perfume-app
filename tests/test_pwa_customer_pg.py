@@ -67,7 +67,11 @@ class PwaTests(unittest.TestCase):
             if data["amount"]!=1500:
                 raise PwaError(409,"Wrong price")
             return Decimal(1500),"Test: 10 ml"
-        self.app=PwaCustomer(app_connect,self.provider,lambda:{"a":{}},quote,clock=lambda:self.now)
+        self.catalog_shops=[]
+        def catalog(shop):
+            self.catalog_shops.append(shop)
+            return {"a":{}}
+        self.app=PwaCustomer(app_connect,self.provider,catalog,quote,clock=lambda:self.now)
     def request(self,action,shop="gagarin",header="",**kw):
         return self.app.dispatch(dict(action=action,shop=shop,**kw),header)
     def begin(self,shop="gagarin",phone="+79990000000"):
@@ -152,6 +156,8 @@ class PwaTests(unittest.TestCase):
             cur.execute("INSERT INTO crm.orders(id,shop,amount,detail,payload,person,order_no,contact_phone) VALUES(%s,'gagarin',10,'Telegram',%s,123,100,'79990000000')",(str(uuid.uuid4()),Json({})))
         self.assertEqual(len(self.request("pwa_history_v1",header=g)["orders"]),1)
         self.assertEqual(self.order("minina",m)["orderNo"],"000002")
+        self.assertIn("gagarin",self.catalog_shops)
+        self.assertIn("by_minina",self.catalog_shops)
     def test_cancellation_and_account_delete_preserves_order(self):
         h=self.login();self.profile("gagarin",h)
         a=self.order("gagarin",h)

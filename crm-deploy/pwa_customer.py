@@ -278,7 +278,7 @@ class PwaCustomer:
             if previous is not None:
                 return previous
         try:
-            catalog=self.catalog()
+            catalog=self.catalog(shop)
         except Exception:
             fail(503,"Каталог временно недоступен")
         quote_data={k:data[k] for k in ("items","amount","method","set","box","bottle","promo","sampleGiftV3") if k in data}
