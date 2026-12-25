@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
-from urllib import parse, request
+from urllib import parse, request, error
 
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -23,10 +23,19 @@ def verify(key, opener=None):
     try:
         with opener.open(req, timeout=15) as response:
             result = json.loads(response.read(16384))
-    except Exception:
-        raise RuntimeError("SMS.RU verification connection failed") from None
-    if not isinstance(result, dict) or result.get("status") != "OK" or str(result.get("status_code")) != "100":
-        raise RuntimeError("SMS.RU did not accept the key")
+    except error.HTTPError as exc:
+        raise RuntimeError("SMS.RU HTTP status: "+str(exc.code)) from None
+    except error.URLError as exc:
+        raise RuntimeError("SMS.RU connection: "+type(exc.reason).__name__) from None
+    except (TimeoutError, OSError) as exc:
+        raise RuntimeError("SMS.RU network: "+type(exc).__name__) from None
+    except (ValueError, UnicodeError):
+        raise RuntimeError("SMS.RU returned non-JSON data") from None
+    if not isinstance(result, dict):
+        raise RuntimeError("SMS.RU returned an unexpected response")
+    code=str(result.get("status_code",""))
+    if result.get("status") != "OK" or code != "100":
+        raise RuntimeError("SMS.RU API status: "+(code if re.fullmatch(r"[0-9]{3}",code) else "unknown"))
 
 def atomic_write(path, data, mode):
     fd, temp = tempfile.mkstemp(prefix=".smsru-", dir=path.parent)
@@ -61,11 +70,15 @@ def main():
     key=getpass.getpass("SMS.RU API key: ").strip()
     try:
         verify(key)
+    except (ValueError, RuntimeError) as exc:
+        # Only locally constructed messages containing safe status codes or class names.
+        raise SystemExit(str(exc)) from None
+    print("SMS.RU API VERIFIED",flush=True)
+    try:
         configure(key,Path("/etc/perfume-crm-orders"),Path("/etc/systemd/system/"+service+".d"))
         subprocess.run(["systemctl","daemon-reload"],check=True)
-    except (ValueError,RuntimeError, OSError, subprocess.CalledProcessError) as error:
-        # Never output command, request, provider body or secret.
-        raise SystemExit("SMS.RU setup failed; check configuration and API status") from None
+    except (RuntimeError, OSError, subprocess.CalledProcessError) as exc:
+        raise SystemExit("Server configuration failed: "+type(exc).__name__) from None
     print("SMS.RU KEY VERIFIED AND STORED")
     print("CRM restart not requested. Authorization not enabled.")
 
