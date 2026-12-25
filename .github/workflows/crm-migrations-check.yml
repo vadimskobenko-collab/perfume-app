@@ -1,0 +1,16 @@
+name: CRM migration runner checks
+on:
+  push:
+    branches: [main]
+    paths: ['crm-deploy/migration-runner.py','crm-deploy/install-migrations.sh','crm-deploy/migrations/**','tests/test_crm_migrations.py','.github/workflows/crm-migrations-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: bash -n crm-deploy/install-migrations.sh
+      - run: python3 -m py_compile crm-deploy/migration-runner.py
+      - run: python3 -m unittest discover -s tests -p test_crm_migrations.py -v

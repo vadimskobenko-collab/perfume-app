@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "migrations": [
+    "0001_pwa_customer.sql"
+  ]
+}
