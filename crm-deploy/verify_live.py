@@ -56,8 +56,10 @@ def check(opener):
             return shop+" scoped account preferences not yet deployed"
         if body.get("pwaActiveChallengeV2") is not True:
             return shop+" cross-shop login cooldown fix not yet deployed"
-        if body.get("pwaCheckoutV1") is not False:
-            return shop+" public checkout must stay closed during pilot"
+        if not all(body.get(k) is True for k in ("pwaCheckoutV1","pwaCallV1","pwaAccountV1","pwaStorageV1")):
+            return shop+" public customer release not ready"
+        if shop=="minina" and body.get("first20IosV1") is not True:
+            return shop+" FIRST20 iOS not ready"
         for action in ("pwa_pilot_history_v1","pwa_pilot_order_v1","pwa_pilot_cancel_v1"):
             status,_=get_status(opener,"/api",{"action":action,"shop":shop})
             if status not in (401,403):

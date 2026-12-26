@@ -557,9 +557,9 @@ if 'def _dispatch_before_pwa_customer_v1(' not in src:
     src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_pwa_customer_v1(',1)+'\n'+helper,1)
     print('Independent phone account module installed; customer access disabled',file=sys.stderr)
 
-# Explicit release state remains closed on repeat deployments.
+# Public customer release for both stores.
 import re as _pwa_release_re
-src,n=_pwa_release_re.subn(r'^_PWA_RELEASE_ENABLED_V1=(?:True|False)$','_PWA_RELEASE_ENABLED_V1=False',src,flags=_pwa_release_re.M)
+src,n=_pwa_release_re.subn(r'^_PWA_RELEASE_ENABLED_V1=(?:True|False)$','_PWA_RELEASE_ENABLED_V1=True',src,flags=_pwa_release_re.M)
 assert n==1,'PWA release state anchor missing'
 # Upgrade the already deployed embedded PWA cancellation query too.
 src=src.replace("o.state IN ('new','confirmed')","o.state IN ('new','confirmed','assembling')").replace("o.state IN ('new','confirmed','assembling','ready')","o.state IN ('new','confirmed','assembling')")
