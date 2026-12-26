@@ -683,6 +683,10 @@ if _pwa_identity_old in _pwa_code:
     assert _pwa_code.count(_pwa_identity_old)==2
     _pwa_code=_pwa_code.replace(_pwa_identity_old,_pwa_identity_new)
 assert _pwa_code.count(_pwa_identity_new)==2
+if 'result["pwaPilotAccountIdV1"]=True' not in src:
+    old='result["pwaPilotCheckoutV2"]=True'
+    assert src.count(old)==1
+    src=src.replace(old,old+'\n            result["pwaPilotAccountIdV1"]=True',1)
 _pwa_assignment=ast.get_source_segment(src,_pwa_module)
 src=src.replace(_pwa_assignment,'_pwa_customer_src_v1='+repr(_pwa_code),1)
 compile(_pwa_code,'pwa_customer.py','exec')
