@@ -871,7 +871,9 @@ body:has(#pwaCustomerDialog[open]){overflow:hidden}
 #pwaCustomerDialog .pwa-account-body{font-size:16px}
 #pwaCustomerDialog h2{line-height:1.35}
 </style>
-</head>
+<style>
+.customer-sync-card{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}.customer-sync-card[hidden],.customer-sync-card [hidden]{display:none!important}.customer-sync-card p{margin:0;font-size:12px;color:var(--muted);line-height:1.45}.customer-sync-card input{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:16px;caret-color:currentColor;background:var(--paper);color:var(--ink)}.customer-sync-card button{min-height:40px}
+</style><script src="../assets/customer-sync-v1.js?v=1"></script></head>
 <body class="v2-home">
 <div id="pwaReleaseBanner" style="color:#fff7ed;background:#3c3028;font:600 12px/1.35 -apple-system,Arial,sans-serif;letter-spacing:.02em;text-align:center;padding:7px 8px">Закрытое тестирование · Подключаем магазин</div>
 <header class="store-banner-wrap" data-banner-slot="hero">
@@ -1179,13 +1181,13 @@ body:has(#pwaCustomerDialog[open]){overflow:hidden}
 <section id="pwaCustomerAccountPanel" hidden>
 <div class="pilot-profile-card"><div class="pilot-avatar" id="pwaCustomerAvatar" aria-hidden="true"></div><div><h3 id="pwaCustomerAccountName"></h3><p id="pwaCustomerAccountPhone" class="pwa-sub"></p><p class="pilot-verified">Телефон подтверждён</p></div></div>
 <div class="pilot-menu"><h4>Мой профиль</h4><button type="button" class="pwa-secondary" id="pwaCustomerEdit">Личные данные <span class="pilot-chevron" aria-hidden="true">›</span></button></div>
-<div class="pilot-menu"><h4>Покупки</h4><button type="button" class="pwa-secondary" id="pwaCustomerOrders">Мои заказы <span class="pilot-chevron" aria-hidden="true">›</span></button><button type="button" class="pwa-secondary" id="pwaCustomerFavorites">Избранное <span class="pilot-chevron" aria-hidden="true">›</span></button><button type="button" class="pwa-secondary" id="pwaCustomerPoints">Пункты выдачи Ozon <span class="pilot-chevron" aria-hidden="true">›</span></button></div>
+<div class="pilot-menu"><h4>Покупки</h4><button type="button" class="pwa-secondary" id="pwaCustomerOrders">Мои заказы <span class="pilot-chevron" aria-hidden="true">›</span></button><div id="pwaSyncMount"></div><button type="button" class="pwa-secondary" id="pwaCustomerFavorites">Избранное <span class="pilot-chevron" aria-hidden="true">›</span></button><button type="button" class="pwa-secondary" id="pwaCustomerPoints">Пункты выдачи Ozon <span class="pilot-chevron" aria-hidden="true">›</span></button></div>
 <div class="pilot-menu"><h4>Настройки аккаунта</h4><button type="button" class="pwa-secondary" id="pwaCustomerLogout">Выйти <span class="pilot-chevron" aria-hidden="true">›</span></button><button type="button" class="pwa-delete" id="pwaCustomerDelete">Удалить личный кабинет</button></div>
 </section>
 <section id="pwaCustomerHistoryPanel" hidden><div class="pilot-menu"><h3>Мои заказы</h3><div id="pwaCustomerHistory" aria-live="polite"></div></div><button type="button" class="pwa-secondary" id="pwaCustomerHistoryBack">Вернуться в профиль</button></section>
 <section id="pwaCustomerPointsPanel" hidden><div class="pilot-menu"><h3>Пункты выдачи Ozon</h3><p class="pwa-sub">Сохранённые адреса доступны в этом аккаунте на данном устройстве.</p><div id="pwaCustomerPointsList"></div><button type="button" class="pwa-primary" id="pwaCustomerPointAdd">+ Добавить ПВЗ</button><form id="pwaCustomerPointForm" hidden><label>Город<input id="pwaCustomerPointCity" required maxlength="100" autocomplete="address-level2" placeholder="Например, Москва"></label><label>Адрес ПВЗ<input id="pwaCustomerPointAddress" required maxlength="250" autocomplete="street-address" placeholder="Улица, дом"></label><button type="submit" class="pwa-primary">Сохранить</button><button type="button" class="pwa-secondary" id="pwaCustomerPointCancel">Отмена</button></form></div><button type="button" class="pwa-secondary" id="pwaCustomerPointsBack">Вернуться в профиль</button></section>
 </div></dialog>
-<script src="./assets/pwa-customer-v2.js?v=2"></script>
+<script src="./assets/pwa-customer-v2.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../supabase-config.js?v=3"></script>
 <script>
 (function(){
@@ -1211,9 +1213,10 @@ const $=id=>document.getElementById(id);
 let saleOnly=false;
 const favoriteCategory='Избранное',hitCategory='__hit__',saleCategory='__sale__';
 const favoriteKey='gagarin.catalog.favorites.v1';
+let customerSync=null;
 let favorites=new Set();
 try{const saved=JSON.parse(localStorage.getItem(favoriteKey)||'[]');if(Array.isArray(saved))favorites=new Set(saved.map(String))}catch(e){}
-function toggleFavorite(id){id=String(id);if(favorites.has(id))favorites.delete(id);else favorites.add(id);try{localStorage.setItem(favoriteKey,JSON.stringify([...favorites]))}catch(e){pcStorageOK=false}haptic('light');renderCategories();render();pcUpdateModal();if($('pcDialog').open)pcDraw()}
+function toggleFavorite(id){id=String(id);if(favorites.has(id))favorites.delete(id);else favorites.add(id);if(customerSync?.active())customerSync.changed('favorites');else try{localStorage.setItem(favoriteKey,JSON.stringify([...favorites]))}catch(e){pcStorageOK=false}haptic('light');renderCategories();render();pcUpdateModal();if($('pcDialog').open)pcDraw()}
 
 
 // Shared inline validation: do not put error text into actual submitted values.
@@ -1318,6 +1321,7 @@ let pcRemoteOrders=[],pcHistoryState='',pcHistorySeq=0;
 let pcAccountActive=false,pcSubscribed=false,pcAccountBusy=false,pcAccountMessage='',pcAccountSeq=0;
 let pcProfile=null,pcNeedsProfile=false;
 function pcUseStatus(data){
+  queueMicrotask(()=>customerSync?.refresh());
   if(crmInfo?.accountProfile&&Object.prototype.hasOwnProperty.call(data,'profile')){pcProfile=data.profile||null;pcNeedsProfile=data.active===true&&!pcProfile;}
   pcAccountActive=data.active===true&&!pcNeedsProfile;
   pcSubscribed=data.sub===true;
@@ -2105,7 +2109,7 @@ async function load(){
   pcCatalogReady=true;
   products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return applyShopSettings({...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)},settings)});
   weekIds=products.filter(p=>p.week_slot!=null).sort((a,b)=>a.week_slot-b.week_slot).map(p=>String(p.id));
-  await restoreBasket();scInitFromUrl();renderCategories();renderAttributeFilters();scentGuide.refresh();render();loadWeek();if(builder.open)displaySet();aromaOpenDeepLink();
+  await restoreBasket();customerSync?.refresh();scInitFromUrl();renderCategories();renderAttributeFilters();scentGuide.refresh();render();loadWeek();if(builder.open)displaySet();aromaOpenDeepLink();
 }
 function toggleSale(enabled){
   v2SetPage('catalog',false);
@@ -2698,6 +2702,7 @@ function basketFlushNative(){
 }
 function persistBasket(){
   if(!basketRestored)return;
+  if(customerSync?.active()){customerSync.changed('cart');return;}
   const body=basketBody(),signature=JSON.stringify(body);
   if(signature!==basketSignature){
     basketSignature=signature;
@@ -3480,7 +3485,7 @@ v2Init();
 
 const crmShop='gagarin',crmBase='https://perfume-crm.duckdns.org';
 const crmConfigured=crmBase.startsWith('https://');
-const pwa=window.createPerfumePwaCustomer?.({shop:crmShop,base:crmBase,telegram:tg,onFavorites:()=>v2Navigate('favorites'),onRepeat:order=>pcRepeat(order),onProfile:()=>pcUpdateEntry()});
+const pwa=window.createPerfumePwaCustomer?.({shop:crmShop,base:crmBase,telegram:tg,onFavorites:()=>v2Navigate('favorites'),onRepeat:order=>pcRepeat(order),onProfile:()=>{pcUpdateEntry();queueMicrotask(()=>{customerSync?.mount($('pwaSyncMount'),'pwa');customerSync?.refresh()})},onSyncChange:(k,v)=>customerSync?.changed(k,v)});
 let crmReady=false,crmOrderPhoneRequired=false,crmInfo=null,crmCart=false,crmOrdered=false,crmLast='',crmLastAt=0,crmId='';
 function countShop(){} async function countOpen(){}
 function countBasket(){
@@ -3517,6 +3522,25 @@ async function prepareContacts(){
  if($('pcDialog').open&&pcTab==='orders')pcRefreshHistory();
 }
 countOpen().catch(()=>{});
+
+customerSync=window.createPerfumeCustomerSync?.({
+ scope:()=>pcCatalogReady&&basketRestored?pwa?.syncScope():null,
+ available:()=>!!pwa?.syncScope(),
+ request:(a,x)=>pwa.syncRequest(a,x),
+ canRefresh:()=>!$('checkoutOverlay').classList.contains('open')&&!$('pcConsentDialog').open&&!$('pcCancelDialog').open&&!document.querySelector('.pc-pickup-form:not([hidden]),#pwaCustomerPointForm:not([hidden])'),
+ snapshot:k=>k==='favorites'?[...favorites]:k==='cart'?{...basketBody(),gift:setGift?String(setGift.id):null}:pwa.points(),
+ apply:(k,v)=>{
+  if(k==='favorites'){favorites=new Set(v);renderCategories();render();pcUpdateModal();if($('pcDialog').open)pcDraw();return}
+  if(k==='points'){pwa.setSyncPoints(v);return}
+  cart=Object.create(null);sampleCart=Object.create(null);
+  for(const p of products){const q=v.cart?.[p.id],n=v.samples?.[p.id];if(Number.isSafeInteger(q)&&q>0&&q<=1000)cart[p.id]=q;if(!isGiftPackaging(p)&&Number.isSafeInteger(n)&&n>0&&n<=100)sampleCart[p.id]=n}
+  for(let i=0;i<3;i++)slots[i]=products.find(p=>String(p.id)===v.slots?.[i]&&isScent(p))||null;
+  for(const key of ['box','bottle']){const radio=[...document.querySelectorAll('input[name="set-'+key+'"]')].find(x=>x.value===v.choices?.[key]);if(radio){radio.checked=true;radio.dispatchEvent(new Event('change'))}}
+  setGift=products.find(p=>String(p.id)===v.gift&&!isGiftPackaging(p))||null;
+  render();if(builder.open)displaySet();if(current)drawModalPrice();
+ },clearAccount:()=>{pwa.clearSyncPoints();basketSignature=JSON.stringify(basketBody())}
+});
+customerSync?.mount($('pwaSyncMount'),'pwa');
 pcEnsureReady();
 
 document.addEventListener('DOMContentLoaded',()=>{

@@ -2,6 +2,7 @@
 window.createPerfumePwaCustomer=function(options){
  'use strict';
  const {shop,base,onFavorites,onProfile,onRepeat}=options;
+ let syncedPoints=null;
  const $=id=>document.getElementById(id),dialog=$('pwaCustomerDialog');
  const key='perfume-pwa-pilot-v1:'+shop;
  let config=null,session=null,identity=null,challenge=null,expires=0,nextPoll=0,timer=0,busy=false,epoch=0,restoreTask=null,configTask=null,configAt=0,afterReady=null,historyBusy=false,historyFingerprint='';
@@ -45,6 +46,7 @@ function applyInputMask(field,format,minCaret=0){
  const pilotMode=()=>config?.pwaPilotPolicyVersion===policyVersion&&config.pwaLoginPilotV1===true;
  const enabled=()=>config?.shop===shop&&config.policy===policyURL&&config.pwaServerV1===true&&config.pwaStorageV1===true&&(publicMode()||pilotMode());
  const checkoutEnabled=()=>enabled()&&(publicMode()||(config.pwaPilotCheckoutV2===true&&config.pwaPilotAccountIdV1===true));
+ const syncRoutes=new Set(['customer_sync_status_v1','customer_sync_issue_v1','customer_sync_unlink_v1','customer_sync_read_v1','customer_sync_write_v1']);
  const publicRoutes={pwa_pilot_start_v1:'pwa_call_start_v1',pwa_pilot_status_v1:'pwa_call_status_v1',pwa_pilot_identity_v1:'pwa_identity_v1',pwa_pilot_profile_v1:'pwa_profile_v1',pwa_pilot_logout_v1:'pwa_logout_v1',pwa_pilot_delete_v1:'pwa_delete_v1',pwa_pilot_order_v1:'pwa_order_v1',pwa_pilot_history_v1:'pwa_history_v1',pwa_pilot_cancel_v1:'pwa_cancel_v1'};
  const remember=$('pwaCustomerRemember');remember.checked=standalone();
  const consent=$('pwaCustomerAccept').closest('label');
@@ -56,7 +58,7 @@ function applyInputMask(field,format,minCaret=0){
  for(const line of [
   'Для входа в '+(shop==='minina'?'Perfume by MININA':'GAGARIN')+' ваш номер передаётся в SMS.RU. Звонок подтверждает, что номер принадлежит вам. Магазин сохраняет сведения о проверке, дату и версию согласия.',
   'В профиле хранятся телефон, имя, фамилия, отчество при наличии и дата рождения. В заказе сохраняются состав, сумма, статус, способ получения, контактный телефон, адрес ПВЗ и комментарий, если вы их указали.',
-  'Кабинет и история заказов в этом приложении отделены от Telegram и второго магазина. Согласие на вход не включает рекламную рассылку.',
+  'Кабинет можно связать с Telegram этого магазина только по вашему согласию и одноразовому коду. Второй магазин всегда отделён. Согласие на вход не включает рекламную рассылку.',
   'Выйти или удалить кабинет можно в профиле. Удаление разрывает связь с заказами. Данные оформленных заказов остаются в учёте магазина.',
   'Версия от 25 декабря 2026 г.'
  ]){
@@ -89,6 +91,7 @@ function applyInputMask(field,format,minCaret=0){
  const show=id=>{for(const panel of ['Phone','Call','Profile','Account','History','Points'])$('pwaCustomer'+panel+'Panel').hidden='pwaCustomer'+panel+'Panel'!==id};
  function lock(value){busy=value;for(const id of ['Start','Poll','ProfileSave','Logout','Edit','Delete'])$('pwaCustomer'+id).disabled=value;}
  function clearSession(){
+  syncedPoints=null;
   epoch++;session=null;identity=null;forgetCall();lock(false);
   $('pwaCustomerAccept').checked=false;notice.open=false;
   for(const name of ['First','Last','Middle','Birth'])$('pwaCustomer'+name).value='';
@@ -105,7 +108,7 @@ function applyInputMask(field,format,minCaret=0){
   if(auth){if(!session)throw Object.assign(Error('Войдите по телефону'),{status:401});headers.Authorization='Bearer '+session}
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
   try{
-   const response=await fetch(base+'/api',{method:'POST',headers,body:JSON.stringify({action:publicMode()?publicRoutes[action]:action,shop,...extra}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+   const response=await fetch(base+'/api',{method:'POST',headers,body:JSON.stringify({action:publicMode()?(publicRoutes[action]||action):action,shop,...extra}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
    let data;try{data=await response.json()}catch{throw Error('CRM временно недоступна')}
    if(!response.ok){const error=Error(typeof data?.error==='string'?data.error:'Не удалось выполнить запрос');error.status=response.status;throw error}
    if(data?.shop!==shop)throw Error('Ответ другого магазина отклонён');
@@ -272,6 +275,7 @@ function applyInputMask(field,format,minCaret=0){
  }
  const pointKey=()=>accountKey('points'),orderKey=()=>accountKey('pending');
  function points(){
+  if(syncedPoints!==null)return JSON.parse(JSON.stringify(syncedPoints));
   const k=pointKey();if(!k)return [];
   try{
    const a=JSON.parse(localStorage.getItem(k)||'[]');
@@ -280,6 +284,7 @@ function applyInputMask(field,format,minCaret=0){
  }
  function writePoints(a){
   const k=pointKey();if(!ready()||!k)return false;
+  if(syncedPoints!==null){syncedPoints=JSON.parse(JSON.stringify(a));options.onSyncChange?.('points',syncedPoints);return true}
   try{localStorage.setItem(k,JSON.stringify(a));return true}catch{return false}
  }
  function savePoint(city,address,id=null){
@@ -287,7 +292,7 @@ function applyInputMask(field,format,minCaret=0){
   if(!city||!address||city.length>100||address.length>250)return false;
   let a=points();const old=a.find(x=>x.id===id)||a.find(x=>x.city===city&&x.address===address);
   if(!old&&a.length>=5)return false;
-  const p={id:old?.id||crypto.randomUUID(),city,address};
+  const p={id:old?.id||crypto.randomUUID(),city,address,phone:old?.phone||''};
   a=old?a.map(x=>x.id===old.id?p:x):[p,...a];return writePoints(a);
  }
  function drawPoints(){
@@ -400,5 +405,9 @@ function applyInputMask(field,format,minCaret=0){
  dialog.addEventListener('close',()=>{clearTimeout(timer);afterReady=null;});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.open){if(challenge)poll();else refreshHistory()}});
  setInterval(()=>{if(!document.hidden)refreshHistory()},30000);
- return {enabled,ready,standalone,configure,open,openHistory,checkoutEnabled,isPublic:()=>enabled()&&publicMode(),submitOrder,points,savePoint,phone:()=>identity?.verifiedPhone||'',invalidate:()=>clearSession()};
+ const syncScope=()=>ready()&&config?.customerSyncV1===true&&publicMode()&&identity?.accountId?'pwa:'+identity.accountId:null;
+ async function syncRequest(action,extra={}){if(!syncScope()||!syncRoutes.has(action))throw Error('Синхронизация недоступна');return request(action,extra,true)}
+ function setSyncPoints(v){if(!syncScope())return;syncedPoints=JSON.parse(JSON.stringify(v));if(dialog.open&&!$('pwaCustomerPointsPanel').hidden&&$('pwaCustomerPointForm').hidden)drawPoints()}
+ function clearSyncPoints(){syncedPoints=null}
+ return {enabled,ready,standalone,configure,open,openHistory,checkoutEnabled,isPublic:()=>enabled()&&publicMode(),submitOrder,points,savePoint,syncScope,syncRequest,setSyncPoints,clearSyncPoints,phone:()=>identity?.verifiedPhone||'',invalidate:()=>clearSession()};
 };
