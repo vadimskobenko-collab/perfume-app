@@ -93,7 +93,7 @@ def clean_state(resource,value):
             out.append(item)
         return out
     if resource=="cart":
-        if not isinstance(value,dict) or set(value)!={"cart","samples","slots","choices"}:deny(400,"Некорректная корзина")
+        if not isinstance(value,dict) or set(value)-{"cart","samples","slots","choices","gift"} or not {"cart","samples","slots","choices"}<=set(value):deny(400,"Некорректная корзина")
         out={}
         for k,lim in (("cart",1000),("samples",100)):
             d=value[k]
@@ -108,6 +108,9 @@ def clean_state(resource,value):
             allowed={"box":("Красный","Чёрный","Болотный"),"bottle":("Белый","Чёрный","Серебро")}
             if v not in allowed[k]:deny(400,"Некорректный цвет")
         out["choices"]=choices
+        gift=value.get("gift")
+        if gift is not None and not ident(gift):deny(400,"Некорректный пробник")
+        out["gift"]=gift
         return out
     deny(400,"Неизвестный раздел")
 
@@ -226,6 +229,10 @@ def execute(data,header,legacy,instance,enabled):
         else:
             row,_=app.authenticate(c,shop,header)
             uid=by_pwa(c,shop,row[0])
+        if row and action!="customer_sync_accept_v1":
+            lock(c,shop,row[0])
+            if is_tg:row=by_tg(c,shop,uid)
+            else:uid=by_pwa(c,shop,row[0])
         if action=="customer_sync_issue_v1":
             aid,verified,profile=row
             if not profile:deny(403,"Заполните профиль")
