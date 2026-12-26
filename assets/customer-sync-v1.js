@@ -46,39 +46,16 @@ function initial(kind,local,remote){
  return {cart:quantities(remote.cart,local.cart),samples:quantities(remote.samples,local.samples),
   slots:remote.slots.map((p,i)=>p||local.slots[i]),choices:{...local.choices,...remote.choices},gift:remote.gift||local.gift||null};
 }
-// The link is a one-use challenge, not a session or identity. Only read it
-// from Telegram initData; the CRM validates the signed identity and same phone.
-function linkCode(initData){
- try{return /^sync_([A-Za-z0-9_-]{43})$/.exec(new URLSearchParams(initData||'').get('start_param')||'')?.[1]||null}catch{return null}
-}
-function telegramURL(bot,code){
- if(!/^[A-Za-z0-9_]{5,32}$/.test(bot||'')||!(/^[A-Za-z0-9_-]{43}$/.test(code||'')))throw Error('Не удалось подготовить вход через Telegram');
- return 'https://t.me/'+bot+'?startapp=sync_'+code;
-}
 function create(options){
  let owner=null,active=false,applying=false,guest=null,base={},pending={},running=null,writing=false,timer=null,generation=0,linked=false,notice='',importUntil=0,view=null,viewChannel=null;
  const scope=()=>options.scope()||null;
- let offer=null,offerBusy=false,promptShown=false,dismissed=false;
- const incoming=/^[A-Za-z0-9_-]{43}$/.test(options.linkCode||'')?options.linkCode:null;
- const hasIncoming=()=>viewChannel==='tg'&&!dismissed&&!!incoming;
- function show(){
-  if(!view)return;
-  const isPwa=viewChannel==='pwa',needsConfirmation=hasIncoming(),usable=offer&&offer.until>Date.now();
-  view.hidden=!options.available()||(!isPwa&&!linked&&!needsConfirmation);
-  view.querySelector('[data-sync-status]').textContent=notice||(linked?'Покупки и избранное обновляются автоматически.':isPwa?(offerBusy?'Подготавливаем вход через Telegram…':'Уже пользуетесь магазином в Telegram? Продолжите, чтобы сохранить общий кабинет.'):'Подтвердите объединение ваших покупок, заказов, избранного и ПВЗ с кабинетом приложения.');
-  const link=view.querySelector('[data-sync-link]');
-  link.hidden=linked||(isPwa?!usable:!needsConfirmation);
-  if(isPwa){if(usable)link.href=offer.url;else link.removeAttribute('href')}
-  view.querySelector('[data-sync-unlink]').hidden=!linked;
-  view.querySelector('[data-sync-refresh]').hidden=linked||!isPwa||!!usable||offerBusy;
-  view.querySelector('[data-sync-later]').hidden=linked||isPwa||!needsConfirmation;
- }
+ function show(){} // Background sync never asks the customer to configure it.
  function apply(k,v){applying=true;try{options.apply(k,clone(v));}finally{applying=false}}
  function reset(){
   generation++;clearTimeout(timer);timer=null;
   if(active&&guest){for(const k of kinds)apply(k,guest[k]);options.clearAccount?.()}
   active=false;guest=null;base={};pending={};linked=false;importUntil=0;
-  offer=null;offerBusy=false;notice='';
+  notice='';
   show();
  }
  function check(){const now=scope();if(now!==owner){reset();owner=now}return now}
@@ -118,22 +95,9 @@ function create(options){
   finally{writing=false;if(g!==generation&&active&&Object.keys(pending).length)schedule()}
  }
  function allowImport(){
+  if(!check()||active)return;
   importUntil=Date.now()+600000;
   try{sessionStorage.setItem('perfume-sync-import:'+owner,String(importUntil))}catch{}
- }
- async function prepareOffer(g){
-  if(viewChannel!=='pwa'||!options.canOfferLink?.()||offerBusy||offer?.until>Date.now())return;
-  offerBusy=true;show();
-  try{
-   const r=await request('customer_sync_issue_v1');
-   if(g!==generation||scope()!==owner)return;
-   if(r.linked){linked=true;offer=null;notice='';return}
-   const seconds=Math.min(600,Number(r.expiresIn)||600);
-   if(seconds<=0)throw Error('Ссылка истекла. Повторите вход.');
-   offer={url:telegramURL(options.botUsername,r.code),until:Date.now()+seconds*1000-5000};
-   notice='';
-  }catch(e){if(g===generation&&scope()===owner)notice=e.message||'Не удалось подготовить вход через Telegram'}
-  finally{if(g===generation){offerBusy=false;show()}}
  }
  async function refresh(){
   if(!check()||!options.available()||!options.canRefresh())return;
@@ -144,17 +108,12 @@ function create(options){
    try{
     const st=await request('customer_sync_status_v1');
     if(g!==generation||scope()!==owner)return;
-    if(!st.linked){
-     if(active){reset();return}
-     linked=false;
-     if(hasIncoming()&&!promptShown){promptShown=true;options.onLinkReady?.()}
-     await prepareOffer(g);
-     if(g!==generation||scope()!==owner)return;
-     show();if(!linked)return;
-    }
-    linked=true;offer=null;dismissed=true;
+    // A verified phone account has its own cloud state even before its first Telegram login.
+    // Telegram must still have a server-confirmed link.
+    if(!st.linked&&!options.phoneAccount){if(active)reset();return}
+    linked=st.linked===true;
     const data=await request('customer_sync_read_v1');
-    if(g!==generation||scope()!==owner||!data.linked||!options.canRefresh())return;
+    if(g!==generation||scope()!==owner||(!data.linked&&!options.phoneAccount)||!options.canRefresh())return;
     if(!active){
      guest=Object.fromEntries(kinds.map(k=>[k,clone(options.snapshot(k))]));
      let approved=importUntil>Date.now();
@@ -163,7 +122,8 @@ function create(options){
      for(const k of kinds){
       const row=data.state?.[k],value=clone(row?.value??empty(k));
       base[k]={revision:row?.revision??0,value};
-      const next=approved?initial(k,guest[k],value):value;
+      const mayImport=(approved&&k!=='points')||(options.phoneAccount&&k==='points'&&!row);
+      const next=mayImport?initial(k,guest[k],value):value;
       apply(k,next);
       if(!equal(next,value))pending[k]=next;
      }
@@ -181,51 +141,157 @@ function create(options){
   })().finally(()=>{running=null;if(active&&Object.keys(pending).length)schedule()});
   return running;
  }
- function mount(parent,channel){
-  if(!parent)return;
-  if(!view){
-   viewChannel=channel;
-   view=document.createElement('section');view.className='customer-sync-card';
-   const label=document.createElement('strong');label.textContent='Единый личный кабинет';
-   const st=document.createElement('p');st.dataset.syncStatus='';st.setAttribute('role','status');
-   const button=(label,attr,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('data-sync-'+attr,'');b.className=channel==='tg'?'pc-action':'pwa-secondary';b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){notice=e.message||'Не удалось выполнить действие';show()}finally{b.disabled=false}};return b};
-   let link;
-   if(channel==='tg'){
-    link=button('Подтвердить','link',async()=>{
-     if(!check()||!hasIncoming())throw Error('Откройте свежую ссылку из приложения');
-     const g=generation;
-     await request('customer_sync_accept_v1',{code:incoming});
-     if(g!==generation||scope()!==owner)return;
-     allowImport();dismissed=true;notice='';await refresh();options.onLinked?.();
-    });
-   }else{
-    link=document.createElement('a');link.textContent='Продолжить в Telegram';link.dataset.syncLink='';link.className='pwa-secondary';link.target='_blank';link.rel='noopener noreferrer';
-    link.addEventListener('click',e=>{
-     if(!check()||linked||!offer||offer.until<=Date.now()){e.preventDefault();offer=null;refresh();show();return}
-     allowImport();
-    });
-   }
-   const update=button('Повторить подключение','refresh',refresh);
-   const later=button('Не сейчас','later',async()=>{dismissed=true;notice='';show()});
-   const unlink=button('Разъединить кабинеты','unlink',async()=>{
-    if(!confirm('Разъединить кабинеты? Уже сохранённые данные останутся в приложении.'))return;
-    if(!check())return;const g=generation;
-    await request('customer_sync_unlink_v1');
-    if(g!==generation||scope()!==owner)return;
-    dismissed=true;reset();owner=scope();
-   });
-   view.append(label,st,link,update,later,unlink);
-  }
-  if(view.parentNode!==parent)parent.append(view);show();
- }
+ function mount(parent){if(parent){parent.replaceChildren();parent.hidden=true}}
  if(typeof document!=='undefined'){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();flush()}});
   root.addEventListener?.('pageshow',refresh);
   setInterval(()=>{if(!document.hidden){refresh();flush()}},15000);
  }
- return {active:()=>active,refresh,changed,mount,reset,flush,applying:()=>applying};
+ return {active:()=>active,isLinked:()=>linked,authorizeImport:allowImport,refresh,changed,mount,reset,flush,applying:()=>applying};
 }
+
+/* Normal Telegram sign-in using the same verified-phone account as iOS.
+   The short-lived bearer is kept only in memory. The internal one-use
+   challenge and signed Telegram identity are never displayed or exported. */
+function createPhoneLogin(options){
+ const TOKEN=/^[A-Za-z0-9_-]{43}$/;
+ const phoneNumber=v=>{let n=String(v||'').replace(/\D/g,'');if(n.length===11&&n[0]==='8')n='7'+n.slice(1);return /^7\d{10}$/.test(n)?n:''};
+ const validProfile=p=>!!(p&&String(p.firstName||'').trim()&&String(p.lastName||'').trim()&&/^\d{4}-\d{2}-\d{2}$/.test(p.birthDate||''));
+ const profileFields=p=>({firstName:String(p.firstName||'').trim(),lastName:String(p.lastName||'').trim(),patronymic:String(p.patronymic||'').trim(),birthDate:p.birthDate});
+ const dialog=document.createElement('dialog');dialog.id='pcPhoneLogin';dialog.setAttribute('aria-labelledby','pcPhoneLoginTitle');
+ dialog.innerHTML='<h2 id="pcPhoneLoginTitle">Вход в личный кабинет</h2><p id="pcPhoneLoginIntro">Подтвердите номер телефона, чтобы войти и сохранить текущие покупки.</p><form id="pcPhoneLoginForm"><label class="checkout-field">Номер телефона<input id="pcLoginNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="18" required placeholder="+7 (999) 123-45-67"></label><label class="pc-phone-consent"><input id="pcLoginConsent" type="checkbox" required> Согласен на обработку данных и использование единого кабинета магазина на моих устройствах.</label><a id="pcLoginPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><p class="pc-small">Для подтверждения номера используется бесплатный звонок через SMS.RU.</p><button id="pcLoginStart" class="pc-action" type="submit">Продолжить</button></form><section id="pcLoginCall" hidden><p>Позвоните с указанного телефона. После звонка вернитесь в магазин — вход продолжится автоматически.</p><a id="pcLoginDial" class="pc-action"></a><a id="pcLoginBackup" class="pc-action secondary" hidden></a><button type="button" class="pc-action secondary" id="pcLoginPoll">Проверить звонок</button></section><form id="pcLoginProfile" hidden><label class="checkout-field">Имя<input id="pcLoginFirst" autocomplete="given-name" maxlength="100" required></label><label class="checkout-field">Фамилия<input id="pcLoginLast" autocomplete="family-name" maxlength="100" required></label><label class="checkout-field">Отчество (необязательно)<input id="pcLoginMiddle" autocomplete="additional-name" maxlength="100"></label><label class="checkout-field">Дата рождения<input id="pcLoginBirth" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="ДД.ММ.ГГГГ" required></label><button class="pc-action" type="submit">Войти</button></form><p id="pcLoginStatus" role="status" class="pc-small"></p><button type="button" class="pc-action secondary" id="pcLoginRetry" hidden>Повторить</button><button type="button" class="pc-action secondary" id="pcLoginClose">Закрыть</button>';
+ document.body.append(dialog);
+ const $=id=>dialog.querySelector('#'+id);
+ let epoch=0,busy=false,timer=null,challenge=null,expires=0,nextPoll=0,session=null,verified='',saved=null,legacy=null,retry=null,config=null;
+ const status=msg=>{$('pcLoginStatus').textContent=msg||''};
+ const show=name=>{for(const id of ['pcPhoneLoginForm','pcLoginCall','pcLoginProfile'])$(id).hidden=id!==name};
+ function lock(v){busy=v;for(const b of dialog.querySelectorAll('button:not(#pcLoginClose)'))b.disabled=v}
+ function clear(){epoch++;clearTimeout(timer);timer=null;challenge=null;session=null;verified='';saved=null;legacy=null;retry=null;config=null;nextPoll=0;expires=0;lock(false);$('pcLoginRetry').hidden=true}
+ function live(g){return g===epoch&&dialog.open}
+ function fail(e,fn){status(e?.message||'Не удалось войти. Повторите попытку.');retry=fn||null;$('pcLoginRetry').hidden=!retry}
+ async function phoneRequest(action,extra={},auth=false){
+  const headers={'Content-Type':'application/json'};
+  if(auth){if(!TOKEN.test(session||''))throw Error('Подтвердите телефон');headers.Authorization='Bearer '+session}
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+   const response=await fetch(options.base+'/api',{method:'POST',headers,body:JSON.stringify({action,shop:options.shop,...extra}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+   const data=await response.json();
+   if(!response.ok)throw Object.assign(Error(typeof data?.error==='string'?data.error:'Не удалось войти'),{status:response.status});
+   if(data?.shop!==options.shop)throw Error('Ответ другого магазина отклонён');
+   return data;
+  }finally{clearTimeout(timeout)}
+ }
+ async function finish(g,p){
+  if(!live(g))return;
+  status('Входим в личный кабинет…');
+  // Never claim an account by phone equality alone. Both the bearer and
+  // signed Telegram identity are independently validated by existing CRM routes.
+  const linkState=await phoneRequest('customer_sync_status_v1',{},true);
+  if(!live(g))return;
+  if(linkState.linked){
+   // A previous attempt may already have completed. Confirm this exact phone
+   // through the signed Telegram identity before accepting it as success.
+   const own=await options.telegram('customer_sync_status_v1');
+   const identity=await options.telegram('identity');
+   if(!live(g))return;
+   if(own.linked!==true||phoneNumber(identity.profile?.phone)!==verified)throw Error('Этот номер уже используется в другом кабинете. Обратитесь в магазин.');
+   dialog.close();options.onLogin(identity);return;
+  }
+  if(!validProfile(saved)){
+   const result=await phoneRequest('pwa_profile_v1',{profile:profileFields(p)},true);
+   if(!live(g))return;
+   if(phoneNumber(result.verifiedPhone)!==verified||!validProfile(result.profile))throw Error('Не удалось сохранить профиль');
+   saved=result.profile;
+  }
+  const profile={...profileFields(saved),phone:verified};
+  const identity=await options.telegram('account_enable',{accept:true,version:config.policyVersion,profile});
+  if(!live(g))return;
+  if(identity?.active!==true||phoneNumber(identity.profile?.phone)!==verified)throw Error('Не удалось открыть кабинет Telegram');
+  const issue=await phoneRequest('customer_sync_issue_v1',{},true);
+  if(!live(g))return;
+  if(issue.linked||!TOKEN.test(issue.code||''))throw Error('Кабинет уже связан. Повторите вход.');
+  const result=await options.telegram('customer_sync_accept_v1',{code:issue.code});
+  if(!live(g))return;
+  if(result.linked!==true)throw Error('Не удалось завершить вход');
+  const current=await options.telegram('identity');
+  if(!live(g))return;
+  if(current?.active!==true||phoneNumber(current.profile?.phone)!==verified)throw Error('Не удалось проверить кабинет');
+  dialog.close();options.onLogin(current);
+ }
+ function profileForm(){
+  show('pcLoginProfile');$('pcLoginFirst').value=legacy?.firstName||'';$('pcLoginLast').value=legacy?.lastName||'';$('pcLoginMiddle').value=legacy?.patronymic||'';
+  $('pcLoginBirth').value=/^\d{4}-\d{2}-\d{2}$/.test(legacy?.birthDate||'')?legacy.birthDate.split('-').reverse().join('.'):'';
+  status('Телефон подтверждён. Заполните данные один раз.');
+ }
+ async function afterPhone(g){
+  const result=await phoneRequest('pwa_identity_v1',{},true);
+  if(!live(g))return;
+  if(phoneNumber(result.verifiedPhone)!==verified)throw Error('Подтверждён другой номер телефона');
+  saved=result.profile;
+  if(validProfile(saved))await finish(g,saved);
+  else if(validProfile(legacy)&&phoneNumber(legacy.phone)===verified)await finish(g,legacy);
+  else profileForm();
+ }
+ function schedule(){clearTimeout(timer);if(challenge&&dialog.open)timer=setTimeout(poll,Math.max(500,nextPoll-Date.now()))}
+ async function poll(){
+  if(!challenge||busy||!dialog.open)return;
+  if(Date.now()>=expires){challenge=null;show('pcPhoneLoginForm');status('Время проверки истекло. Запросите новый звонок.');return}
+  if(Date.now()<nextPoll){schedule();return}
+  const g=epoch;lock(true);nextPoll=Date.now()+6000;
+  try{
+   const result=await phoneRequest('pwa_call_status_v1',{challenge});
+   if(!live(g))return;
+   if(result.status==='verified'){
+    if(!TOKEN.test(result.session_token||''))throw Error('Не удалось подтвердить номер');
+    session=result.session_token;challenge=null;clearTimeout(timer);status('Телефон подтверждён.');await afterPhone(g);
+   }else if(result.status==='pending'){status('Ожидаем звонок.');schedule()}
+   else if(result.status==='expired'){challenge=null;show('pcPhoneLoginForm');status('Время проверки истекло. Запросите новый звонок.')}
+   else throw Error('Некорректный статус проверки');
+  }catch(e){if(live(g)){if(session)fail(e,()=>afterPhone(g));else{status(e.message||'Не удалось проверить звонок');schedule()}}}
+  finally{if(live(g))lock(false)}
+ }
+ $('pcPhoneLoginForm').onsubmit=async e=>{
+  e.preventDefault();if(busy)return;
+  verified=phoneNumber($('pcLoginNumber').value);
+  if(!verified||!$('pcLoginConsent').checked){status('Введите полный номер и подтвердите согласие.');return}
+  const g=epoch;lock(true);status('Получаем номер для звонка…');
+  try{
+   const result=await phoneRequest('pwa_call_start_v1',{phone:'+'+verified,accept:true,version:config.pwaPolicyVersion});
+   if(!live(g))return;
+   if(result.status!=='pending'||!TOKEN.test(result.challenge||'')||!/^\+[1-9]\d{6,14}$/.test(result.dial||'')||!Number.isInteger(result.expires_in)||result.expires_in<1||result.expires_in>300)throw Error('Не удалось получить номер для звонка');
+   challenge=result.challenge;expires=Date.now()+result.expires_in*1000;nextPoll=Date.now()+5000;
+   const a=$('pcLoginDial');a.href='tel:'+result.dial;a.textContent='Позвонить '+result.dial;
+   const backup=$('pcLoginBackup');backup.hidden=!/^\+[1-9]\d{6,14}$/.test(result.backup_dial||'');
+   if(!backup.hidden){backup.href='tel:'+result.backup_dial;backup.textContent='Запасной номер '+result.backup_dial}else backup.removeAttribute('href');
+   show('pcLoginCall');status('Ожидаем звонок.');schedule();
+  }catch(e){if(live(g))fail(e)}
+  finally{if(live(g))lock(false)}
+ };
+ $('pcLoginProfile').onsubmit=async e=>{
+  e.preventDefault();if(busy||!session)return;
+  const g=epoch,b=$('pcLoginBirth').value.split('.');
+  const profile={firstName:$('pcLoginFirst').value.trim(),lastName:$('pcLoginLast').value.trim(),patronymic:$('pcLoginMiddle').value.trim(),birthDate:b.length===3?b.reverse().join('-'):''};
+  if(!validProfile(profile)){status('Проверьте имя, фамилию и дату рождения.');return}
+  lock(true);try{await finish(g,profile)}catch(e){if(live(g))fail(e,()=>finish(g,profile))}finally{if(live(g))lock(false)}
+ };
+ $('pcLoginNumber').oninput=e=>{let d=e.target.value.replace(/\D/g,'');if(d[0]==='8')d='7'+d.slice(1);if(d&&d[0]!=='7')d='7'+d;e.target.value='+'+(d||'7').slice(0,11)};
+ $('pcLoginBirth').oninput=e=>{const d=e.target.value.replace(/\D/g,'').slice(0,8);e.target.value=[d.slice(0,2),d.slice(2,4),d.slice(4)].filter(Boolean).join('.')};
+ $('pcLoginPoll').onclick=poll;
+ $('pcLoginRetry').onclick=async()=>{if(busy||!retry)return;const fn=retry,g=epoch;lock(true);$('pcLoginRetry').hidden=true;try{await fn()}catch(e){if(live(g))fail(e,fn)}finally{if(live(g))lock(false)}};
+ $('pcLoginClose').onclick=()=>dialog.close();
+ dialog.addEventListener('close',clear);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+ function open(info,profile){
+  if(dialog.open)return;
+  if(!info?.customerSyncV1||!info.pwaCallV1||!info.pwaAccountV1||!info.pwaPolicyVersion)throw Error('Вход по телефону временно недоступен');
+  clear();config=info;legacy=profile;show('pcPhoneLoginForm');$('pcLoginNumber').value='+'+(phoneNumber(profile?.phone)||'7');$('pcLoginConsent').checked=false;
+  $('pcLoginPolicy').href=info.policy;$('pcLoginDial').removeAttribute('href');$('pcLoginBackup').removeAttribute('href');status('');dialog.showModal();
+ }
+ return {open};
+}
+root.createPerfumePhoneLogin=createPhoneLogin;
+
 root.createPerfumeCustomerSync=create;
-root.perfumeSyncLinkCode=linkCode;
+
 if(typeof module!=='undefined'&&module.exports)module.exports={rebase,initial,empty,equal,create};
 })(typeof window!=='undefined'?window:globalThis);
