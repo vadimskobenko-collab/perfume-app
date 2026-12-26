@@ -96,7 +96,6 @@ function applyInputMask(field,format,minCaret=0){
   $('pwaCustomerAccept').checked=false;notice.open=false;
   for(const name of ['First','Last','Middle','Birth'])$('pwaCustomer'+name).value='';
   $('pwaCustomerPhone').value='+7';
-  lastPhone='+7';trunkConsumed=false;
   for(const name of ['VerifiedPhone','AccountName','AccountPhone'])$('pwaCustomer'+name).textContent='';
   try{sessionStorage.removeItem(key);localStorage.removeItem(key)}catch{}
   $('pwaCustomerHistory').replaceChildren();$('pwaCustomerPointsList').replaceChildren();historyFingerprint='';
