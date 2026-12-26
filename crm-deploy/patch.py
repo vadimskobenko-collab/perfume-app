@@ -1041,4 +1041,182 @@ for d,shop in [(_f20_data([('b',10)],800),'minina'),(_f20_data([('a',10)],1199),
 compile(src,'orders.py','exec')
 print('FIRST20 pricing tests passed',file=sys.stderr)
 
+
+# FIRST20 iOS shared checkout v2. Both clients use the same durable Telegram-ID reservation.
+if 'def _dispatch_before_first20_ios_v2(' not in src:
+    node=next(n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name=='dispatch')
+    old=ast.get_source_segment(src,node)
+    helper=r'''
+def _first20_ios_ready_v2():
+    from contextlib import closing
+    try:
+        if not _first20_ready_v1():return False
+        with closing(_first20_db_v1()) as db,db,db.cursor() as c:
+            c.execute("SELECT account_id,proof,telegram_id,created_at,linked_at FROM crm.first20_ios_links_v1 LIMIT 0")
+            c.execute("SELECT has_table_privilege(current_user,'crm.first20_ios_links_v1','SELECT,INSERT,UPDATE')")
+            return bool(c.fetchone()[0])
+    except Exception:return False
+
+def _first20_ios_auth_v2(header,action=None):
+    route="pwa_identity_v1" if action=="pwa_order_v1" or (action is None and _PWA_RELEASE_ENABLED_V1) else "pwa_pilot_identity_v1"
+    result=_dispatch_before_first20_v1(dict(action=route,shop="minina"),header)
+    import re,uuid
+    if not isinstance(result,dict) or not result.get("profile") or not re.fullmatch(r"\+7[0-9]{10}",str(result.get("verifiedPhone",""))):
+        raise Bad(403,"Войдите в личный кабинет MININA и заполните профиль")
+    try:aid=str(uuid.UUID(str(result["accountId"])))
+    except (ValueError,TypeError,KeyError):raise Bad(503,"Аккаунт временно недоступен") from None
+    return aid,result["verifiedPhone"][1:]
+
+def _first20_ios_edge_v2(proof):
+    import json
+    from urllib import request,error
+    class NoRedirect(request.HTTPRedirectHandler):
+        def redirect_request(self,*args,**kw):raise RuntimeError("Unexpected redirect")
+    req=request.Request("https://lsfvqgbcgykyyrdbgdtn.supabase.co/functions/v1/minina-first20",
+        data=json.dumps({"action":"ios_check","shop":"minina","proof":proof}).encode(),
+        headers={"Content-Type":"application/json","Accept":"application/json"})
+    try:
+        with request.build_opener(NoRedirect()).open(req,timeout=12) as res:
+            raw=res.read(8193)
+            if len(raw)>8192:raise ValueError("Too long")
+            out=json.loads(raw)
+    except error.HTTPError as exc:
+        if exc.code in (400,401,403):raise Bad(403,"FIRST20 недоступен: проверьте подписку и участие в первой сотне") from None
+        raise Bad(503,"Проверка подписки временно недоступна") from None
+    except Exception:raise Bad(503,"Проверка подписки временно недоступна") from None
+    if not isinstance(out,dict):raise Bad(503,"Проверка подписки временно недоступна")
+    return out
+
+def _first20_ios_link_v2(aid,allow_create):
+    from contextlib import closing
+    from datetime import datetime,timezone,timedelta
+    import base64,hashlib,secrets
+    now=datetime.now(timezone.utc)
+    with closing(_first20_db_v1()) as db,db,db.cursor() as c:
+        c.execute("SELECT proof,telegram_id,created_at FROM crm.first20_ios_links_v1 WHERE account_id=%s FOR UPDATE",(aid,))
+        row=c.fetchone()
+        if row is None or (row[1] is None and now-row[2]>timedelta(minutes=15)):
+            if not allow_create:raise Bad(403,"Подтвердите подписку через бот MININA")
+            proof=secrets.token_urlsafe(32)
+            c.execute("INSERT INTO crm.first20_ios_links_v1(account_id,proof,created_at) VALUES(%s,%s,%s) ON CONFLICT(account_id) DO UPDATE SET proof=excluded.proof,created_at=excluded.created_at WHERE crm.first20_ios_links_v1.telegram_id IS NULL",(aid,proof,now))
+            c.execute("SELECT proof,telegram_id,created_at FROM crm.first20_ios_links_v1 WHERE account_id=%s FOR UPDATE",(aid,))
+            row=c.fetchone()
+        proof,previous,created=row
+    result=_first20_ios_edge_v2(proof)
+    if result.get("eligible") is not True:
+        if previous is not None:raise Bad(403,"FIRST20 недоступен для этого аккаунта")
+        if not allow_create:raise Bad(403,"Подтвердите подписку через бот MININA")
+        challenge=base64.urlsafe_b64encode(hashlib.sha256(proof.encode("ascii")).digest()).decode("ascii").rstrip("=")
+        return dict(linked=False,url="https://t.me/by_Minina_bot?start=f20_"+challenge)
+    uid=result.get("telegramId")
+    if type(uid) is not int or not 0<uid<2**53:raise Bad(503,"Проверка подписки временно недоступна")
+    if previous is not None and previous!=uid:raise Bad(403,"Другой Telegram-аккаунт уже связан")
+    if previous is None:
+        try:approved=datetime.fromisoformat(str(result["linkedAt"]).replace("Z","+00:00"))
+        except (ValueError,TypeError,KeyError):raise Bad(503,"Проверка подписки временно недоступна") from None
+        if approved<created-timedelta(seconds=5) or approved>created+timedelta(minutes=15) or now-created>timedelta(minutes=15):
+            raise Bad(403,"Ссылка устарела. Откройте подтверждение заново")
+        try:
+            with closing(_first20_db_v1()) as db,db,db.cursor() as c:
+                c.execute("UPDATE crm.first20_ios_links_v1 SET telegram_id=%s,linked_at=now() WHERE account_id=%s AND proof=%s AND (telegram_id IS NULL OR telegram_id=%s) RETURNING telegram_id",(uid,aid,proof,uid))
+                if not c.fetchone():raise Bad(409,"Повторите подтверждение")
+        except Exception as exc:
+            if isinstance(exc,Bad):raise
+            if getattr(exc,"pgcode",None)=="23505":raise Bad(403,"Этот Telegram-аккаунт уже связан с другим кабинетом MININA") from None
+            raise Bad(503,"Привязка временно недоступна") from None
+    return dict(linked=True,telegramId=uid,slot=result.get("slot"))
+
+def _first20_prior_order_v2(c,user,phone=None,aid=None,ignore=None):
+    import re
+    digits=re.sub(r"[^0-9]","",phone) if isinstance(phone,str) else ""
+    if len(digits)==11 and digits.startswith("8"):digits="7"+digits[1:]
+    if not re.fullmatch(r"7[0-9]{10}",digits):digits=None
+    c.execute("""SELECT 1 FROM crm.orders o
+        LEFT JOIN crm.pwa_order_owners_v1 x ON x.order_id=o.id
+        WHERE o.shop='by_minina' AND o.at>=to_timestamp(1798103774.291)
+        AND (%s::uuid IS NULL OR o.id<>%s::uuid)
+        AND (o.person=%s OR (%s::text IS NOT NULL AND regexp_replace(coalesce(o.contact_phone,''),'[^0-9]','','g') IN (%s,%s)) OR (%s::uuid IS NOT NULL AND x.account_id=%s::uuid))
+        LIMIT 1""",(ignore,ignore,user,digits,digits,("8"+digits[1:]) if digits else None,aid,aid))
+    if c.fetchone():raise Bad(403,"FIRST20 действует только на первый заказ в MININA")
+
+def _first20_shared_order_v2(data,header,user,phone=None,aid=None):
+    from contextlib import closing
+    import hashlib,json,uuid
+    try:oid=str(uuid.UUID(data.get("id","")))
+    except (ValueError,TypeError,AttributeError):raise Bad(400,"Invalid order id") from None
+    if oid!=data.get("id"):raise Bad(400,"Invalid order id")
+    total,_=_first20_price_v1(data,_shop_catalog_v1("minina"),"minina",True)
+    clean={k:v for k,v in data.items() if k!="init"}
+    try:fingerprint=hashlib.sha256(json.dumps([clean,aid],sort_keys=True,ensure_ascii=False,allow_nan=False,separators=(",",":")).encode()).hexdigest()
+    except (ValueError,TypeError):raise Bad(400,"Invalid order") from None
+    with closing(_first20_db_v1()) as db:
+        with db.cursor() as c:
+            c.execute("SELECT pg_try_advisory_lock(hashtextextended(%s,0))",("minina-first20:"+str(user),))
+            if not c.fetchone()[0]:raise Bad(409,"Заказ уже оформляется. Повторите попытку")
+            c.execute("SELECT order_id::text,request_hash FROM crm.first20_claims_v1 WHERE telegram_id=%s",(user,))
+            row=c.fetchone()
+            if row and tuple(row)!=(oid,fingerprint):raise Bad(403,"FIRST20 уже использован или предыдущий заказ ожидает подтверждения")
+            if aid is None:_first20_history_v1(data["init"],header,oid if row else None)
+            _first20_prior_order_v2(c,user,phone,aid,oid if row else None)
+            if not row:
+                c.execute("INSERT INTO crm.first20_claims_v1(telegram_id,order_id,request_hash) VALUES(%s,%s,%s)",(user,oid,fingerprint))
+            db.commit()
+            token=_first20_context_v1.set(True)
+            try:
+                result=_dispatch_before_first20_v1(data,header)
+            except Bad as exc:
+                db.rollback()
+                if not row and 400<=getattr(exc,"status",0)<500:
+                    c.execute("DELETE FROM crm.first20_claims_v1 WHERE telegram_id=%s AND order_id=%s AND NOT EXISTS (SELECT 1 FROM crm.orders WHERE id=%s)",(user,oid,oid))
+                    db.commit()
+                raise
+            finally:_first20_context_v1.reset(token)
+            if not isinstance(result,dict) or str(result.get("id"))!=oid:raise Bad(503,"Подтверждение заказа не получено; повторите ту же заявку")
+            c.execute("SELECT amount,payload->>'promo' FROM crm.orders WHERE id=%s AND shop='by_minina'",(oid,))
+            saved=c.fetchone()
+            if not saved or saved[0]!=total or saved[1]!="FIRST20":raise Bad(503,"Не удалось подтвердить применение FIRST20 в CRM")
+            c.execute("UPDATE crm.first20_claims_v1 SET completed_at=coalesce(completed_at,now()) WHERE telegram_id=%s AND order_id=%s",(user,oid))
+            db.commit()
+            return result
+
+def dispatch(data,header):
+    action=data.get("action") if isinstance(data,dict) else None
+    promo=data.get("promo") if isinstance(data,dict) else None
+    ios_action=action in ("first20_ios_link_v1","first20_ios_quote_v1") or (promo=="FIRST20" and action in ("pwa_order_v1","pwa_pilot_order_v1"))
+    if ios_action:
+        if data.get("shop")!="minina":raise Bad(403,"FIRST20 доступен только в MININA")
+        if not _first20_ios_ready_v2():raise Bad(503,"FIRST20 пока недоступен в приложении")
+        aid,phone=_first20_ios_auth_v2(header,action if action in ("pwa_order_v1","pwa_pilot_order_v1") else None)
+        if action=="first20_ios_link_v1":
+            if set(data)!={"shop","action"}:raise Bad(400,"Invalid link request")
+            result=_first20_ios_link_v2(aid,True)
+            if not result["linked"]:return dict(shop="minina",linked=False,url=result["url"])
+            with _pwa_customer_v1().tx() as c:
+                c.execute("SELECT 1 FROM crm.first20_claims_v1 WHERE telegram_id=%s",(result["telegramId"],))
+                if c.fetchone():raise Bad(403,"FIRST20 уже использован")
+                _first20_prior_order_v2(c,result["telegramId"],phone,aid)
+            return dict(shop="minina",linked=True)
+        user=_first20_ios_link_v2(aid,False)["telegramId"]
+        if action=="first20_ios_quote_v1":
+            if promo!="FIRST20" or set(data)-{"shop","action","promo","items","set","method","box","bottle","sampleGiftV3"}:raise Bad(400,"Invalid quote")
+            with _pwa_customer_v1().tx() as c:
+                c.execute("SELECT 1 FROM crm.first20_claims_v1 WHERE telegram_id=%s",(user,))
+                if c.fetchone():raise Bad(403,"FIRST20 уже использован")
+                _first20_prior_order_v2(c,user,phone,aid)
+            amount,_=_first20_price_v1(data,_shop_catalog_v1("minina"),"minina",False)
+            return dict(shop="minina",promo="FIRST20",amount=float(amount))
+        return _first20_shared_order_v2(data,header,user,phone,aid)
+    if promo=="FIRST20" and action=="order" and data.get("shop")=="minina":
+        if not _first20_ready_v1():raise Bad(503,"Акция FIRST20 пока не открыта")
+        user=_first20_identity_v1(data.get("init"))
+        return _first20_shared_order_v2(data,header,user,data.get("phone"))
+    result=_dispatch_before_first20_ios_v2(data,header)
+    if action=="config" and isinstance(result,dict) and data.get("shop")=="minina":
+        result=dict(result,first20IosV1=_first20_ios_ready_v2())
+    return result
+'''
+    src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_first20_ios_v2(',1)+'\n'+helper,1)
+compile(src,'orders.py','exec')
+print('FIRST20 shared iOS/Telegram gate compiled',file=sys.stderr)
+
 sys.stdout.write(src) if sys.argv[2]=="/dev/stdout" else Path(sys.argv[2]).write_text(src)
