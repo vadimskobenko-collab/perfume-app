@@ -91,6 +91,11 @@ try{
  await tg.locator('#v2Nav [data-v2-tab="profile"]').click();
  await tg.locator('#pcPhoneLogin').waitFor({state:'visible'});
  assert.equal((await tg.locator('#pcLoginNumber').inputValue()).replace(/\D/g,''),'79991234567');
+ const tgPhone=tg.locator('#pcLoginNumber');
+ await tgPhone.fill('+7 (179)');await tgPhone.press('End');await tgPhone.press('Backspace');
+ assert.equal((await tgPhone.inputValue()).replace(/\D/g,''),'717');
+ await tgPhone.press('Backspace');assert.equal((await tgPhone.inputValue()).replace(/\D/g,''),'71');
+ await tgPhone.fill('89991234567');assert.equal((await tgPhone.inputValue()).replace(/\D/g,''),'79991234567');
  await tg.locator('#pcLoginConsent').check();
  await tg.locator('#pcLoginStart').click();
  await tg.locator('#pcLoginDial').waitFor({state:'visible'});
