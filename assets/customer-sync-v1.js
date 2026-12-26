@@ -159,7 +159,7 @@ function createPhoneLogin(options){
  const validProfile=p=>!!(p&&String(p.firstName||'').trim()&&String(p.lastName||'').trim()&&/^\d{4}-\d{2}-\d{2}$/.test(p.birthDate||''));
  const profileFields=p=>({firstName:String(p.firstName||'').trim(),lastName:String(p.lastName||'').trim(),patronymic:String(p.patronymic||'').trim(),birthDate:p.birthDate});
  const dialog=document.createElement('dialog');dialog.id='pcPhoneLogin';dialog.setAttribute('aria-labelledby','pcPhoneLoginTitle');
- dialog.innerHTML='<h2 id="pcPhoneLoginTitle">Вход в личный кабинет</h2><p id="pcPhoneLoginIntro">Подтвердите номер телефона, чтобы войти и сохранить текущие покупки.</p><form id="pcPhoneLoginForm"><label class="checkout-field">Номер телефона<input id="pcLoginNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="18" required placeholder="+7 (999) 123-45-67"></label><label class="pc-phone-consent"><input id="pcLoginConsent" type="checkbox" required> Согласен на обработку данных и использование единого кабинета магазина на моих устройствах.</label><a id="pcLoginPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><p class="pc-small">Для подтверждения номера используется бесплатный звонок через SMS.RU.</p><button id="pcLoginStart" class="pc-action" type="submit">Продолжить</button></form><section id="pcLoginCall" hidden><p>Позвоните с указанного телефона. После звонка вернитесь в магазин — вход продолжится автоматически.</p><a id="pcLoginDial" class="pc-action"></a><a id="pcLoginBackup" class="pc-action secondary" hidden></a><button type="button" class="pc-action secondary" id="pcLoginPoll">Проверить звонок</button></section><form id="pcLoginProfile" hidden><label class="checkout-field">Имя<input id="pcLoginFirst" autocomplete="given-name" maxlength="100" required></label><label class="checkout-field">Фамилия<input id="pcLoginLast" autocomplete="family-name" maxlength="100" required></label><label class="checkout-field">Отчество (необязательно)<input id="pcLoginMiddle" autocomplete="additional-name" maxlength="100"></label><label class="checkout-field">Дата рождения<input id="pcLoginBirth" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="ДД.ММ.ГГГГ" required></label><button class="pc-action" type="submit">Войти</button></form><p id="pcLoginStatus" role="status" class="pc-small"></p><button type="button" class="pc-action secondary" id="pcLoginRetry" hidden>Повторить</button><button type="button" class="pc-action secondary" id="pcLoginClose">Закрыть</button>';
+ dialog.innerHTML='<h2 id="pcPhoneLoginTitle">Вход в личный кабинет</h2><p id="pcPhoneLoginIntro">Подтвердите номер телефона, чтобы войти и сохранить текущие покупки.</p><form id="pcPhoneLoginForm"><label class="checkout-field">Номер телефона<input id="pcLoginNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="18" required placeholder="+7 (999) 123-45-67"></label><label class="pc-phone-consent"><input id="pcLoginConsent" type="checkbox" required> Согласен на обработку данных и использование единого кабинета магазина на моих устройствах.</label><a id="pcLoginPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><p class="pc-small">Для подтверждения номера используется бесплатный звонок через SMS.RU.</p><button id="pcLoginStart" class="pc-action" type="submit">Продолжить</button></form><section id="pcLoginCall" hidden><p>Позвоните с указанного телефона. После звонка вернитесь в магазин — вход продолжится автоматически.</p><a id="pcLoginDial" class="pc-action"></a><a id="pcLoginBackup" class="pc-action secondary" hidden></a><p id="pcDialHelp" class="pc-small" hidden>Если телефон не открылся, скопируйте номер и позвоните из приложения «Телефон».</p><button type="button" class="pc-action secondary" id="pcDialCopy" hidden>Скопировать номер</button><button type="button" class="pc-action secondary" id="pcLoginPoll">Проверить звонок</button></section><form id="pcLoginProfile" hidden><label class="checkout-field">Имя<input id="pcLoginFirst" autocomplete="given-name" maxlength="100" required></label><label class="checkout-field">Фамилия<input id="pcLoginLast" autocomplete="family-name" maxlength="100" required></label><label class="checkout-field">Отчество (необязательно)<input id="pcLoginMiddle" autocomplete="additional-name" maxlength="100"></label><label class="checkout-field">Дата рождения<input id="pcLoginBirth" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="ДД.ММ.ГГГГ" required></label><button class="pc-action" type="submit">Войти</button></form><p id="pcLoginStatus" role="status" class="pc-small"></p><button type="button" class="pc-action secondary" id="pcLoginRetry" hidden>Повторить</button><button type="button" class="pc-action secondary" id="pcLoginClose">Закрыть</button>';
  document.body.append(dialog);
  const $=id=>dialog.querySelector('#'+id);
  let epoch=0,busy=false,timer=null,challenge=null,expires=0,nextPoll=0,session=null,verified='',saved=null,legacy=null,retry=null,config=null;
@@ -263,7 +263,7 @@ function createPhoneLogin(options){
    const a=$('pcLoginDial');a.href='tel:'+result.dial;a.textContent='Позвонить '+result.dial;
    const backup=$('pcLoginBackup');backup.hidden=!/^\+[1-9]\d{6,14}$/.test(result.backup_dial||'');
    if(!backup.hidden){backup.href='tel:'+result.backup_dial;backup.textContent='Запасной номер '+result.backup_dial}else backup.removeAttribute('href');
-   show('pcLoginCall');status('Ожидаем звонок.');schedule();
+   selectedDial=result.dial;$('pcDialHelp').hidden=true;$('pcDialCopy').hidden=true;$('pcDialHelp').textContent='Если телефон не открылся, скопируйте номер и позвоните из приложения «Телефон».';show('pcLoginCall');status('Ожидаем звонок.');schedule();
   }catch(e){if(live(g))fail(e)}
   finally{if(live(g))lock(false)}
  };
@@ -276,6 +276,24 @@ function createPhoneLogin(options){
  };
  bindPhoneField($('pcLoginNumber'));
  $('pcLoginBirth').oninput=e=>{const d=e.target.value.replace(/\D/g,'').slice(0,8);e.target.value=[d.slice(0,2),d.slice(2,4),d.slice(4)].filter(Boolean).join('.')};
+ let selectedDial='';
+ function dialNumber(e){
+  const href=e.currentTarget.getAttribute('href')||'';
+  if(!/^tel:\+[1-9]\d{6,14}$/.test(href)||!challenge||Date.now()>=expires){e.preventDefault();return}
+  e.preventDefault();e.stopPropagation();
+  selectedDial=href.slice(4);
+  $('pcDialHelp').hidden=false;$('pcDialCopy').hidden=false;
+  try{window.location.href=href}catch(_){}
+ }
+ $('pcLoginDial').addEventListener('click',dialNumber);
+ $('pcLoginBackup').addEventListener('click',dialNumber);
+ $('pcDialCopy').onclick=async()=>{
+  const number=selectedDial;
+  if(!challenge||Date.now()>=expires||!/^\+[1-9]\d{6,14}$/.test(number))return;
+  try{await navigator.clipboard.writeText(number);$('pcDialHelp').textContent='Номер скопирован. Откройте приложение «Телефон», вставьте номер и позвоните.'}
+  catch(_){$('pcDialHelp').textContent='Наберите в приложении «Телефон»: '+number}
+ };
+ window.addEventListener('focus',()=>{if(dialog.open)poll()});
  $('pcLoginPoll').onclick=poll;
  $('pcLoginRetry').onclick=async()=>{if(busy||!retry)return;const fn=retry,g=epoch;lock(true);$('pcLoginRetry').hidden=true;try{await fn()}catch(e){if(live(g))fail(e,fn)}finally{if(live(g))lock(false)}};
  $('pcLoginClose').onclick=()=>dialog.close();
