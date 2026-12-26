@@ -5,7 +5,7 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://lsfvqgbcgykyyrdbgdtn.supabase.co https://perfume-crm.duckdns.org; form-action 'none'; object-src 'none'; base-uri 'none'">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#000000"><title>Тест · Gagarin Parfum — Каталог ароматов</title>
+<meta name="theme-color" content="#000000"><title>Gagarin Parfum — Каталог ароматов</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
@@ -772,7 +772,7 @@ fieldset[data-fv-group]{border:1px solid var(--field-error)!important;border-rad
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="GAGARIN Test">
+<meta name="apple-mobile-web-app-title" content="GAGARIN">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/pwa-icon-180.png">
 <link rel="stylesheet" href="./assets/pwa-install.css">
@@ -1183,7 +1183,7 @@ body:has(#pwaCustomerDialog[open]){overflow:hidden}
 <section id="pwaCustomerHistoryPanel" hidden><div class="pilot-menu"><h3>Мои заказы</h3><div id="pwaCustomerHistory" aria-live="polite"></div></div><button type="button" class="pwa-secondary" id="pwaCustomerHistoryBack">Вернуться в профиль</button></section>
 <section id="pwaCustomerPointsPanel" hidden><div class="pilot-menu"><h3>Пункты выдачи Ozon</h3><p class="pwa-sub">Сохранённые адреса доступны в этом аккаунте на данном устройстве.</p><div id="pwaCustomerPointsList"></div><button type="button" class="pwa-primary" id="pwaCustomerPointAdd">+ Добавить ПВЗ</button><form id="pwaCustomerPointForm" hidden><label>Город<input id="pwaCustomerPointCity" required maxlength="100" autocomplete="address-level2" placeholder="Например, Москва"></label><label>Адрес ПВЗ<input id="pwaCustomerPointAddress" required maxlength="250" autocomplete="street-address" placeholder="Улица, дом"></label><button type="submit" class="pwa-primary">Сохранить</button><button type="button" class="pwa-secondary" id="pwaCustomerPointCancel">Отмена</button></form></div><button type="button" class="pwa-secondary" id="pwaCustomerPointsBack">Вернуться в профиль</button></section>
 </div></dialog>
-<script src="./assets/pwa-customer-v2.js?v=1"></script>
+<script src="./assets/pwa-customer-v2.js?v=2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../supabase-config.js?v=3"></script>
 <script>
 (function(){
@@ -3524,7 +3524,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 },{once:true});
 pcInit();
 load();
-if(new URLSearchParams(location.search).get('profile')==='1'){pwa?.open();}
+if(new URLSearchParams(location.search).get('profile')==='1'){const u=new URL(location.href);u.searchParams.delete('profile');history.replaceState(null,'',u.href);pwa?.open();}
 })();
 </script>
 <script src="../assets/banner-shop-v1.js" defer></script>
