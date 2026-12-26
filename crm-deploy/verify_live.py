@@ -50,6 +50,14 @@ def check(opener):
             return shop+" SMS.RU diagnostic not yet deployed"
         if body.get("pwaLoginPilotV1") is not True:
             return shop+" closed login pilot not yet deployed"
+        if body.get("pwaPilotCheckoutV2") is not True:
+            return shop+" closed checkout not yet deployed"
+        if body.get("pwaCheckoutV1") is not False:
+            return shop+" public checkout must stay closed during pilot"
+        for action in ("pwa_pilot_history_v1","pwa_pilot_order_v1","pwa_pilot_cancel_v1"):
+            status,_=get_status(opener,"/api",{"action":action,"shop":shop})
+            if status not in (401,403):
+                return shop+" unauthorized pilot "+action+" HTTP "+str(status)
         if body.get("pwaServerV1") is not True:
             return shop+" customer account server not yet deployed"
         print(shop+" customer storage ready: "+str(body.get("pwaStorageV1") is True)+", schema owner required: "+str(body.get("pwaStorageSetupRequiredV1") is True),flush=True)
