@@ -680,10 +680,27 @@ if _pwa_identity_old in _pwa_code:
     assert _pwa_code.count(_pwa_identity_old)==2
     _pwa_code=_pwa_code.replace(_pwa_identity_old,_pwa_identity_new)
 assert _pwa_code.count(_pwa_identity_new)==2
+# A completed/failed challenge must not block signing in to the other store.
+# Keep the per-phone and global hourly rate limits unchanged.
+_pwa_active_old="SELECT count(*) FROM crm.pwa_call_challenges_v1 WHERE phone=%s AND expires>%s"
+_pwa_active_new=_pwa_active_old+" AND state IN ('starting','pending')"
+if _pwa_active_new not in _pwa_code:
+    assert _pwa_code.count(_pwa_active_old)==1
+    _pwa_code=_pwa_code.replace(_pwa_active_old,_pwa_active_new,1)
+if 'result["pwaActiveChallengeV2"]=True' not in src:
+    old='result["pwaPilotAccountIdV1"]=True'
+    # This marker is inserted immediately below on first deployment.
+    if old in src:
+        src=src.replace(old,old+'\n            result["pwaActiveChallengeV2"]=True',1)
+
 if 'result["pwaPilotAccountIdV1"]=True' not in src:
     old='result["pwaPilotCheckoutV2"]=True'
     assert src.count(old)==1
     src=src.replace(old,old+'\n            result["pwaPilotAccountIdV1"]=True',1)
+if 'result["pwaActiveChallengeV2"]=True' not in src:
+    old='result["pwaPilotAccountIdV1"]=True'
+    assert src.count(old)==1
+    src=src.replace(old,old+'\n            result["pwaActiveChallengeV2"]=True',1)
 _pwa_assignment=ast.get_source_segment(src,_pwa_module)
 src=src.replace(_pwa_assignment,'_pwa_customer_src_v1='+repr(_pwa_code),1)
 compile(_pwa_code,'pwa_customer.py','exec')
