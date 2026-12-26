@@ -873,7 +873,7 @@ body:has(#pwaCustomerDialog[open]){overflow:hidden}
 </style>
 <style>
 .customer-sync-card{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}.customer-sync-card[hidden],.customer-sync-card [hidden]{display:none!important}.customer-sync-card p{margin:0;font-size:12px;color:var(--muted);line-height:1.45}.customer-sync-card input{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:16px;caret-color:currentColor;background:var(--paper);color:var(--ink)}.customer-sync-card button{min-height:40px}.customer-sync-card a[data-sync-link]{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px}
-</style><script src="../assets/customer-sync-v1.js?v=2"></script></head>
+</style><script src="../assets/customer-sync-v1.js?v=4"></script></head>
 <body class="v2-home">
 <div id="pwaReleaseBanner" style="color:#fff7ed;background:#3c3028;font:600 12px/1.35 -apple-system,Arial,sans-serif;letter-spacing:.02em;text-align:center;padding:7px 8px">Закрытое тестирование · Подключаем магазин</div>
 <header class="store-banner-wrap" data-banner-slot="hero">
@@ -1187,7 +1187,7 @@ body:has(#pwaCustomerDialog[open]){overflow:hidden}
 <section id="pwaCustomerHistoryPanel" hidden><div class="pilot-menu"><h3>Мои заказы</h3><div id="pwaCustomerHistory" aria-live="polite"></div></div><button type="button" class="pwa-secondary" id="pwaCustomerHistoryBack">Вернуться в профиль</button></section>
 <section id="pwaCustomerPointsPanel" hidden><div class="pilot-menu"><h3>Пункты выдачи Ozon</h3><p class="pwa-sub">Сохранённые адреса доступны в этом аккаунте на данном устройстве.</p><div id="pwaCustomerPointsList"></div><button type="button" class="pwa-primary" id="pwaCustomerPointAdd">+ Добавить ПВЗ</button><form id="pwaCustomerPointForm" hidden><label>Город<input id="pwaCustomerPointCity" required maxlength="100" autocomplete="address-level2" placeholder="Например, Москва"></label><label>Адрес ПВЗ<input id="pwaCustomerPointAddress" required maxlength="250" autocomplete="street-address" placeholder="Улица, дом"></label><button type="submit" class="pwa-primary">Сохранить</button><button type="button" class="pwa-secondary" id="pwaCustomerPointCancel">Отмена</button></form></div><button type="button" class="pwa-secondary" id="pwaCustomerPointsBack">Вернуться в профиль</button></section>
 </div></dialog>
-<script src="./assets/pwa-customer-v2.js?v=4"></script>
+<script src="./assets/pwa-customer-v2.js?v=7"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../supabase-config.js?v=3"></script>
 <script>
 (function(){
@@ -1613,7 +1613,7 @@ function pcDrawPoints(list){
   const cityLabel=pcMake('label','','Город'),city=pcMake('input');city.type='text';city.maxLength=100;city.placeholder='Например, Москва';city.autocomplete='address-level2';city.required=true;cityLabel.append(city);
   const addressLabel=pcMake('label','','Адрес ПВЗ Ozon'),address=pcMake('textarea');address.maxLength=250;address.rows=2;address.placeholder='Улица, дом';address.required=true;addressLabel.append(address);
   const phoneLabel=pcMake('label','','Телефон получателя (необязательно)'),phone=pcMake('input');phone.type='tel';phone.setAttribute('data-fv-phone','');phone.inputMode='tel';phone.maxLength=18;phone.autocomplete='tel';phone.placeholder='+7 (999) 123-45-67';phoneLabel.append(phone);
-  phone.addEventListener('input',()=>{phone.value=phone.value?formatRussianPhone(phone.value):''});
+  window.bindPerfumePhoneField?.(phone,{optional:true});
   let editingId=null;
   const add=pcButton('+ Добавить ПВЗ',()=>openForm(),true);add.classList.add('pc-point-add');
   const save=pcMake('button','pc-action','Сохранить ПВЗ');save.type='submit';
@@ -1867,7 +1867,7 @@ function pcInit(){
     const field=e.target;
     field.setCustomValidity(field.value&&!parseBirthDate(field.value)?'Введите действительную дату рождения в формате ДД.ММ.ГГГГ.':'');
   });
-  $('pcProfilePhone').oninput=()=>{$('pcProfilePhone').value=formatRussianPhone($('pcProfilePhone').value);$('pcProfilePhone').setCustomValidity('')};
+  window.bindPerfumePhoneField?.($('pcProfilePhone'));
   $('pcConsentConfirm').onclick=()=>{const action=pcPendingConsent;let profile;
     if(action==='account_enable'&&crmInfo?.accountProfile){
       const phone=$('pcProfilePhone'),digits=phone.value.replace(/\D/g,'');
@@ -3226,12 +3226,8 @@ function formatRussianPhone(value){
   if(digits.length>8)formatted+='-'+digits.slice(8,10);
   return formatted;
 }
-$('ozonPhone').addEventListener('input',()=>{
-  const input=$('ozonPhone');
-  pcCheckoutPhoneEdited=true;
-  input.value=formatRussianPhone(input.value);
-  input.setCustomValidity('');
-});
+window.bindPerfumePhoneField?.($('ozonPhone'));
+$('ozonPhone').addEventListener('input',()=>{pcCheckoutPhoneEdited=true;$('ozonPhone').setCustomValidity('')});
 
 let checkoutPromo='',promoQuoteTotal=null,promoSeq=0,promoChecking=false,promoSubmitting=false;
 function promoEligible(){
