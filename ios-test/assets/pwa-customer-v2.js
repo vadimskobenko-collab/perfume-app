@@ -58,7 +58,7 @@ function applyInputMask(field,format,minCaret=0){
  for(const line of [
   'Для входа в '+(shop==='minina'?'Perfume by MININA':'GAGARIN')+' ваш номер передаётся в SMS.RU. Звонок подтверждает, что номер принадлежит вам. Магазин сохраняет сведения о проверке, дату и версию согласия.',
   'В профиле хранятся телефон, имя, фамилия, отчество при наличии и дата рождения. В заказе сохраняются состав, сумма, статус, способ получения, контактный телефон, адрес ПВЗ и комментарий, если вы их указали.',
-  'Кабинет можно связать с Telegram этого магазина только по вашему согласию и одноразовому коду. Второй магазин всегда отделён. Согласие на вход не включает рекламную рассылку.',
+  'При входе с подтверждённым номером в Telegram этого магазина используется тот же кабинет. Отдельная привязка не нужна. Второй магазин всегда отделён. Согласие на вход не включает рекламную рассылку.',
   'Выйти или удалить кабинет можно в профиле. Удаление разрывает связь с заказами. Данные оформленных заказов остаются в учёте магазина.',
   'Версия от 25 декабря 2026 г.'
  ]){
@@ -234,7 +234,7 @@ function applyInputMask(field,format,minCaret=0){
     try{sessionStorage.setItem(key,session);if(remember.checked)localStorage.setItem(key,session);else localStorage.removeItem(key)}catch{}
     const result=await request('pwa_pilot_identity_v1',{},true);
     if(g!==epoch)return;
-    setIdentity(result);status('Телефон подтверждён.');
+    setIdentity(result);if(ready())options.onVerified?.();status('Телефон подтверждён.');
     if(dialog.open){if(ready())finishReady();else drawProfile()}
    }else if(data.status==='expired'){forgetCall();show('pwaCustomerPhonePanel');status('Время проверки истекло. Начните заново.')}
    else if(data.status==='pending'){status('Ожидаем звонок.');schedule()}
@@ -252,7 +252,7 @@ function applyInputMask(field,format,minCaret=0){
   const profile={firstName:$('pwaCustomerFirst').value.trim(),lastName:$('pwaCustomerLast').value.trim(),patronymic:$('pwaCustomerMiddle').value.trim(),birthDate};
   if(!profile.firstName||!profile.lastName){status('Укажите имя и фамилию.');return}
   const g=epoch;lock(true);status('Сохраняем профиль…');
-  try{const result=await request('pwa_pilot_profile_v1',{profile},true);if(g!==epoch)return;setIdentity(result);status('Профиль сохранён.');if(dialog.open)finishReady()}
+  try{const result=await request('pwa_pilot_profile_v1',{profile},true);if(g!==epoch)return;setIdentity(result);if(ready())options.onVerified?.();status('Профиль сохранён.');if(dialog.open)finishReady()}
   catch(error){if(error.status===401){clearSession();show('pwaCustomerPhonePanel')}status(error.message)}
   finally{lock(false)}
  }
