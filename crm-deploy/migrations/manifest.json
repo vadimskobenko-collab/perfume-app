@@ -2,6 +2,7 @@
   "version": 1,
   "migrations": [
     "0001_pwa_customer.sql",
-    "0002_pwa_login_pilot.sql"
+    "0002_pwa_login_pilot.sql",
+    "0003_minina_first20.sql"
   ]
 }

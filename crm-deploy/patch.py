@@ -712,6 +712,12 @@ class Bad(Exception):
 ns=dict(Decimal=Decimal,Bad=Bad,PROMOS={'gagarin':('TEST',)},sale_flag=lambda p: p.get('sale',False))
 tree=ast.parse(src)
 funcs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('_quote_before_samples_v1','_quote_before_gift_v1','_quote_before_gift_v2','_quote_before_gift_v3','_quote_before_bloger_v1','quote')]
+# Existing price regression tests must exercise the unchanged pre-FIRST20 engine.
+if any(isinstance(n,ast.FunctionDef) and n.name=='_quote_before_first20_v1' for n in tree.body):
+    funcs=[n for n in funcs if n.name!='quote']
+    legacy=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_quote_before_first20_v1')
+    legacy.name='quote'
+    funcs.append(legacy)
 exec(compile(ast.Module(body=funcs,type_ignores=[]),'quote-test','exec'),ns)
 catalog={'a':{'name':'A','price_per_ml':150},'b':{'name':'B','price_per_ml':100},'c':{'name':'C','price_per_ml':200},'p':{'name':'P','price_per_ml':1000,'category':'Подарочная упаковка'}}
 def test(items,total,promo=None,flag=True,**kw):
@@ -788,4 +794,251 @@ print('Gift 3 ml quote tests passed',file=sys.stderr)
 print('Independent shop SALE tests passed',file=sys.stderr)
 print('Gift 5 ml quote tests passed',file=sys.stderr)
 print('Gift quote tests passed',file=sys.stderr)
+
+# FIRST20 secure Telegram checkout: no access from phone-only PWA or other shops.
+if 'def _quote_before_first20_v1(' not in src:
+    node=next(n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name=='quote')
+    old=ast.get_source_segment(src,node)
+    pricing=r'''
+from contextvars import ContextVar as _First20Context
+_first20_context_v1=_First20Context("minina_first20_v1",default=False)
+
+def _first20_price_v1(data,catalog,shop,check_amount=True):
+    from decimal import Decimal
+    if shop not in ("minina","by_minina"):
+        raise Bad(400,"FIRST20 действует только в MININA")
+    if any(data.get(k) is True for k in ("sampleGiftV1","sampleGiftV2")):
+        raise Bad(400,"Обновите приложение")
+    normal=dict(data)
+    normal.pop("promo",None)
+    gift=normal.pop("sampleGiftV3",False) is True
+    items=normal.get("items")
+    if not isinstance(items,list) or not items:
+        raise Bad(400,"Invalid items")
+    if gift:
+        if len(items)<2:raise Bad(400,"Invalid gift")
+        gift_item=items[-1]
+        if not isinstance(gift_item,dict) or set(gift_item)!={"id","qty"} or type(gift_item.get("qty")) is not int or gift_item["qty"]!=3 or type(gift_item.get("id")) not in (str,int):
+            raise Bad(400,"Invalid gift")
+        gp=catalog.get(str(gift_item["id"]))
+        if gp is None or (gp.get("category") or "").strip().casefold()=="подарочная упаковка":
+            raise Bad(400,"Invalid gift")
+        normal["items"]=items=items[:-1]
+    base,detail=_quote_before_first20_v1(normal,catalog,shop,False)
+    if base<Decimal(1500):
+        raise Bad(400,"FIRST20 действует при заказе от 1 500 ₽")
+    def packaging(p):
+        return (p.get("category") or "").strip().casefold()=="подарочная упаковка"
+    if normal.get("set") is True:
+        if any(sale_flag(catalog[str(i["id"])]) for i in items):
+            raise Bad(400,"FIRST20 не суммируется со скидкой SALE в наборе")
+        total=base*Decimal("0.8")
+        main=total
+    else:
+        volume=sum(i["qty"] for i in items if not packaging(catalog[str(i["id"])]))
+        def rate(p):
+            raw=Decimal(str(p["price_per_ml"]))
+            if packaging(p):return raw,raw
+            if sale_flag(p) or (volume>=100 and raw==150):return Decimal(100),Decimal(100)
+            return raw,(raw*Decimal("0.8")).quantize(Decimal("0.01"))
+        saving=Decimal(0)
+        main=Decimal(0)
+        samples=False
+        for i in items:
+            p=catalog[str(i["id"])]
+            regular,discounted=rate(p)
+            saving+=(regular-discounted)*i["qty"]
+            if not packaging(p):
+                if i["qty"]==3:samples=True
+                else:main+=discounted*i["qty"]
+        total=base-saving
+        if samples and main<1500:
+            raise Bad(400,"Пробники доступны при сумме ароматов от 1 500 ₽ после скидки")
+    if total>=base or total<=0:
+        raise Bad(400,"В корзине нет товаров, на которые действует FIRST20")
+    if gift:
+        if main<4500:
+            if check_amount:raise Bad(400,"Комплимент доступен от 4 500 ₽ после скидки")
+        else:detail+=f", {gp['name']}: 3 ml (комплимент, подарок, 0 ₽)"
+    if check_amount:
+        amount=data.get("amount")
+        if type(amount) not in (int,float) or not Decimal(str(amount)).is_finite() or Decimal(str(amount))!=total:
+            raise Bad(409,"Catalog price mismatch")
+    return total,detail+f"; FIRST20: скидка {base-total} ₽, к оплате {total} ₽"
+
+def quote(data,catalog,shop,check_amount=True):
+    if data.get("promo")!="FIRST20":
+        return _quote_before_first20_v1(data,catalog,shop,check_amount)
+    if not _first20_context_v1.get():
+        raise Bad(403,"FIRST20 доступен только подтверждённым участникам в Telegram")
+    return _first20_price_v1(data,catalog,shop,check_amount)
+'''
+    src=src.replace(old,old.replace('def quote(','def _quote_before_first20_v1(',1)+'\n'+pricing,1)
+if 'def _dispatch_before_first20_v1(' not in src:
+    node=next(n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name=='dispatch')
+    old=ast.get_source_segment(src,node)
+    helper=r'''
+def _first20_db_v1():
+    import psycopg2
+    return psycopg2.connect(dbname="perfume_crm",connect_timeout=3)
+
+def _first20_promo_allowed_v1():
+    # Keep the ordinary promo validation in place. Extend only the MININA entries.
+    mapping=globals().get("PROMOS")
+    if not isinstance(mapping,dict):return False
+    keys=[key for key in ("minina","by_minina") if key in mapping]
+    if not keys or any(not isinstance(mapping[k],(tuple,list,set,frozenset)) for k in keys):return False
+    for key in keys:
+        v=mapping[key]
+        if "FIRST20" not in v:
+            mapping[key]=type(v)(list(v)+["FIRST20"])
+    return True
+
+def _first20_ready_v1():
+    from contextlib import closing
+    try:
+        if not _first20_promo_allowed_v1():return False
+        with closing(_first20_db_v1()) as db,db,db.cursor() as c:
+            c.execute("SELECT telegram_id,order_id,request_hash,completed_at FROM crm.first20_claims_v1 LIMIT 0")
+            c.execute("SELECT has_table_privilege(current_user,'crm.first20_claims_v1','SELECT,INSERT,UPDATE,DELETE')")
+            return bool(c.fetchone()[0])
+    except Exception:return False
+
+def _first20_identity_v1(init):
+    import json
+    from urllib import request,error
+    if not isinstance(init,str) or not 1<=len(init)<=16000:
+        raise Bad(401,"Откройте магазин через Telegram")
+    class NoRedirect(request.HTTPRedirectHandler):
+        def redirect_request(self,*args,**kw):raise RuntimeError("Unexpected redirect")
+    req=request.Request("https://lsfvqgbcgykyyrdbgdtn.supabase.co/functions/v1/minina-first20",
+        data=json.dumps({"action":"check","shop":"minina","init":init}).encode(),
+        headers={"Content-Type":"application/json","Accept":"application/json"})
+    try:
+        with request.build_opener(NoRedirect()).open(req,timeout=12) as res:
+            raw=res.read(8193)
+            if len(raw)>8192:raise ValueError("Too long")
+            out=json.loads(raw)
+    except error.HTTPError as exc:
+        if exc.code in (401,403):raise Bad(exc.code,"FIRST20 доступен первым 100 новым подписчикам, получившим промокод в боте") from None
+        raise Bad(503,"Проверка подписки временно недоступна") from None
+    except Exception:raise Bad(503,"Проверка подписки временно недоступна") from None
+    user=out.get("telegramId")
+    if out.get("eligible") is not True or type(user) is not int or not 0<user<2**53:
+        raise Bad(403,"FIRST20 недоступен для этого аккаунта")
+    return user
+
+def _first20_history_v1(init,header,order_id=None):
+    out=_dispatch_before_first20_v1({"action":"history","shop":"minina","init":init},header)
+    if not isinstance(out,dict) or out.get("active") is not True or not isinstance(out.get("orders"),list):
+        raise Bad(403,"Подключите личный кабинет MININA, чтобы использовать FIRST20")
+    if any(not isinstance(o,dict) or str(o.get("id"))!=order_id for o in out["orders"]):
+        raise Bad(403,"FIRST20 действует только на первый заказ в MININA")
+
+def _first20_quote_v1(data,header):
+    from contextlib import closing
+    allowed={"shop","action","init","promo","items","set","method","box","bottle","sampleGiftV3"}
+    if set(data)-allowed:raise Bad(400,"Invalid quote")
+    user=_first20_identity_v1(data.get("init"))
+    with closing(_first20_db_v1()) as db,db,db.cursor() as c:
+        c.execute("SELECT 1 FROM crm.first20_claims_v1 WHERE telegram_id=%s",(user,))
+        if c.fetchone():raise Bad(403,"FIRST20 уже использован или заказ оформляется")
+    _first20_history_v1(data["init"],header)
+    total,_=_first20_price_v1(data,_shop_catalog_v1("minina"),"minina",False)
+    return dict(promo="FIRST20",amount=float(total))
+
+def _first20_order_v1(data,header):
+    from contextlib import closing
+    import hashlib,json,uuid
+    try:oid=str(uuid.UUID(data.get("id","")))
+    except (ValueError,TypeError,AttributeError):raise Bad(400,"Invalid order id") from None
+    if oid!=data.get("id"):raise Bad(400,"Invalid order id")
+    user=_first20_identity_v1(data.get("init"))
+    total,_=_first20_price_v1(data,_shop_catalog_v1("minina"),"minina",True)
+    clean={k:v for k,v in data.items() if k!="init"}
+    try:fingerprint=hashlib.sha256(json.dumps(clean,sort_keys=True,ensure_ascii=False,allow_nan=False,separators=(",",":")).encode()).hexdigest()
+    except (ValueError,TypeError):raise Bad(400,"Invalid order") from None
+    with closing(_first20_db_v1()) as db:
+        with db.cursor() as c:
+            c.execute("SELECT pg_try_advisory_lock(hashtextextended(%s,0))",("minina-first20:"+str(user),))
+            if not c.fetchone()[0]:raise Bad(409,"Заказ уже оформляется. Повторите попытку")
+            c.execute("SELECT order_id::text,request_hash FROM crm.first20_claims_v1 WHERE telegram_id=%s",(user,))
+            row=c.fetchone()
+            if row and tuple(row)!=(oid,fingerprint):
+                raise Bad(403,"FIRST20 уже использован или предыдущий заказ ожидает подтверждения")
+            _first20_history_v1(data["init"],header,oid if row else None)
+            if not row:
+                c.execute("INSERT INTO crm.first20_claims_v1(telegram_id,order_id,request_hash) VALUES(%s,%s,%s)",(user,oid,fingerprint))
+            db.commit()
+            # Reservation is durable before invoking the existing order transaction.
+            # Retrying the identical request is safe; a second UUID is not.
+            token=_first20_context_v1.set(True)
+            try:
+                result=_dispatch_before_first20_v1(data,header)
+            except Bad as exc:
+                # A definitive client error with no persisted order may be retried.
+                # Uncertain server errors retain the reservation and original UUID.
+                db.rollback()
+                if not row and 400<=getattr(exc,"status",0)<500:
+                    c.execute("DELETE FROM crm.first20_claims_v1 WHERE telegram_id=%s AND order_id=%s AND NOT EXISTS (SELECT 1 FROM crm.orders WHERE id=%s)",(user,oid,oid))
+                    db.commit()
+                raise
+            finally:_first20_context_v1.reset(token)
+            if not isinstance(result,dict) or str(result.get("id"))!=oid:
+                raise Bad(503,"Подтверждение заказа не получено; повторите ту же заявку")
+            c.execute("SELECT amount,payload->>'promo' FROM crm.orders WHERE id=%s AND shop='by_minina'",(oid,))
+            saved=c.fetchone()
+            if not saved or saved[0]!=total or saved[1]!="FIRST20":
+                raise Bad(503,"Не удалось подтвердить применение FIRST20 в CRM")
+            c.execute("UPDATE crm.first20_claims_v1 SET completed_at=coalesce(completed_at,now()) WHERE telegram_id=%s AND order_id=%s",(user,oid))
+            db.commit()
+            return result
+
+def dispatch(data,header):
+    action=data.get("action") if isinstance(data,dict) else None
+    if isinstance(data,dict) and data.get("promo")=="FIRST20":
+        if data.get("shop")!="minina" or action not in ("promo_quote","order"):
+            raise Bad(403,"FIRST20 доступен только в магазине MININA через Telegram")
+        if not _first20_ready_v1():raise Bad(503,"Акция FIRST20 пока не открыта")
+        if action=="promo_quote":return _first20_quote_v1(data,header)
+        return _first20_order_v1(data,header)
+    if action=="first20_stats_v1":
+        if data.get("shop")!="minina":raise Bad(403,"Unknown shop")
+        try:require_admin(header)
+        except AuthError:raise Bad(401,"Unauthorized") from None
+        from contextlib import closing
+        with closing(_first20_db_v1()) as db,db,db.cursor() as c:
+            c.execute("SELECT count(*),count(completed_at) FROM crm.first20_claims_v1")
+            reserved,completed=c.fetchone()
+        return dict(shop="minina",reserved=reserved,completed=completed)
+    result=_dispatch_before_first20_v1(data,header)
+    if action=="config" and isinstance(result,dict) and data.get("shop")=="minina":
+        result=dict(result,first20CheckoutV1=_first20_ready_v1())
+    return result
+'''
+    src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_first20_v1(',1)+'\n'+helper,1)
+
+# Execute discount tests using the real pre-FIRST20 price engine and sale flags.
+_first20_test_node=next(n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name=='_first20_price_v1')
+ns['_quote_before_first20_v1']=ns['quote']
+exec(compile(ast.Module(body=[_first20_test_node],type_ignores=[]),'first20-price-tests','exec'),ns)
+_f20=ns['_first20_price_v1']
+def _f20_data(items,amount,**kw):
+    d=dict(items=[dict(id=k,qty=q) for k,q in items],method='pickup',set=False,amount=amount,promo='FIRST20')
+    d.update(kw)
+    return d
+assert _f20(_f20_data([('a',10)],1200),catalog,'by_minina')[0]==1200
+assert _f20(_f20_data([('a',20)],2400),catalog,'by_minina')[0]==2400
+catalog['b']['_shop_sale']=True
+assert _f20(_f20_data([('a',10),('b',10)],2200),catalog,'minina')[0]==2200
+catalog['b']['_shop_sale']=False
+assert _f20(_f20_data([('a',10),('a',10),('b',10)],3920,set=True,box='Красный',bottle='Белый'),catalog,'by_minina')[0]==3920
+assert _f20(_f20_data([('a',40),('b',3)],4800,sampleGiftV3=True),catalog,'minina')[0]==4800
+for d,shop in [(_f20_data([('b',10)],800),'minina'),(_f20_data([('a',10)],1199),'minina'),(_f20_data([('a',10)],1200),'gagarin'),(_f20_data([('a',30),('b',3)],3600,sampleGiftV3=True),'minina'),(_f20_data([('a',100)],8000),'minina')]:
+    try:_f20(d,catalog,shop)
+    except Bad:pass
+    else:raise AssertionError('FIRST20 price or shop validation bypass')
+compile(src,'orders.py','exec')
+print('FIRST20 pricing tests passed',file=sys.stderr)
+
 sys.stdout.write(src) if sys.argv[2]=="/dev/stdout" else Path(sys.argv[2]).write_text(src)
