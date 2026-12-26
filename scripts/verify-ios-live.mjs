@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 const [owner,repo]=process.env.GITHUB_REPOSITORY.split('/');
 const origin='https://'+owner+'.github.io',base=origin+'/'+repo+'/ios-test/';
 const shop=repo==='perfume-app'?'gagarin':'minina',brand=shop==='gagarin'?'GAGARIN':'MININA';
-const paths=['index.html','assets/pwa-customer-v2.js','manifest.webmanifest','install.html','account.html'];
+const paths=['index.html','assets/pwa-customer-v2.js','manifest.webmanifest','install.html','account.html','assets/pwa-install.js'];
 let published=false,last='';
 for(let attempt=1;attempt<=10&&!published;attempt++){
  try{
@@ -18,7 +18,7 @@ for(let attempt=1;attempt<=10&&!published;attempt++){
 }
 assert.ok(published,last);
 const manifest=JSON.parse(await readFile('ios-test/manifest.webmanifest','utf8'));
-assert.equal(manifest.name,brand);assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'./');
+assert.equal(manifest.name,shop==='gagarin'?'Gagarin Perfume':'Perfume by MININA');assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'./');
 for(const icon of manifest.icons){const r=await fetch(new URL(icon.src,base),{signal:AbortSignal.timeout(12000)});assert.equal(r.status,200);assert.ok(r.headers.get('content-type')?.includes('image/png'));}
 const api='https://perfume-crm.duckdns.org/api';
 const pre=await fetch(api,{method:'OPTIONS',headers:{Origin:origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'},signal:AbortSignal.timeout(12000)});
