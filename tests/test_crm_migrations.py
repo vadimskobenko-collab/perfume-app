@@ -13,9 +13,10 @@ class RunnerTests(unittest.TestCase):
         folder=root/"crm-deploy"/"migrations"
         names=r.validate_manifest(json.loads((folder/"manifest.json").read_text()))
         entries=[item(n,(folder/n).read_text()) for n in names]
-        self.assertEqual(len(r.validate_payload(entries)),1)
+        self.assertEqual(len(r.validate_payload(entries)),len(entries))
         self.assertEqual(r.pending(entries,[]),entries)
-        self.assertEqual(r.pending(entries,[(entries[0]["name"],entries[0]["sha256"])]),[])
+        self.assertEqual(r.pending(entries,[(entries[0]["name"],entries[0]["sha256"])]),entries[1:])
+        self.assertEqual(r.pending(entries,[(e["name"],e["sha256"]) for e in entries]),[])
     def test_path_escape_and_order(self):
         for names in (["../x.sql"],["0002_a.sql"],["0001_a.sql","0001_a.sql"],["0002_a.sql","0001_b.sql"]):
             with self.assertRaises(ValueError):
