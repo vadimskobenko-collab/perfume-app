@@ -4,6 +4,7 @@
     "0001_pwa_customer.sql",
     "0002_pwa_login_pilot.sql",
     "0003_minina_first20.sql",
-    "0004_minina_first20_ios.sql"
+    "0004_minina_first20_ios.sql",
+    "0005_customer_sync.sql"
   ]
 }
