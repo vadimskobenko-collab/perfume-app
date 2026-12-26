@@ -274,7 +274,7 @@ function createPhoneLogin(options){
   if(!validProfile(profile)){status('Проверьте имя, фамилию и дату рождения.');return}
   lock(true);try{await finish(g,profile)}catch(e){if(live(g))fail(e,()=>finish(g,profile))}finally{if(live(g))lock(false)}
  };
- $('pcLoginNumber').oninput=e=>{let d=e.target.value.replace(/\D/g,'');if(d[0]==='8')d='7'+d.slice(1);if(d&&d[0]!=='7')d='7'+d;e.target.value='+'+(d||'7').slice(0,11)};
+ bindPhoneField($('pcLoginNumber'));
  $('pcLoginBirth').oninput=e=>{const d=e.target.value.replace(/\D/g,'').slice(0,8);e.target.value=[d.slice(0,2),d.slice(2,4),d.slice(4)].filter(Boolean).join('.')};
  $('pcLoginPoll').onclick=poll;
  $('pcLoginRetry').onclick=async()=>{if(busy||!retry)return;const fn=retry,g=epoch;lock(true);$('pcLoginRetry').hidden=true;try{await fn()}catch(e){if(live(g))fail(e,fn)}finally{if(live(g))lock(false)}};
@@ -290,6 +290,50 @@ function createPhoneLogin(options){
  return {open};
 }
 root.createPerfumePhoneLogin=createPhoneLogin;
+
+/* Editable Russian phone mask: formatting marks must never trap Backspace.
+   Keep the native caret/selection and support replacing or pasting the whole number. */
+function bindPhoneField(field,{optional=false}={}){
+ if(!field||field.dataset.phoneMaskV2)return;
+ field.dataset.phoneMaskV2='1';
+ const digits=v=>String(v||'').replace(/\D/g,'');
+ function local(v){
+  const raw=String(v||'').trim();let d=digits(raw);
+  if(/^\+\s*7/.test(raw))d=d.slice(1);
+  else if(d.length>=11&&/^[78]/.test(d)||/^[78]$/.test(d))d=d.slice(1);
+  if(d.length===11&&/^[78]/.test(d))d=d.slice(1);
+  return d.slice(0,10);
+ }
+ function format(d){return '+7'+(d?' ('+d.slice(0,3):'')+(d.length>=3?')':'')+(d.length>3?' '+d.slice(3,6):'')+(d.length>6?'-'+d.slice(6,8):'')+(d.length>8?'-'+d.slice(8,10):'')}
+ let previous=field.value,before=null,trunkUsed=false;
+ function remember(){previous=field.value;before=null}
+ field.addEventListener('focus',()=>{remember();trunkUsed=false});
+ field.addEventListener('beforeinput',e=>{before={value:field.value,start:field.selectionStart,end:field.selectionEnd,type:e.inputType}});
+ field.addEventListener('input',e=>{
+  if(e.isComposing)return;
+  const raw=field.value,pos=field.selectionStart??raw.length,old=before?.value??previous,type=e.inputType||before?.type||'';
+  const removedMark=type.startsWith('delete')&&digits(raw)===digits(old)&&raw.length<old.length&&(!before||before.start===before.end);
+  let d=local(raw),remaining=digits(raw.slice(pos)).length;
+  if(removedMark&&d.length){
+   const index=Math.max(0,d.length-Math.min(d.length,remaining));
+   if(type.includes('Backward')&&index>0)d=d.slice(0,index-1)+d.slice(index);
+   else if(type.includes('Forward')&&index<d.length){d=d.slice(0,index)+d.slice(index+1);remaining=Math.max(0,remaining-1)}
+  }else if(type==='insertText'&&!trunkUsed&&old==='+7'&&/^\+7[78]$/.test(raw)){
+   d='';trunkUsed=true;
+  }
+  if(!d&&type.startsWith('delete'))trunkUsed=false;
+  const formatted=optional&&!digits(raw)?'':format(d);
+  if(field.value!==formatted){
+   field.value=formatted;
+   let cursor=formatted.length,n=0;
+   while(cursor>2&&n<remaining){cursor--;if(/\d/.test(formatted[cursor]))n++}
+   try{field.setSelectionRange(cursor,cursor)}catch{}
+  }
+  field.setCustomValidity('');remember();
+ });
+ field.addEventListener('blur',()=>{if(field.value)field.value=format(local(field.value));remember()});
+}
+root.bindPerfumePhoneField=bindPhoneField;
 
 root.createPerfumeCustomerSync=create;
 
