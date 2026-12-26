@@ -89,8 +89,11 @@ class TestPatch(unittest.TestCase):
 
     def test_closed_pilot_enrollment_and_boundaries(self):
         from contextlib import contextmanager
+        class PilotError(Exception):
+            def __init__(self,status,message):
+                self.status,self.message=status,message
         class Store:
-            error_type=AuthError
+            error_type=PilotError
             phone=None
             def __init__(self):
                 self.dispatched=[]
@@ -105,6 +108,11 @@ class TestPatch(unittest.TestCase):
                     self.result=None
             def fetchone(self):
                 return self.result
+            def authenticate(self,c,shop,header):
+                if header not in ("Bearer allowed-"+shop,"Bearer other-"+shop):
+                    raise PilotError(401,"Unauthorized")
+                phone=self.phone if header=="Bearer allowed-"+shop else "79990000002"
+                return (("account",phone,{}),"session")
             def dispatch(self,data,header):
                 self.dispatched.append(data["action"])
                 return {"shop":data["shop"]}
@@ -127,6 +135,12 @@ class TestPatch(unittest.TestCase):
             self.assertEqual(dispatch(dict(start,shop=shop),""),{"shop":shop})
             blocked(dict(start,shop=shop,phone="+79990000002"),"",403)
             blocked({"action":"pwa_pilot_status_v1","shop":shop,"challenge":"x"*43},"",403)
-            for name in ("pwa_order_v1","pwa_pilot_order_v1","pwa_call_start_v1"):
+            for name in ("pwa_order_v1","pwa_call_start_v1"):
                 blocked(dict(start,shop=shop,action=name),"",403)
-        self.assertEqual(store.dispatched,["pwa_call_start_v1"]*2)
+            internal="by_minina" if shop=="minina" else "gagarin"
+            for name in ("order","history","cancel"):
+                request={"shop":shop,"action":"pwa_pilot_"+name+"_v1"}
+                blocked(request,"",401)
+                blocked(request,"Bearer other-"+internal,403)
+                self.assertEqual(dispatch(request,"Bearer allowed-"+internal),{"shop":shop})
+        self.assertEqual(store.dispatched,["pwa_call_start_v1","pwa_order_v1","pwa_history_v1","pwa_cancel_v1"]*2)
