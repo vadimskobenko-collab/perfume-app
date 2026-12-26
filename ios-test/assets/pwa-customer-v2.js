@@ -394,14 +394,7 @@ function applyInputMask(field,format,minCaret=0){
  $('pwaCustomerBirth').oninput=e=>applyInputMask(e.target,birthMask);
  const phoneField=$('pwaCustomerPhone');
  phoneField.value=phoneMask(phoneField.value);
- let lastPhone=phoneField.value,trunkConsumed=false;
- phoneField.oninput=e=>{
-  const raw=phoneField.value;
-  if(lastPhone==='+7'&&!trunkConsumed&&e.inputType==='insertText'&&/^\+7[78]$/.test(raw)){phoneField.value='+7';trunkConsumed=true;}
-  else{applyInputMask(phoneField,phoneMask,2);if(phoneField.value==='+7'&&e.inputType?.startsWith('delete'))trunkConsumed=false;}
-  lastPhone=phoneField.value;
- };
- phoneField.onblur=()=>{phoneField.value=phoneMask(phoneField.value)};
+ window.bindPerfumePhoneField?.(phoneField);
  dialog.addEventListener('close',()=>{clearTimeout(timer);afterReady=null;});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.open){if(challenge)poll();else{refreshHistory();if(ready()&&!busy&&!$('pwaCustomerAccountPanel').hidden)restore().catch(()=>{})}}});
  setInterval(()=>{if(!document.hidden)refreshHistory()},30000);
