@@ -4,13 +4,16 @@
   const byId=id=>document.getElementById(id);
   const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
   const installPage=document.body.dataset.pwaPage==='install';
-  const android=/Android/i.test(navigator.userAgent);
-  const ios=/iPad|iPhone|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  function detect(n){const ua=n.userAgent||"",platform=n.userAgentData?.platform||"",legacy=n.platform||"";if(/Android/i.test(ua)||/^Android$/i.test(platform))return "android";if(/iPhone|iPad|iPod/i.test(ua)||/^(iOS|iPadOS)$/i.test(platform)||/iPhone|iPad|iPod/i.test(legacy)||(legacy==="MacIntel"&&n.maxTouchPoints>1))return "ios";return "other";}
+  const platform=installPage&&document.documentElement.dataset.installPlatform||detect(navigator);
+  const android=platform==='android';
+  const ios=platform==='ios';
   if(standalone()&&installPage){location.replace(scope.href);return}
   const link=byId('pwaInstallLink'),button=byId('pwaNativeInstall'),chrome=byId('openChrome'),done=byId('installDone');
   if(installPage){
-    byId('pwaIOS').hidden=android;
-    byId('pwaAndroid').hidden=ios;
+    byId('pwaIOS').hidden=!ios;
+    byId('pwaAndroid').hidden=!android;
+    if(byId('pwaOther'))byId('pwaOther').hidden=ios||android;
     byId('openSafari').hidden=!ios;
     chrome.hidden=!android;
   }
