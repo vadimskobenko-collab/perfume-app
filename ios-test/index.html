@@ -817,6 +817,19 @@ html body input#guideFind[data-aroma-search]{padding-block:13px}
 html body input#scSearch[data-aroma-search]{padding-block:12px}
 html body input#giftSearch[data-aroma-search]{padding-block:8px}
 </style>
+<style id="attribute-search-v1">
+#filterDetails .attribute-search-wrap{position:relative;min-width:0}
+#filterDetails .filter-field select[hidden],.attribute-search-list[hidden]{display:none!important}
+#filterDetails .attribute-search-wrap input{caret-color:currentColor;padding-right:24px}
+.attribute-search-wrap:after{content:'⌕';position:absolute;right:9px;top:8px;line-height:20px;font-size:17px;color:var(--muted);pointer-events:none}
+.attribute-search-list{position:absolute;top:calc(100% + 4px);left:0;min-width:100%;width:max-content;max-width:min(260px,43vw);max-height:220px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;z-index:45;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 6px 20px #0002}
+.attribute-search-list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;min-height:44px;padding:8px 10px;overflow-wrap:anywhere;white-space:normal}
+.attribute-search-list button:last-child{border-bottom:0}
+.attribute-search-list button[aria-selected=true],.attribute-search-list button.is-active{background:var(--paper);font-weight:700}
+.attribute-search-empty{margin:0;padding:12px 10px;font-size:12px;color:var(--muted)}
+#noteSearch{box-sizing:border-box;width:100%;height:44px;flex:none;margin:0 0 8px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;caret-color:currentColor}
+#noteList .attribute-search-empty{padding:16px;text-align:center}
+</style>
 </head>
 <body class="v2-home">
 <div style="color:#fff7ed;background:#3c3028;font:600 12px/1.35 -apple-system,Arial,sans-serif;letter-spacing:.02em;text-align:center;padding:7px 8px">Тестовая версия · Заказы остаются на устройстве</div>
@@ -1012,6 +1025,7 @@ html body input#giftSearch[data-aroma-search]{padding-block:8px}
 <dialog id="noteDialog" aria-labelledby="noteTitle" aria-describedby="noteHelp">
   <div class="guideRow"><h2 id="noteTitle">Ноты аромата</h2><button type="button" id="noteClose" aria-label="Закрыть без изменений">×</button></div>
   <p id="noteHelp">Покажем ароматы хотя бы с одной из выбранных нот.</p>
+  <input id="noteSearch" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Поиск нот…" aria-label="Поиск нот">
   <div id="noteIndex" aria-label="Перейти к букве"></div>
   <div id="noteList"></div>
   <div class="guideRow" id="noteFooter"><button type="button" id="noteClear">Сбросить</button><button type="button" id="noteApply">Применить</button></div>
@@ -1872,12 +1886,78 @@ function packProductDescription(value,meta){
   return description+(description?'\n\n':'')+'<!--PERFUME_FILTER_META_V1:'+encodeURIComponent(JSON.stringify(normalized))+'-->';
 }
 
+
+const filterSearchAliases={"brand":[["Clive Christian","Клайв Кристиан","Клив Кристиан","Клайв Криштиан","Клив Криштиан","Клайв Крисчан"],["Christian Dior","Dior","Кристиан Диор","Диор"],["Maison Francis Kurkdjian","Мезон Франсис Куркджян","Франсис Куркджан","Куркджян","МФК","MFK"],["Parfums de Marly","Парфюмс де Марли","Парфам де Марли","Марли","PDM"],["Tom Ford","Том Форд"],["Creed","Крид"],["Chanel","Шанель"],["Guerlain","Герлен"],["Givenchy","Живанши"],["Yves Saint Laurent","YSL","Ив Сен Лоран","Ив Сен-Лоран"],["Louis Vuitton","Луи Виттон","Луи Вюиттон","Луи Вьюттон"],["Byredo","Байредо","Биредо"],["Ex Nihilo","Экс Нихило","Экс Нило","Экс Нийло"],["Kilian","By Kilian","Килиан"],["Amouage","Амуаж","Амуаж"],["Xerjoff","Ксерджофф","Ксерджоф","Зерджофф"],["Tiziana Terenzi","Тициана Теренци"],["Memo Paris","Memo","Мемо"],["Montale","Монталь"],["Mancera","Мансера","Манцера"],["Escentric Molecules","Эсцентрик Молекулс","Эксцентрик Молекулс","Молекула","Молекулы"],["Juliette Has A Gun","Джульетта с пистолетом","Джульет Хэз Э Ган"],["Le Labo","Ле Лабо"],["Diptyque","Диптик"],["Jo Malone","Джо Малон","Джо Мэлоун"],["Initio","Initio Parfums Privés","Инитио"],["Nishane","Нишане","Нишанэ"],["Roja","Roja Dove","Рожа Дав","Роджа Дав","Рожа","Роджа"],["Zielinski & Rozen","Зелински и Розен","Зелински Розен"],["Maison Crivelli","Мезон Кривелли","Мэзон Кривелли"],["Marc-Antoine Barrois","Марк Антуан Барруа","Марк Антуан Баруа"],["Bvlgari","Bulgari","Булгари"],["Hermès","Hermes","Эрмес","Эрме","Гермес"],["Lancôme","Lancome","Ланком"],["Jean Paul Gaultier","Жан Поль Готье"],["Dolce & Gabbana","Дольче Габбана","Дольче и Габбана"],["Giorgio Armani","Armani","Джорджио Армани","Армани"],["Versace","Версаче"],["Gucci","Гуччи"],["Prada","Прада"],["Burberry","Барберри","Берберри"],["Carolina Herrera","Каролина Эррера","Каролина Херрера"],["Paco Rabanne","Rabanne","Пако Рабан","Рабан"],["Narciso Rodriguez","Нарцисо Родригес"],["Attar Collection","Аттар Коллекшн","Аттар Коллекция"],["Essential Parfums","Эссеншиал Парфюмс","Эссеншл Парфюмс"],["Boadicea the Victorious","Боадицея","Боадисея"],["Penhaligon’s","Пенхалигонс","Пенхалигон"],["Frederic Malle","Фредерик Маль","Фредерик Малль"],["Maison Margiela","Мезон Маржела","Мейсон Маржела"],["Le Galion","Ле Гальон"],["Liquides Imaginaires","Ликид Имажинер","Ликвид Имажинер"],["Orto Parisi","Орто Паризи"],["Nasomatto","Назоматто","Насоматто"]],"family":[["floral","цветочные","цветочная","цветочный"],["woody","древесные","древесная","древесный"],["oriental","восточные","восточная","восточный","ориентальные"],["amber","амбровые","амбровая","амбровый"],["citrus","цитрусовые","цитрусовая","цитрусовый"],["chypre","шипровые","шипровая","шипровый"],["fougere","фужерные","фужерная","фужерный"],["gourmand","гурманские","гурманская","гурманский"],["fruity","фруктовые","фруктовая","фруктовый"],["aquatic","водные","водная","водный","акватические","морские"],["aromatic","ароматические","ароматическая","ароматический"],["spicy","пряные","пряная","пряный"],["leather","кожаные","кожаная","кожаный"],["musk","musky","мускусные","мускусная","мускусный"],["green","зелёные","зелёная","зелёный"],["fresh","свежие","свежая","свежий"],["powdery","пудровые","пудровая","пудровый"]],"note":[["rose","роза"],["vanilla","ваниль"],["jasmine","жасмин"],["bergamot","бергамот"],["musk","мускус"],["oud","agarwood","уд","агаровое дерево","удовое дерево"],["amber","амбра"],["ambergris","серая амбра"],["sandalwood","сандал","сандаловое дерево"],["cedar","cedarwood","кедр"],["patchouli","пачули"],["vetiver","ветивер"],["lavender","лаванда"],["iris","ирис"],["violet","фиалка"],["lily of the valley","ландыш"],["tuberose","тубероза"],["peony","пион"],["orange blossom","нероли","цветок апельсина","апельсиновый цвет","флердоранж"],["neroli","нероли"],["mandarin","мандарин"],["orange","апельсин"],["lemon","лимон"],["grapefruit","грейпфрут"],["lime","лайм"],["apple","яблоко"],["pear","груша"],["peach","персик"],["cherry","вишня"],["blackcurrant","black currant","черная смородина","смородина"],["raspberry","малина"],["strawberry","клубника"],["pineapple","ананас"],["mango","манго"],["coconut","кокос"],["cinnamon","корица"],["cardamom","кардамон"],["saffron","шафран"],["ginger","имбирь"],["pink pepper","розовый перец"],["black pepper","черный перец"],["pepper","перец"],["incense","frankincense","олибанум","ладан"],["leather","кожа"],["tobacco","табак"],["coffee","кофе"],["chocolate","шоколад"],["caramel","карамель"],["honey","мед"],["tonka bean","tonka beans","бобы тонка","тонка"],["ambroxan","амброксан"],["oakmoss","oak moss","дубовый мох","мох"],["mint","мята"],["tea","чай"],["fig","инжир"],["magnolia","магнолия"],["ylang ylang","иланг иланг"],["osmanthus","османтус"],["linden","липа","липовый цвет"]]};
+function filterSearchForms(value){
+ const norm=aromaSearchNorm(value), latin=aromaSearchLatin(value);
+ const phon=s=>s.replace(/ph/g,'f').replace(/ch(?=r)/g,'k').replace(/c(?=[eiy])/g,'s').replace(/c/g,'k').replace(/qu/g,'k').replace(/w/g,'v').replace(/ck/g,'k').replace(/(.)\1+/g,'$1');
+ return [...new Set([norm,latin,phon(latin)].filter(Boolean))];
+}
+function filterSearchRank(value,query,kind){
+ const q=filterSearchForms(query);
+ if(!q.length)return 0;
+ const source=aromaSearchNorm(value);
+ const related=(filterSearchAliases[kind]||[]).filter(group=>group.some(alias=>{
+   const a=aromaSearchNorm(alias);
+   return a&&(source===a||(kind!=='brand'&&(' '+source+' ').includes(' '+a+' ')));
+ })).flat();
+ const forms=[...new Set([value,...related].flatMap(filterSearchForms))];
+ let rank=Infinity;
+ for(const v of q)for(const h of forms){
+   if(h===v)rank=Math.min(rank,0);
+   else if(h.startsWith(v)||h.replace(/ /g,'').startsWith(v.replace(/ /g,'')))rank=Math.min(rank,1);
+   else if(v.split(' ').every(t=>h.split(' ').some(w=>w.startsWith(t))))rank=Math.min(rank,2);
+   else if(v.split(' ').every(t=>h.includes(t)))rank=Math.min(rank,3);
+ }
+ return rank;
+}
+function setupFilterSearch(id,kind){
+ const select=$(id);
+ if(select._filterSearch)return select._filterSearch;
+ const wrap=document.createElement('div'),input=document.createElement('input'),list=document.createElement('div');
+ wrap.className='attribute-search-wrap';
+ input.type='text';input.inputMode='search';input.autocomplete='off';input.spellcheck=false;input.setAttribute('enterkeyhint','search');input.id=id+'Search';
+ input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
+ list.id=id+'Suggestions';list.className='attribute-search-list';list.setAttribute('role','listbox');list.hidden=true;
+ input.setAttribute('aria-controls',list.id);list.setAttribute('aria-label',kind==='brand'?'Бренды':'Группы ароматов');
+ const label=select.parentElement.querySelector('label');if(label)label.htmlFor=input.id;
+ select.hidden=true;select.tabIndex=-1;select.setAttribute('aria-hidden','true');
+ select.after(wrap);wrap.append(input,list);
+ let items=[],active=-1;
+ function sync(){input.value=select.value||'';input.placeholder=select.options[0]?.textContent||'Поиск';}
+ function close(){list.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1;sync();}
+ function choose(value){select.value=value;close();input.blur();select.dispatchEvent(new Event('change',{bubbles:true}));}
+ function move(index){if(!items.length)return;active=(index+items.length)%items.length;const buttons=list.querySelectorAll('button');buttons.forEach((b,i)=>b.classList.toggle('is-active',i===active));const b=buttons[active];if(b){input.setAttribute('aria-activedescendant',b.id);b.scrollIntoView({block:'nearest'});}}
+ function draw(query){
+   const options=Array.from(select.options);
+   items=options.filter(o=>o.value).map(o=>({value:o.value,label:o.textContent,rank:filterSearchRank(o.textContent,query,kind)})).filter(o=>Number.isFinite(o.rank)).sort((a,b)=>a.rank-b.rank||a.label.localeCompare(b.label,'ru'));
+   if(!query.trim()&&options[0])items.unshift({value:'',label:options[0].textContent,rank:0});
+   list.replaceChildren();active=-1;input.removeAttribute('aria-activedescendant');
+   if(!items.length){const empty=document.createElement('p');empty.className='attribute-search-empty';empty.textContent='Ничего не найдено';list.append(empty);}
+   items.forEach((item,i)=>{const b=document.createElement('button');b.type='button';b.id=list.id+'-'+i;b.setAttribute('role','option');b.setAttribute('aria-selected',String(item.value===select.value));b.tabIndex=-1;b.textContent=item.label;b.addEventListener('pointerdown',e=>e.preventDefault());b.onclick=()=>choose(item.value);list.append(b);});
+   list.hidden=false;input.setAttribute('aria-expanded','true');list.scrollTop=0;
+ }
+ input.addEventListener('focus',()=>{input.select();draw('');});
+ input.addEventListener('click',()=>{if(list.hidden)draw('');});
+ input.addEventListener('input',()=>draw(input.value));
+ input.addEventListener('blur',close);
+ input.addEventListener('keydown',e=>{
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();if(list.hidden)draw(input.value);move(active<0?(e.key==='ArrowDown'?0:items.length-1):active+(e.key==='ArrowDown'?1:-1));}
+   else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(!list.hidden&&items.length)choose(items[active<0?0:active].value);else{close();input.blur();}}
+   else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();input.blur();}
+ });
+ $('filterDetails').addEventListener('toggle',()=>{if(!$('filterDetails').open)close();});
+ select.addEventListener('change',sync);
+ select._filterSearch={sync,close};
+ sync();return select._filterSearch;
+}
 function fillFilterSelect(id,values,placeholder){
   const select=$(id),current=select.value;
   select.replaceChildren();
   const first=document.createElement('option');first.value='';first.textContent=placeholder;select.append(first);
   values.forEach(value=>{const option=document.createElement('option');option.value=value;option.textContent=value;select.append(option)});
   if(values.includes(current))select.value=current;
+  if(id==='filterFamily'||id==='filterBrand')setupFilterSearch(id,id==='filterBrand'?'brand':'family').close();
 }
 const notePicker=(()=>{
   const dialog=$('noteDialog'),list=$('noteList'),index=$('noteIndex');
@@ -1908,10 +1988,13 @@ const notePicker=(()=>{
     $('filterNotes').disabled=!options.size;
     label();
   }
-  function open(){
-    pending=new Set(selected);
+  const search=$('noteSearch');
+  function draw(){
     list.replaceChildren();index.replaceChildren();
-    const sorted=[...options].sort((a,b)=>a[0].localeCompare(b[0],'ru'));
+    const query=search.value;
+    const sorted=[...options].filter(([,item])=>Number.isFinite(filterSearchRank(item.name,query,'note'))).sort((a,b)=>a[0].localeCompare(b[0],'ru'));
+    if(!sorted.length){const empty=document.createElement('p');empty.className='attribute-search-empty';empty.textContent='Ничего не найдено';list.append(empty);}
+    index.hidden=!!query.trim();
     let last='';
     for(const [k,item] of sorted){
       const letter=item.name[0];
@@ -1929,8 +2012,11 @@ const notePicker=(()=>{
       qty.textContent=item.count;qty.setAttribute('aria-label','Ароматов: '+item.count);
       row.append(box,item.name,qty);list.append(row);
     }
-    count();dialog.showModal();list.scrollTop=0;index.scrollLeft=0;
+    count();list.scrollTop=0;index.scrollLeft=0;
   }
+  function open(){pending=new Set(selected);search.value='';draw();dialog.showModal();}
+  search.addEventListener('input',draw);
+  search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();search.blur();}});
   $('filterNotes').onclick=open;
   $('noteClose').onclick=()=>dialog.close();
   $('noteClear').onclick=()=>{
@@ -1951,7 +2037,7 @@ function renderAttributeFilters(){
   notePicker.refresh();
 }
 function resetAttributeFilters(){
-  $('filterGender').value='';$('filterFamily').value='';$('filterBrand').value='';notePicker.reset();render();
+  $('filterGender').value='';$('filterFamily').value='';$('filterBrand').value='';$('filterFamily')._filterSearch?.close();$('filterBrand')._filterSearch?.close();notePicker.reset();render();
 }
 
 function haptic(kind){try{if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred(kind||'light')}catch(e){}}
