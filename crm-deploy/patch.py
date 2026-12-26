@@ -652,6 +652,33 @@ def dispatch(data,header):
 '''
     src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_pwa_pilot_v1(',1)+'\n'+pilot,1)
 
+
+# Extend the existing closed pilot to real, account-owned orders without enabling
+# public PWA endpoints. Apply to both clean deployments and already patched VPS.
+if '"pwa_pilot_order_v1":"pwa_order_v1"' not in src:
+    old='"pwa_pilot_logout_v1":"pwa_logout_v1","pwa_pilot_delete_v1":"pwa_delete_v1"}'
+    new='"pwa_pilot_logout_v1":"pwa_logout_v1","pwa_pilot_delete_v1":"pwa_delete_v1",\n            "pwa_pilot_order_v1":"pwa_order_v1","pwa_pilot_history_v1":"pwa_history_v1",\n            "pwa_pilot_cancel_v1":"pwa_cancel_v1"}'
+    assert src.count(old)==1,'Unknown pilot route table'
+    src=src.replace(old,new,1)
+if 'result["pwaPilotCheckoutV2"]=True' not in src:
+    old='result["pwaPilotPolicyVersion"]="pwa-phone-v1-20261225"'
+    assert src.count(old)==1,'Missing pilot config'
+    src=src.replace(old,old+'\n            result["pwaPilotCheckoutV2"]=True',1)
+
+# Existing server calculates the authoritative amount with quote(); allow the
+# established BLOGER zero-total promo, but never arbitrary zero-total orders.
+_pwa_module=next(n for n in ast.parse(src).body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="_pwa_customer_src_v1" for t in n.targets))
+_pwa_code=ast.literal_eval(_pwa_module.value)
+_pwa_old='not 0<amount<=10000000'
+_pwa_new='(not 0<=amount<=10000000 or (amount==0 and data.get("promo")!="BLOGER"))'
+if _pwa_old in _pwa_code:
+    assert _pwa_code.count(_pwa_old)==1
+    _pwa_code=_pwa_code.replace(_pwa_old,_pwa_new,1)
+    _pwa_assignment=ast.get_source_segment(src,_pwa_module)
+    src=src.replace(_pwa_assignment,'_pwa_customer_src_v1='+repr(_pwa_code),1)
+assert _pwa_new in _pwa_code
+compile(_pwa_code,'pwa_customer.py','exec')
+
 compile(src,'orders.py','exec')
 from decimal import Decimal
 class Bad(Exception):
