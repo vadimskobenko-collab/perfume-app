@@ -24,15 +24,16 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin='http://127.0.0.1:'+server.address().port;
 const publicConfig={...config,pwaCallV1:true,pwaAccountV1:true,pwaCheckoutV1:true,pwaPolicyVersion:'pwa-phone-v1-20261225',customerSyncV1:true,contacts:true,history:true,accountConsent:true,accountProfile:true,policyVersion:'fixture'};
 profile={firstName:'Тест',lastName:'Покупатель',patronymic:'',birthDate:'2000-02-29'};
-let linked=false,state={},code='c'.repeat(43);
+let linked=false,state={},code='c'.repeat(43),issued=0;
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
 const errors=[];
-async function setup(isTg){
+async function setup(isTg,incoming=null){
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
- await context.addInitScript(({isTg,shop})=>{
-  if(isTg){window.Telegram={WebApp:{initData:'fixture-signed',initDataUnsafe:{user:{id:123}},ready(){},expand(){},onEvent(){},offEvent(){},isVersionAtLeast(){return false},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}}}}}
+ await context.addInitScript(({isTg,shop,incoming})=>{
+  if(isTg){window.Telegram={WebApp:{initData:'fixture-signed'+(incoming?'&start_param=sync_'+incoming:''),initDataUnsafe:{user:{id:123}},ready(){},expand(){},onEvent(){},offEvent(){},isVersionAtLeast(){return false},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}}}}}
   else {try{localStorage.setItem('perfume-pwa-pilot-v1:'+shop,'s'.repeat(43))}catch{}}
- },{isTg,shop});
+  if(isTg&&incoming)localStorage.setItem(shop+'.catalog.favorites.v1',JSON.stringify(['one']));
+ },{isTg,shop,incoming});
  const page=await context.newPage();page.on('pageerror',e=>errors.push((isTg?'TG: ':'PWA: ')+e.message));page.on('dialog',d=>d.accept());
  await page.route('**/*',async route=>{
   const u=new URL(route.request().url());
@@ -51,10 +52,10 @@ async function setup(isTg){
    if(d.action==='pwa_history_v1')return send({orders:[]});
    if(d.action==='pwa_logout_v1')return send({ok:true});
    if(d.action.startsWith('customer_sync_')){
-    if(isTg)assert.equal(d.init,'fixture-signed');
+    if(isTg)assert.equal(d.init,'fixture-signed'+(incoming?'&start_param=sync_'+incoming:''));
     else assert.equal(route.request().headers().authorization,'Bearer '+'s'.repeat(43));
     if(d.action==='customer_sync_status_v1')return send({linked});
-    if(d.action==='customer_sync_issue_v1')return send({linked,code,expiresIn:600});
+    if(d.action==='customer_sync_issue_v1'){assert.equal(isTg,false);issued++;return send({linked,code,expiresIn:600})}
     if(d.action==='customer_sync_accept_v1'){assert.equal(d.code,code);linked=true;return send({linked:true})}
     if(d.action==='customer_sync_read_v1')return send({linked,state});
     if(d.action==='customer_sync_write_v1'){
@@ -76,18 +77,23 @@ try{
  const pwa=await setup(false);
  await pwa.locator('#v2Nav [data-v2-tab="profile"]').click();
  await pwa.locator('#pwaCustomerAccountPanel').waitFor({state:'visible'});
- await pwa.locator('#pwaSyncMount [data-sync-link]').click();
- await pwa.locator('#pwaSyncMount [data-sync-code]').waitFor({state:'visible'});
- assert.equal(await pwa.locator('#pwaSyncMount [data-sync-code]').inputValue(),code);
- const tg=await setup(true);
- await tg.locator('#v2Nav [data-v2-tab="catalog"]').click();await tg.locator('#catalog .card-title').waitFor();
- await tg.locator('#catalog .favorite-toggle').click();
- await tg.locator('#v2Nav [data-v2-tab="profile"]').click();
- await tg.locator('#tgSyncMount [data-sync-code]').waitFor({state:'visible'});
- await tg.locator('#tgSyncMount [data-sync-code]').fill(code);
+ const link=pwa.locator('#pwaSyncMount [data-sync-link]');
+ await link.waitFor({state:'visible'});
+ const target=new URL(await link.getAttribute('href'));
+ assert.equal(target.hostname,'t.me');
+ assert.equal(target.pathname,shop==='gagarin'?'/Gagarin_Parfum_bot':'/by_Minina_bot');
+ assert.equal(target.searchParams.get('startapp'),'sync_'+code);
+ assert.equal(issued,1);
+ assert.equal(await pwa.locator('#pwaSyncMount input').count(),0);
+ await link.evaluate(a=>a.addEventListener('click',e=>e.preventDefault(),{once:true}));
+ await link.click();
+ const tg=await setup(true,target.searchParams.get('startapp').slice(5));
+ await tg.locator('#tgSyncMount [data-sync-link]').waitFor({state:'visible'});
+ assert.equal(await tg.locator('#tgSyncMount input').count(),0);
+ assert.equal(linked,false);
  await tg.locator('#tgSyncMount [data-sync-link]').click();
  await wait(()=>state.favorites?.value?.includes('one'),'Telegram favorite imported');
- if(await pwa.locator('#pwaSyncMount [data-sync-refresh]').isVisible())await pwa.locator('#pwaSyncMount [data-sync-refresh]').click();
+ await pwa.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
  await pwa.locator('#pwaSyncMount [data-sync-unlink]').waitFor({state:'visible'});
  await pwa.locator('#pwaCustomerClose').click();
  await pwa.locator('#v2Nav [data-v2-tab="catalog"]').click();
@@ -108,6 +114,7 @@ try{
  await pwa.locator('#pwaCustomerClose').click();
  await pwa.locator('#v2Nav [data-v2-tab="catalog"]').click();
  await pwa.locator('#catalog .favorite-toggle[aria-pressed="false"]').waitFor({state:'visible'});
+ assert.equal(issued,1,'linked account must not request another challenge');
  assert.deepEqual(errors,[]);
  console.log(shop+': linked actual storefront UIs, synced favorite/cart/PVZ and isolated guest state (mock CRM)');
 }finally{await browser.close();await new Promise(r=>server.close(r))}
