@@ -674,9 +674,17 @@ _pwa_new='(not 0<=amount<=10000000 or (amount==0 and data.get("promo")!="BLOGER"
 if _pwa_old in _pwa_code:
     assert _pwa_code.count(_pwa_old)==1
     _pwa_code=_pwa_code.replace(_pwa_old,_pwa_new,1)
-    _pwa_assignment=ast.get_source_segment(src,_pwa_module)
-    src=src.replace(_pwa_assignment,'_pwa_customer_src_v1='+repr(_pwa_code),1)
 assert _pwa_new in _pwa_code
+# Expose an opaque account identifier (not a phone-derived key) for scoped
+# device preferences; never use the identifier itself as authentication.
+_pwa_identity_old='return {"shop":external,"verifiedPhone":"+"+phone,"profile":profile}'
+_pwa_identity_new='return {"shop":external,"verifiedPhone":"+"+phone,"profile":profile,"accountId":aid}'
+if _pwa_identity_old in _pwa_code:
+    assert _pwa_code.count(_pwa_identity_old)==2
+    _pwa_code=_pwa_code.replace(_pwa_identity_old,_pwa_identity_new)
+assert _pwa_code.count(_pwa_identity_new)==2
+_pwa_assignment=ast.get_source_segment(src,_pwa_module)
+src=src.replace(_pwa_assignment,'_pwa_customer_src_v1='+repr(_pwa_code),1)
 compile(_pwa_code,'pwa_customer.py','exec')
 
 compile(src,'orders.py','exec')
