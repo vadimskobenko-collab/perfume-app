@@ -59,6 +59,14 @@ try{
  await page.locator('#v2Nav [data-v2-tab="profile"]').click();await page.locator('#pwaCustomerStart').waitFor({state:'visible'});
  const field=page.locator('#pwaCustomerPhone');await field.focus();await field.press('End');await page.keyboard.type('89991234567');
  assert.equal(await field.inputValue(),'+7 (999) 123-45-67');
+ // Backspace at a formatting mark and whole-number replacement.
+ await field.fill('+7 (179)');await field.press('End');await field.press('Backspace');
+ assert.equal((await field.inputValue()).replace(/\D/g,''),'717');
+ await field.press('Backspace');assert.equal((await field.inputValue()).replace(/\D/g,''),'71');
+ await field.fill('89991234567');assert.equal(await field.inputValue(),'+7 (999) 123-45-67');
+ await field.evaluate(e=>e.setSelectionRange(5,6));await field.press('Backspace');
+ assert.equal((await field.inputValue()).replace(/\D/g,'').length,10);
+ await field.fill('+79991234567');assert.equal(await field.inputValue(),'+7 (999) 123-45-67');
  await page.locator('#pwaCustomerAccept').check();await page.locator('#pwaCustomerRemember').check();await page.locator('#pwaCustomerStart').click();
  await page.locator('#pwaCustomerProfilePanel').waitFor({state:'visible',timeout:15000});
  await page.locator('#pwaCustomerFirst').fill('Тест');await page.locator('#pwaCustomerLast').fill('Покупатель');
