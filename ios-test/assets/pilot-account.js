@@ -6,6 +6,38 @@
  const key='perfume-pwa-pilot-v1:'+shop;
  let config=null,session=null,identity=null,challenge=null,expires=0,nextPoll=0,timer=0,busy=false,epoch=0,restoreTask=null;
  try{const t=sessionStorage.getItem(key);if(/^[A-Za-z0-9_-]{43}$/.test(t||''))session=t}catch{}
+function birthMask(raw){
+ const d=String(raw).replace(/\D/g,'').slice(0,8);
+ return [d.slice(0,2),d.slice(2,4),d.slice(4)].filter(Boolean).join('.');
+}
+function phoneMask(raw){
+ let d=String(raw).replace(/\D/g,'');
+ const prefixed=/^\s*\+\s*7/.test(raw);
+ if(prefixed){d=d.slice(1);if(d.length===11&&/^[78]/.test(d))d=d.slice(1);}
+ else if(d.length===11&&/^[78]/.test(d))d=d.slice(1);
+ else if(d==='7'||d==='8')d='';
+ d=d.slice(0,11);
+ // Keep one extra digit while typing a trunk prefix after the fixed +7.
+ if(d.length===11&&/^[78]/.test(d))d=d.slice(1);
+ d=d.slice(0,10);
+ return '+7'+(d?' ('+d.slice(0,3):'')+(d.length>3?') '+d.slice(3,6):'')+(d.length>6?'-'+d.slice(6,8):'')+(d.length>8?'-'+d.slice(8):'');
+}
+function validBirth(digits){
+ if(!/^\d{8}$/.test(digits))return false;
+ const day=Number(digits.slice(0,2)),month=Number(digits.slice(2,4)),year=Number(digits.slice(4));
+ if(year<1900||month<1||month>12||day<1||day>31)return false;
+ const date=new Date(Date.UTC(year,month-1,day));
+ return date.getUTCFullYear()===year&&date.getUTCMonth()===month-1&&date.getUTCDate()===day&&date<=new Date();
+}
+function applyInputMask(field,format,minCaret=0){
+ const raw=field.value,pos=field.selectionStart??raw.length,atEnd=pos===raw.length;
+ const remaining=raw.slice(pos).replace(/\D/g,'').length,formatted=format(raw);
+ if(raw===formatted)return;
+ field.value=formatted;
+ let cursor=formatted.length;
+ if(!atEnd&&remaining){let n=0;while(cursor>minCaret&&n<remaining){cursor--;if(/\d/.test(formatted[cursor]))n++;}}
+ try{field.setSelectionRange(Math.max(minCaret,cursor),Math.max(minCaret,cursor))}catch{}
+}
  const policyVersion='pwa-phone-v1-20261225';
  const policyURL=new URL('/policy/'+(shop==='minina'?'by_minina':'gagarin'),base).href;
  const enabled=()=>config?.shop===shop&&config.policy===policyURL&&config.pwaPilotPolicyVersion===policyVersion&&
@@ -54,7 +86,8 @@
  function clearSession(){
   epoch++;session=null;identity=null;forgetCall();lock(false);
   $('pwaCustomerAccept').checked=false;notice.open=false;
-  for(const name of ['Phone','First','Last','Middle','Birth'])$('pwaCustomer'+name).value='';
+  for(const name of ['First','Last','Middle','Birth'])$('pwaCustomer'+name).value='';
+  $('pwaCustomerPhone').value='+7';
   for(const name of ['VerifiedPhone','AccountName','AccountPhone'])$('pwaCustomer'+name).textContent='';
   try{sessionStorage.removeItem(key)}catch{}
  }
@@ -97,15 +130,18 @@
   if(enabled()){restore();if(dialog.open&&!busy){$('pwaCustomerStart').disabled=false;if(!challenge&&!identity)status('Введите номер телефона.');}}
  }
  function drawProfile(){
-  $('pwaCustomerVerifiedPhone').textContent=identity?.verifiedPhone||'';
+  $('pwaCustomerVerifiedPhone').textContent=phoneMask(identity?.verifiedPhone||'');
   const p=identity?.profile||{};
   $('pwaCustomerFirst').value=p.firstName||'';$('pwaCustomerLast').value=p.lastName||'';$('pwaCustomerMiddle').value=p.patronymic||'';
-  $('pwaCustomerBirth').value=p.birthDate?p.birthDate.split('-').reverse().join(''):'';
+  $('pwaCustomerBirth').value=p.birthDate?p.birthDate.split('-').reverse().join('.'):'';
+  $('pwaCustomerProfileBack').hidden=!identity?.profile;
   show('pwaCustomerProfilePanel');
  }
  function drawAccount(){
-  $('pwaCustomerAccountName').textContent=identity?.profile?.firstName||'Личный кабинет';
-  $('pwaCustomerAccountPhone').textContent=identity?.verifiedPhone||'';
+  const p=identity?.profile||{};
+  $('pwaCustomerAccountName').textContent=[p.firstName,p.lastName].filter(Boolean).join(' ')||'Личный кабинет';
+  $('pwaCustomerAvatar').textContent=(p.firstName||'П').slice(0,1).toLocaleUpperCase('ru');
+  $('pwaCustomerAccountPhone').textContent=phoneMask(identity?.verifiedPhone||'');
   show('pwaCustomerAccountPanel');
  }
  function finishReady(){
@@ -136,9 +172,9 @@
  }
  async function start(){
   if(busy||!enabled())return;
-  const phone=$('pwaCustomerPhone').value.trim();
+  const phone='+'+$('pwaCustomerPhone').value.replace(/\D/g,'');
   if(!$('pwaCustomerAccept').checked){status('Подтвердите согласие на обработку данных.');return}
-  if(!/^[+0-9 ()-]{10,22}$/.test(phone)||!/^[78][0-9]{10}$/.test(phone.replace(/\D/g,''))){status('Введите номер телефона +7 и 10 цифр.');return}
+  if(!/^\+7\d{10}$/.test(phone)){status('Введите номер телефона +7 и 10 цифр.');return}
   const g=++epoch;
   forgetCall();lock(true);status('Получаем номер для звонка…');
   try{
@@ -181,7 +217,7 @@
  async function saveProfile(){
   if(busy||!session)return;
   const digits=$('pwaCustomerBirth').value.replace(/\D/g,'');
-  if(digits.length!==8){status('Введите дату рождения в формате ДДММГГГГ.');return}
+  if(!validBirth(digits)){status('Введите корректную дату рождения в формате ДД.ММ.ГГГГ.');return}
   const birthDate=digits.slice(4)+'-'+digits.slice(2,4)+'-'+digits.slice(0,2);
   const profile={firstName:$('pwaCustomerFirst').value.trim(),lastName:$('pwaCustomerLast').value.trim(),patronymic:$('pwaCustomerMiddle').value.trim(),birthDate};
   if(!profile.firstName||!profile.lastName){status('Укажите имя и фамилию.');return}
@@ -202,9 +238,14 @@
  $('pwaCustomerStart').onclick=start;$('pwaCustomerPoll').onclick=poll;
  $('pwaCustomerProfileForm').onsubmit=e=>{e.preventDefault();saveProfile()};
  $('pwaCustomerEdit').onclick=drawProfile;
+ $('pwaCustomerProfileBack').onclick=()=>{if(ready()){status('');drawAccount();}};
  $('pwaCustomerLogout').onclick=()=>logout(false);$('pwaCustomerDelete').onclick=()=>logout(true);
 
- $('pwaCustomerBirth').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,8)};
+ $('pwaCustomerBirth').oninput=e=>applyInputMask(e.target,birthMask);
+ const phoneField=$('pwaCustomerPhone');
+ phoneField.value=phoneMask(phoneField.value);
+ phoneField.oninput=e=>applyInputMask(e.target,phoneMask,2);
+ phoneField.onblur=()=>{phoneField.value=phoneMask(phoneField.value)};
  dialog.addEventListener('close',()=>{clearTimeout(timer);location.replace('./')});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.open&&challenge)poll()});
  dialog.showModal();
