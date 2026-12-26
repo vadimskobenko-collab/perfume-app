@@ -47,9 +47,9 @@ function initial(kind,local,remote){
   slots:remote.slots.map((p,i)=>p||local.slots[i]),choices:{...local.choices,...remote.choices},gift:remote.gift||local.gift||null};
 }
 function create(options){
- let owner=null,active=false,applying=false,guest=null,base={},pending={},running=null,writing=false,timer=null,generation=0,linked=false,notice='',importUntil=0,view=null;
+ let owner=null,active=false,applying=false,guest=null,base={},pending={},running=null,writing=false,timer=null,generation=0,linked=false,notice='',importUntil=0,view=null,viewChannel=null;
  const scope=()=>options.scope()||null;
- function show(){if(!view)return;view.hidden=!options.available();view.querySelector('[data-sync-status]').textContent=notice||(linked?'Telegram и приложение связаны':'Свяжите кабинеты для синхронизации покупок.');view.querySelector('[data-sync-link]').hidden=linked;view.querySelector('[data-sync-unlink]').hidden=!linked;view.querySelector('[data-sync-refresh]').hidden=linked;}
+ function show(){if(!view)return;view.hidden=!options.available();view.querySelector('[data-sync-status]').textContent=notice||(linked?'Telegram и приложение связаны':'Свяжите кабинеты для синхронизации покупок.');view.querySelector('[data-sync-link]').hidden=linked;view.querySelector('[data-sync-unlink]').hidden=!linked;view.querySelector('[data-sync-refresh]').hidden=linked;const code=view.querySelector('[data-sync-code]');code.hidden=linked||(viewChannel==='pwa'&&!code.value);view.querySelector('[data-sync-copy]').hidden=linked||viewChannel==='tg'||!code.value;}
  function apply(k,v){applying=true;try{options.apply(k,clone(v));}finally{applying=false}}
  function reset(){
   generation++;clearTimeout(timer);timer=null;
@@ -68,7 +68,7 @@ function create(options){
   pending[k]=v;schedule();
  }
  async function flush(){
-  if(writing||!active||!check())return;
+  if(writing||running||!active||!check()||!options.canRefresh())return;
   writing=true;const g=generation;
   try{
    for(const k of kinds){
@@ -110,7 +110,7 @@ function create(options){
     if(!st.linked){if(active)reset();linked=false;notice='';show();return}
     linked=true;
     const data=await request('customer_sync_read_v1');
-    if(g!==generation||scope()!==owner||!data.linked)return;
+    if(g!==generation||scope()!==owner||!data.linked||!options.canRefresh())return;
     if(!active){
      guest=Object.fromEntries(kinds.map(k=>[k,clone(options.snapshot(k))]));
      let approved=importUntil>Date.now();
@@ -134,12 +134,13 @@ function create(options){
     }
     notice='';show();if(Object.keys(pending).length)schedule();
    }catch(e){if(g===generation){notice=e.message||'Синхронизация временно недоступна';show()}}
-  })().finally(()=>{running=null});
+  })().finally(()=>{running=null;if(active&&Object.keys(pending).length)schedule()});
   return running;
  }
  function mount(parent,channel){
   if(!parent)return;
   if(!view){
+   viewChannel=channel;
    view=document.createElement('section');view.className='customer-sync-card';
    const label=document.createElement('strong');label.textContent='Синхронизация приложений';
    const st=document.createElement('p');st.dataset.syncStatus='';st.setAttribute('role','status');
