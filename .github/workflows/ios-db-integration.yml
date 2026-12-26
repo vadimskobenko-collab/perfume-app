@@ -1,0 +1,38 @@
+name: iOS CRM database integration
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'crm-deploy/patch.py'
+      - 'crm-deploy/migrations/**'
+      - 'tests/test_pwa_postgres_integration.py'
+      - '.github/workflows/ios-db-integration.yml'
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: pwa_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pwa_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PWA_FIXTURE_DB: pwa_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: |
+          python3 -m venv .pwa-venv
+          .pwa-venv/bin/pip install psycopg2-binary
+          .pwa-venv/bin/python tests/test_pwa_postgres_integration.py
