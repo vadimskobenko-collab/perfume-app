@@ -83,11 +83,11 @@ try{
  await tg.locator('#v2Nav [data-v2-tab="catalog"]').click();await tg.locator('#catalog .card-title').waitFor();
  await tg.locator('#catalog .favorite-toggle').click();
  await tg.locator('#v2Nav [data-v2-tab="profile"]').click();
- await tg.locator('#pcAccountFooterBody [data-sync-code]').waitFor({state:'visible'});
- await tg.locator('#pcAccountFooterBody [data-sync-code]').fill(code);
- await tg.locator('#pcAccountFooterBody [data-sync-link]').click();
+ await tg.locator('#tgSyncMount [data-sync-code]').waitFor({state:'visible'});
+ await tg.locator('#tgSyncMount [data-sync-code]').fill(code);
+ await tg.locator('#tgSyncMount [data-sync-link]').click();
  await wait(()=>state.favorites?.value?.includes('one'),'Telegram favorite imported');
- await pwa.locator('#pwaSyncMount [data-sync-refresh]').click();
+ if(await pwa.locator('#pwaSyncMount [data-sync-refresh]').isVisible())await pwa.locator('#pwaSyncMount [data-sync-refresh]').click();
  await pwa.locator('#pwaSyncMount [data-sync-unlink]').waitFor({state:'visible'});
  await pwa.locator('#pwaCustomerClose').click();
  await pwa.locator('#v2Nav [data-v2-tab="catalog"]').click();

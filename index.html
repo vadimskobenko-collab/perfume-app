@@ -879,6 +879,7 @@ body:not(.v2-home) #iosInstallEntry{display:none!important}
       <button type="button" class="pc-service-row" id="pcEditProfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a7.5 7.5 0 0 1 15 0V20"/></svg><span class="pc-service-copy"><strong>Личные данные</strong><small>Имя и контактный телефон</small></span><span class="pc-service-chevron" aria-hidden="true">›</span></button>
       <div id="pcNewsInvite" hidden><button type="button" class="pc-service-row" id="pcNewsInviteButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg><span class="pc-service-copy"><strong>Новости магазина</strong><small id="pcNewsDescription">Новинки и акции</small></span><span class="pc-service-status" id="pcNewsAction">Включить</span></button><p class="pc-small" id="pcNewsInviteStatus" role="status" hidden></p></div>
     </section>
+    <div id="tgSyncMount" hidden></div>
     <p class="pc-foot" id="pcStorageNote">Избранное и история сохраняются на этом устройстве.</p>
   </div>
 </dialog>
@@ -1316,6 +1317,7 @@ function pcDrawAccount(){
     $('pcDialog').close();
     if(!gate.open)gate.showModal();
   }
+  $('tgSyncMount').hidden=!(available&&pcAccountActive&&crmInfo?.customerSyncV1);
   if(!available)return;
   const makeAction=(label,action,secondary=false)=>{
     const button=pcButton(label,()=>pcAskAccount(action),secondary);
@@ -1326,7 +1328,7 @@ function pcDrawAccount(){
   if(crmInfo.subscriptionConsent)body.append(makeAction(pcSubscribed?'Отписаться от новостей':'Подписаться на новости магазина',pcSubscribed?'unsubscribe':'subscribe',true));
   const policy=pcMake('a','pc-small','Условия обработки данных');policy.href=crmInfo.policy;policy.target='_blank';policy.rel='noopener noreferrer';body.append(policy);
   if(pcAccountMessage)body.append(pcMake('p','pc-small',pcAccountMessage));
-  if(pcAccountActive&&crmInfo.customerSyncV1)customerSync?.mount(body,'tg');
+  if(pcAccountActive&&crmInfo.customerSyncV1)customerSync?.mount($('tgSyncMount'),'tg');
   if(gate.open&&pcAccountActive&&!pcAccountBusy&&!$('pcConsentDialog').open){
     pcShowConnectedCabinet();
     if(pcTab==='orders')pcRefreshHistory();
