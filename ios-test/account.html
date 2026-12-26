@@ -5,13 +5,42 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./assets/pwa-icon-180.png?v=2">
 <title>GAGARIN · Личный кабинет</title><link rel="stylesheet" href="./assets/pwa-customer-v1.css">
-<style>body{margin:0;background:#f6f4f0;font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}input{caret-color:currentColor}</style>
-<script defer src="./assets/pilot-account.js"></script></head><body data-shop="gagarin">
-<dialog id="pwaCustomerDialog" aria-labelledby="pwaCustomerTitle"><header class="pwa-account-head"><h2 id="pwaCustomerTitle">GAGARIN · Личный кабинет</h2><button type="button" class="pwa-close" id="pwaCustomerClose" aria-label="Закрыть">×</button></header><div class="pwa-account-body">
+<style>
+body{margin:0;background:#f6f4f0;font:16px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif;--paper:#f6f4f0;--card:#fff;--line:#e6e0d8;--ink:#211e1a;--muted:#756f68;--accent:#8c6b37}
+body[data-shop="minina"]{--accent:#80563f}
+input{caret-color:currentColor}
+#pwaCustomerDialog{position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100dvh;max-height:none;box-sizing:border-box;border:0;border-radius:0;background:var(--paper);box-shadow:none;padding:0;overflow:auto;overscroll-behavior:contain}
+#pwaCustomerDialog::backdrop{background:var(--paper)}
+.pwa-account-head{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;justify-content:flex-start;background:var(--card);gap:10px}
+.pwa-account-head h2{flex:1;font-size:17px;font-weight:650;text-align:center;padding-right:44px}
+.pwa-close{order:-1;display:grid;place-items:center;min-height:44px;min-width:44px;font-size:23px;border:0;border-radius:10px;color:var(--ink)}
+.pwa-account-body{max-width:560px;margin:0 auto;padding:24px 16px calc(24px + env(safe-area-inset-bottom))}
+#pwaCustomerPhonePanel,#pwaCustomerCallPanel,#pwaCustomerProfilePanel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.pilot-profile-card,.pilot-menu,.pilot-info{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.pilot-profile-card{display:flex;align-items:center;gap:14px}
+.pilot-avatar{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--paper);color:var(--accent);flex:none;font-size:23px;font-weight:650}
+.pilot-profile-card h3{margin:0 0 3px;font-size:21px;overflow-wrap:anywhere}
+.pilot-profile-card p{margin:0;overflow-wrap:anywhere}
+.pilot-verified{font-size:12px;color:var(--accent);margin-top:5px!important}
+.pilot-menu h4,.pilot-info h4{font-size:14px;margin:0 0 8px}
+.pilot-info p{margin:0;font-size:13px;color:var(--muted)}
+.pilot-menu button.pwa-secondary{text-align:left;margin:0;border:0;padding:12px 0;background:none;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.pilot-menu button+button{border-top:1px solid var(--line)}
+.pilot-menu .pilot-chevron{font-size:20px;color:var(--muted);font-weight:400}
+.pilot-menu .pwa-delete{text-align:left;margin:0;padding:12px 0;font-size:13px;border-top:1px solid var(--line);border-radius:0}
+#pwaCustomerProfileBack{margin-top:4px}
+</style>
+<script defer src="./assets/pilot-account.js?v=3"></script></head><body data-shop="gagarin">
+<dialog id="pwaCustomerDialog" aria-labelledby="pwaCustomerTitle"><header class="pwa-account-head"><h2 id="pwaCustomerTitle">GAGARIN · Личный кабинет</h2><button type="button" class="pwa-close" id="pwaCustomerClose" aria-label="Вернуться в магазин">‹</button></header><div class="pwa-account-body">
 <p id="pwaCustomerStatus" class="pwa-status" role="status" aria-live="polite"></p>
-<section id="pwaCustomerPhonePanel"><h3>Вход по телефону</h3><p class="pwa-sub">Введите номер. Мы покажем, куда позвонить для подтверждения. Код вводить не нужно.</p><label>Номер телефона<input id="pwaCustomerPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 (999) 123-45-67" maxlength="22"></label><label class="pwa-consent"><input id="pwaCustomerAccept" type="checkbox"><span>Согласен на обработку номера, профиля и данных заказов. Для подтверждения номера используется SMS.RU. <a id="pwaCustomerPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a></span></label><button class="pwa-primary" type="button" id="pwaCustomerStart">Получить номер для звонка</button></section>
+<section id="pwaCustomerPhonePanel"><h3>Вход по телефону</h3><p class="pwa-sub">Введите номер. Мы покажем, куда позвонить для подтверждения. Код вводить не нужно.</p><label>Номер телефона<input id="pwaCustomerPhone" type="tel" inputmode="tel" autocomplete="tel" value="+7" placeholder="+7 (999) 123-45-67" maxlength="22"></label><label class="pwa-consent"><input id="pwaCustomerAccept" type="checkbox"><span>Согласен на обработку номера, профиля и данных заказов. Для подтверждения номера используется SMS.RU. <a id="pwaCustomerPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a></span></label><button class="pwa-primary" type="button" id="pwaCustomerStart">Получить номер для звонка</button></section>
 <section id="pwaCustomerCallPanel" hidden><h3>Подтвердите номер</h3><p class="pwa-sub">Позвоните со своего телефона и вернитесь в приложение.</p><a id="pwaCustomerDial" class="pwa-primary"></a><a id="pwaCustomerBackup" class="pwa-secondary" hidden></a><button type="button" class="pwa-secondary" id="pwaCustomerPoll">Проверить звонок</button></section>
-<section id="pwaCustomerProfilePanel" hidden><h3>Ваши данные</h3><p class="pwa-sub" id="pwaCustomerVerifiedPhone"></p><form id="pwaCustomerProfileForm"><label>Имя *<input id="pwaCustomerFirst" autocomplete="given-name" maxlength="100" required></label><label>Фамилия *<input id="pwaCustomerLast" autocomplete="family-name" maxlength="100" required></label><label>Отчество<input id="pwaCustomerMiddle" autocomplete="additional-name" maxlength="100"></label><label>Дата рождения *<input id="pwaCustomerBirth" type="text" inputmode="numeric" autocomplete="bday" maxlength="8" placeholder="ДДММГГГГ" required></label><button type="submit" class="pwa-primary" id="pwaCustomerProfileSave">Сохранить</button></form></section>
-<section id="pwaCustomerAccountPanel" hidden><h3 id="pwaCustomerAccountName"></h3><p id="pwaCustomerAccountPhone" class="pwa-sub"></p><div class="pwa-account-actions"><button type="button" class="pwa-secondary" id="pwaCustomerEdit">Личные данные</button></div><button type="button" class="pwa-secondary" id="pwaCustomerLogout">Выйти</button><button type="button" class="pwa-delete" id="pwaCustomerDelete">Удалить личный кабинет</button></section>
+<section id="pwaCustomerProfilePanel" hidden><h3>Ваши данные</h3><p class="pwa-sub" id="pwaCustomerVerifiedPhone"></p><form id="pwaCustomerProfileForm"><label>Имя *<input id="pwaCustomerFirst" autocomplete="given-name" maxlength="100" required></label><label>Фамилия *<input id="pwaCustomerLast" autocomplete="family-name" maxlength="100" required></label><label>Отчество<input id="pwaCustomerMiddle" autocomplete="additional-name" maxlength="100"></label><label>Дата рождения *<input id="pwaCustomerBirth" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="ДД.ММ.ГГГГ" required></label><button type="submit" class="pwa-primary" id="pwaCustomerProfileSave">Сохранить</button></form><button type="button" class="pwa-secondary" id="pwaCustomerProfileBack" hidden>Вернуться в профиль</button></section>
+<section id="pwaCustomerAccountPanel" hidden>
+<div class="pilot-profile-card"><div class="pilot-avatar" id="pwaCustomerAvatar" aria-hidden="true"></div><div><h3 id="pwaCustomerAccountName"></h3><p id="pwaCustomerAccountPhone" class="pwa-sub"></p><p class="pilot-verified">Телефон подтверждён</p></div></div>
+<div class="pilot-menu"><h4>Мой профиль</h4><button type="button" class="pwa-secondary" id="pwaCustomerEdit">Личные данные <span class="pilot-chevron" aria-hidden="true">›</span></button></div>
+<div class="pilot-info"><h4>Мои заказы и доставка</h4><p>История заказов и сохранённые пункты выдачи пока не подключены в закрытом тестировании.</p></div>
+<div class="pilot-menu"><h4>Настройки аккаунта</h4><button type="button" class="pwa-secondary" id="pwaCustomerLogout">Выйти <span class="pilot-chevron" aria-hidden="true">›</span></button><button type="button" class="pwa-delete" id="pwaCustomerDelete">Удалить личный кабинет</button></div>
+</section>
 </div></dialog>
 </body></html>
