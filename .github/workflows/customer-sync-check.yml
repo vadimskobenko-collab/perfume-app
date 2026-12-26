@@ -1,0 +1,36 @@
+name: Customer synchronization isolated checks
+on:
+  push:
+    branches: [customer-sync-v1, main]
+    paths: ['crm-deploy/customer_sync.py','crm-deploy/patch.py','crm-deploy/migrations/**','tests/test_customer_sync.py','scripts/check-customer-sync.cjs','assets/customer-sync-v1.js','index.html','ios-test/**','.github/workflows/customer-sync-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: sync_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sync_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CUSTOMER_SYNC_TEST_DB: sync_test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: |
+          python3 -m venv .sync-venv
+          .sync-venv/bin/pip install psycopg2-binary
+          .sync-venv/bin/python -m py_compile crm-deploy/customer_sync.py crm-deploy/patch.py
+          .sync-venv/bin/python tests/test_customer_sync.py
+          node scripts/check-customer-sync.cjs

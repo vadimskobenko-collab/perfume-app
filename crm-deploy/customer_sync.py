@@ -227,11 +227,14 @@ def execute(data,header,legacy,instance,enabled):
     with app.tx() as c:
         if is_tg:row=by_tg(c,shop,uid)
         else:
-            row,_=app.authenticate(c,shop,header)
+            try:row,_=app.authenticate(c,shop,header)
+            except app.error_type as exc:deny(exc.status,exc.message)
             uid=by_pwa(c,shop,row[0])
         if row and action!="customer_sync_accept_v1":
             lock(c,shop,row[0])
-            if is_tg:row=by_tg(c,shop,uid)
+            if is_tg:
+                before=row[0];row=by_tg(c,shop,uid)
+                if row and row[0]!=before:deny(409,"Связь кабинета изменилась. Повторите запрос")
             else:uid=by_pwa(c,shop,row[0])
         if action=="customer_sync_issue_v1":
             aid,verified,profile=row
