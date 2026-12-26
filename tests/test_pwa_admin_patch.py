@@ -117,6 +117,8 @@ class TestPatch(unittest.TestCase):
                 self.dispatched.append(data["action"])
                 return {"shop":data["shop"]}
         store=Store()
+        # Exercise the explicitly closed pilot independently of public release.
+        self.runtime["_PWA_RELEASE_ENABLED_V1"]=False
         self.runtime["_pwa_customer_v1"]=lambda:store
         self.runtime["_pwa_provision_once_v1"]=lambda:"ready"
         dispatch=self.runtime["dispatch"]

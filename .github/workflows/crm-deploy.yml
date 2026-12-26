@@ -7,6 +7,7 @@ on:
       - crm-deploy/patch.py
       - crm-deploy/revision.txt
       - crm-deploy/verify_live.py
+      - tests/test_pwa_admin_patch.py
       - .github/workflows/crm-deploy.yml
 permissions:
   contents: read

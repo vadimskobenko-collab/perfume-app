@@ -61,6 +61,8 @@ class Integration(unittest.TestCase):
         cls.instance.error_type=module["PwaError"]
         runtime["_pwa_customer_v1"]=lambda:cls.instance
         runtime["_pwa_provision_once_v1"]=lambda:"ready" if cls.instance.ready() else "not_ready"
+        # This scenario verifies closed pilot enrollment and isolation.
+        runtime["_PWA_RELEASE_ENABLED_V1"]=False
         cls.runtime=runtime
         assert cls.instance.ready(),"database contract or migrations invalid"
     def action(self,shop,action,header="",**data):
