@@ -561,6 +561,19 @@ if 'def _dispatch_before_pwa_customer_v1(' not in src:
 import re as _pwa_release_re
 src,n=_pwa_release_re.subn(r'^_PWA_RELEASE_ENABLED_V1=(?:True|False)$','_PWA_RELEASE_ENABLED_V1=True',src,flags=_pwa_release_re.M)
 assert n==1,'PWA release state anchor missing'
+
+# Keep a closed release forbidden, but report unavailable storage as temporary.
+# Apply to fresh and previously patched orders.py without bypassing the gate.
+_pwa_gate_old='''        if not _PWA_RELEASE_ENABLED_V1 or _pwa_provision_once_v1()!="ready":
+            raise Bad(403,"Вход в приложение пока недоступен")'''
+_pwa_gate_new='''        if not _PWA_RELEASE_ENABLED_V1:
+            raise Bad(403,"Вход в приложение пока недоступен")
+        if _pwa_provision_once_v1()!="ready":
+            raise Bad(503,"Хранилище кабинета пока недоступно")'''
+if _pwa_gate_old in src:
+    assert src.count(_pwa_gate_old)==1,'Ambiguous PWA gate'
+    src=src.replace(_pwa_gate_old,_pwa_gate_new,1)
+assert src.count(_pwa_gate_new)==1,'PWA gate anchor missing'
 # Upgrade the already deployed embedded PWA cancellation query too.
 src=src.replace("o.state IN ('new','confirmed')","o.state IN ('new','confirmed','assembling')").replace("o.state IN ('new','confirmed','assembling','ready')","o.state IN ('new','confirmed','assembling')")
 
