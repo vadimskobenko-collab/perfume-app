@@ -6,14 +6,16 @@ on:
     paths:
       - 'ios-test/**'
       - 'scripts/check-ios-pwa-v2.mjs'
+      - 'scripts/verify-ios-live.mjs'
       - '.github/workflows/ios-smoke.yml'
 permissions:
   contents: read
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: npm install --no-save --ignore-scripts playwright-core@1.51.1
       - run: node scripts/check-ios-pwa-v2.mjs
+      - run: node scripts/verify-ios-live.mjs
