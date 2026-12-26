@@ -119,7 +119,7 @@ function applyInputMask(field,format,minCaret=0){
  function setIdentity(data){
   if(!/^\+7\d{10}$/.test(data?.verifiedPhone||''))throw Error('Не удалось подтвердить номер');
   if(data.profile!==null&&(!data.profile||typeof data.profile.firstName!=='string'||typeof data.profile.lastName!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(data.profile.birthDate||'')))throw Error('Некорректный профиль');
-  identity=data;onProfile?.(identity);
+  identity=data;onProfile?.(identity);if(dialog.open&&!$('pwaCustomerAccountPanel').hidden&&!busy)drawAccount();
  }
  async function restore(){
   if(!enabled()||!session)return;
@@ -403,9 +403,9 @@ function applyInputMask(field,format,minCaret=0){
  };
  phoneField.onblur=()=>{phoneField.value=phoneMask(phoneField.value)};
  dialog.addEventListener('close',()=>{clearTimeout(timer);afterReady=null;});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.open){if(challenge)poll();else refreshHistory()}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.open){if(challenge)poll();else{refreshHistory();if(ready()&&!busy&&!$('pwaCustomerAccountPanel').hidden)restore().catch(()=>{})}}});
  setInterval(()=>{if(!document.hidden)refreshHistory()},30000);
- const syncScope=()=>ready()&&config?.customerSyncV1===true&&publicMode()&&identity?.accountId?'pwa:'+identity.accountId:null;
+ const syncScope=()=>ready()&&config?.customerSyncV1===true&&publicMode()&&identity?.accountId?'pwa:'+shop+':'+identity.accountId:null;
  async function syncRequest(action,extra={}){if(!syncScope()||!syncRoutes.has(action))throw Error('Синхронизация недоступна');return request(action,extra,true)}
  function setSyncPoints(v){if(!syncScope())return;syncedPoints=JSON.parse(JSON.stringify(v));if(dialog.open&&!$('pwaCustomerPointsPanel').hidden&&$('pwaCustomerPointForm').hidden)drawPoints()}
  function clearSyncPoints(){syncedPoints=null}

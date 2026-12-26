@@ -2,7 +2,7 @@ name: Customer synchronization isolated checks
 on:
   push:
     branches: [customer-sync-v1, main]
-    paths: ['crm-deploy/customer_sync.py','crm-deploy/patch.py','crm-deploy/migrations/**','tests/test_customer_sync.py','scripts/check-customer-sync.cjs','assets/customer-sync-v1.js','index.html','ios-test/**','.github/workflows/customer-sync-check.yml']
+    paths: ['crm-deploy/customer_sync.py','crm-deploy/patch.py','crm-deploy/migrations/**','tests/test_customer_sync.py','scripts/check-customer-sync.cjs','scripts/check-customer-sync-browser.mjs','assets/customer-sync-v1.js','index.html','ios-test/**','.github/workflows/customer-sync-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,3 +34,5 @@ jobs:
           .sync-venv/bin/python -m py_compile crm-deploy/customer_sync.py crm-deploy/patch.py
           .sync-venv/bin/python tests/test_customer_sync.py
           node scripts/check-customer-sync.cjs
+      - run: npm install --no-save --ignore-scripts playwright-core@1.51.1
+      - run: node scripts/check-customer-sync-browser.mjs

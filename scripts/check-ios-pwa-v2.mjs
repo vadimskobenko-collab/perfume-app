@@ -70,7 +70,7 @@ try{
  await page.locator('#pwaCustomerPointsList').getByText('Тестовый адрес 12').waitFor();
  await page.locator('#pwaCustomerPointsBack').click();await page.locator('#pwaCustomerClose').click();
  await page.locator('#v2Nav [data-v2-tab="catalog"]').click();await page.locator('#catalog .card-title').waitFor();
- await page.locator('#filterDetails > summary').click();await page.locator('#filterBrandSearch').fill('кли');
+ await page.locator('#filterDetails > summary').click();await page.locator('button.attribute-search-trigger[aria-controls="filterBrandSuggestions"]').click();await page.locator('#filterBrandSearch').fill('кли');
  await page.locator('#filterBrandSuggestions [role=option]').filter({hasText:'Clive Christian'}).click();assert.equal(await page.locator('#filterBrand').inputValue(),'Clive Christian');
  await page.locator('#filterNotes').click();await page.locator('#noteSearch').fill('van');await page.locator('#noteList label').filter({hasText:'Ваниль'}).locator('input').check();
  await page.locator('#noteApply').click();await page.locator('#resetFilters').click();

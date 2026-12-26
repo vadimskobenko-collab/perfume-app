@@ -3531,7 +3531,7 @@ async function prepareContacts(){
 countOpen().catch(()=>{});
 
 customerSync=window.createPerfumeCustomerSync?.({
- scope:()=>pcCatalogReady&&basketRestored&&pcAccountActive&&crmInfo?.customerSyncV1&&tg?.initDataUnsafe?.user?.id?'tg:'+tg.initDataUnsafe.user.id:null,
+ scope:()=>pcCatalogReady&&basketRestored&&pcAccountActive&&crmInfo?.customerSyncV1&&tg?.initDataUnsafe?.user?.id?'tg:'+crmShop+':'+tg.initDataUnsafe.user.id:null,
  available:()=>!!(pcAccountActive&&crmInfo?.customerSyncV1),
  request:(a,x)=>contactApi(a,{init:tg.initData,...x}),
  canRefresh:()=>!$('checkoutOverlay').classList.contains('open')&&!$('pcConsentDialog').open&&!$('pcCancelDialog').open&&!document.querySelector('.pc-pickup-form:not([hidden]),#pwaCustomerPointForm:not([hidden])'),
@@ -3548,6 +3548,7 @@ customerSync=window.createPerfumeCustomerSync?.({
  },clearAccount:()=>{basketSignature=JSON.stringify(basketBody())}
 });
 
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&customerSync?.active()&&!$('pcConsentDialog').open)pcRefreshIdentity()});
 pcEnsureReady();
 
 document.addEventListener('DOMContentLoaded',()=>{

@@ -52,7 +52,7 @@ def verified_telegram(legacy,external,init,header):
     except (ValueError,TypeError,KeyError,AttributeError):
         deny(401,"Откройте магазин заново через Telegram")
     status=legacy(dict(action="identity",shop=external,init=init),header)
-    if not isinstance(status,dict) or status.get("active") is not True or not isinstance(status.get("profile"),dict):
+    if not isinstance(status,dict) or status.get("ok") is not True or status.get("active") is not True or not isinstance(status.get("profile"),dict):
         deny(403,"Сначала подключите личный кабинет Telegram")
     # The legacy route owns HMAC validation with the store-specific bot secret.
     # Never use this parsed identifier before the legacy call succeeds.
@@ -188,7 +188,9 @@ def execute(data,header,legacy,instance,enabled):
     if action=="config":
         result=legacy(data,header)
         if external in SHOPS and isinstance(result,dict):
-            return dict(result,customerSyncV1=bool(enabled and storage_ready(instance())))
+            try:ready=bool(enabled and storage_ready(instance()))
+            except Exception:ready=False
+            return dict(result,customerSyncV1=ready)
         return result
     new=isinstance(action,str) and action.startswith("customer_sync_")
     linked_route=action in ("identity","history","customer_cancel","account_enable","account_disable","pwa_history_v1","pwa_cancel_v1")
@@ -212,6 +214,7 @@ def execute(data,header,legacy,instance,enabled):
           "customer_sync_write_v1":{"resource","revision","value"}
         }
         if action not in fields or set(data)!={"action","shop"}|fields[action]|({"init"} if is_tg else set()):deny(400,"Некорректные параметры синхронизации")
+        if is_tg and isinstance(header,str) and header.startswith("Bearer "):deny(400,"Используйте один способ входа")
         if action=="customer_sync_issue_v1" and is_tg:deny(403,"Получите код в приложении")
         if action=="customer_sync_accept_v1" and not is_tg:deny(403,"Откройте личный кабинет Telegram")
     if linked_route and action.startswith("pwa_") and is_tg:return legacy(data,header)

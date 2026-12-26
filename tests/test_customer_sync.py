@@ -66,7 +66,7 @@ class Integration(unittest.TestCase):
             p=data["profile"];self.legacy_profiles[(shop,uid)]=p
         if a=="account_disable":
             self.legacy_profiles.pop((shop,uid),None);p=None
-        return dict(active=p is not None,profile=p,orders=[],sub=False)
+        return dict(ok=True,active=p is not None,profile=p,orders=[],sub=False)
     def call(self,action,shop="gagarin",header="",**kw):
         return sync.execute(dict(action=action,shop=shop,**kw),header,self.legacy,lambda:self.app,True)
     def denied(self,status,action,shop="gagarin",header="",**kw):
