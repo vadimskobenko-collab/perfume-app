@@ -12,7 +12,25 @@ class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise RuntimeError("Unexpected HTTP redirect")
 
+# Keep verification below the production request limit. A 429 is never
+# accepted as authorization proof; retry only after the cooldown.
+_last_request = None
 def get_status(opener, path, body=None):
+    global _last_request
+    for attempt in range(3):
+        if _last_request is not None:
+            time.sleep(max(0,12-(time.monotonic()-_last_request)))
+        _last_request=time.monotonic()
+        status,payload,retry_after=_get_status_once(opener,path,body)
+        if status!=429:
+            return status,payload
+        if attempt==2:
+            return status,None
+        if retry_after>120:
+            return status,None
+        time.sleep(max(60,retry_after))
+
+def _get_status_once(opener, path, body=None):
     data=None if body is None else json.dumps(body).encode("utf-8")
     headers={"Accept":"application/json","Content-Type":"application/json",
              "Origin":"https://vadimskobenko-collab.github.io"}
@@ -27,10 +45,16 @@ def get_status(opener, path, body=None):
                 payload=json.loads(raw)
             except ValueError:
                 payload=None
-            return status,payload
+            return status,payload,0
     except error.HTTPError as exc:
         # Never output the remote response body.
-        return exc.code,None
+        retry_after=0
+        if exc.code==429:
+            try:
+                retry_after=max(0,int(exc.headers.get("Retry-After","0")))
+            except (TypeError,ValueError):
+                retry_after=60
+        return exc.code,None,retry_after
 
 def check(opener):
     status,_=get_status(opener,"/health")
