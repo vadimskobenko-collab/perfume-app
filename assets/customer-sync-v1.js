@@ -46,16 +46,39 @@ function initial(kind,local,remote){
  return {cart:quantities(remote.cart,local.cart),samples:quantities(remote.samples,local.samples),
   slots:remote.slots.map((p,i)=>p||local.slots[i]),choices:{...local.choices,...remote.choices},gift:remote.gift||local.gift||null};
 }
+// The link is a one-use challenge, not a session or identity. Only read it
+// from Telegram initData; the CRM validates the signed identity and same phone.
+function linkCode(initData){
+ try{return /^sync_([A-Za-z0-9_-]{43})$/.exec(new URLSearchParams(initData||'').get('start_param')||'')?.[1]||null}catch{return null}
+}
+function telegramURL(bot,code){
+ if(!/^[A-Za-z0-9_]{5,32}$/.test(bot||'')||!(/^[A-Za-z0-9_-]{43}$/.test(code||'')))throw Error('Не удалось подготовить вход через Telegram');
+ return 'https://t.me/'+bot+'?startapp=sync_'+code;
+}
 function create(options){
  let owner=null,active=false,applying=false,guest=null,base={},pending={},running=null,writing=false,timer=null,generation=0,linked=false,notice='',importUntil=0,view=null,viewChannel=null;
  const scope=()=>options.scope()||null;
- function show(){if(!view)return;view.hidden=!options.available();view.querySelector('[data-sync-status]').textContent=notice||(linked?'Telegram и приложение связаны':'Свяжите кабинеты для синхронизации покупок.');view.querySelector('[data-sync-link]').hidden=linked;view.querySelector('[data-sync-unlink]').hidden=!linked;view.querySelector('[data-sync-refresh]').hidden=linked;const code=view.querySelector('[data-sync-code]');code.hidden=linked||(viewChannel==='pwa'&&!code.value);view.querySelector('[data-sync-copy]').hidden=linked||viewChannel==='tg'||!code.value;}
+ let offer=null,offerBusy=false,promptShown=false,dismissed=false;
+ const incoming=/^[A-Za-z0-9_-]{43}$/.test(options.linkCode||'')?options.linkCode:null;
+ const hasIncoming=()=>viewChannel==='tg'&&!dismissed&&!!incoming;
+ function show(){
+  if(!view)return;
+  const isPwa=viewChannel==='pwa',needsConfirmation=hasIncoming(),usable=offer&&offer.until>Date.now();
+  view.hidden=!options.available()||(!isPwa&&!linked&&!needsConfirmation);
+  view.querySelector('[data-sync-status]').textContent=notice||(linked?'Покупки и избранное обновляются автоматически.':isPwa?(offerBusy?'Подготавливаем вход через Telegram…':'Уже пользуетесь магазином в Telegram? Продолжите, чтобы сохранить общий кабинет.'):'Подтвердите объединение ваших покупок, заказов, избранного и ПВЗ с кабинетом приложения.');
+  const link=view.querySelector('[data-sync-link]');
+  link.hidden=linked||(isPwa?!usable:!needsConfirmation);
+  if(isPwa){if(usable)link.href=offer.url;else link.removeAttribute('href')}
+  view.querySelector('[data-sync-unlink]').hidden=!linked;
+  view.querySelector('[data-sync-refresh]').hidden=linked||!isPwa||!!usable||offerBusy;
+  view.querySelector('[data-sync-later]').hidden=linked||isPwa||!needsConfirmation;
+ }
  function apply(k,v){applying=true;try{options.apply(k,clone(v));}finally{applying=false}}
  function reset(){
   generation++;clearTimeout(timer);timer=null;
   if(active&&guest){for(const k of kinds)apply(k,guest[k]);options.clearAccount?.()}
   active=false;guest=null;base={};pending={};linked=false;importUntil=0;
-  if(view){view.querySelector('[data-sync-code]').value='';view.querySelector('[data-sync-copy]').hidden=true}
+  offer=null;offerBusy=false;notice='';
   show();
  }
  function check(){const now=scope();if(now!==owner){reset();owner=now}return now}
@@ -98,6 +121,20 @@ function create(options){
   importUntil=Date.now()+600000;
   try{sessionStorage.setItem('perfume-sync-import:'+owner,String(importUntil))}catch{}
  }
+ async function prepareOffer(g){
+  if(viewChannel!=='pwa'||!options.canOfferLink?.()||offerBusy||offer?.until>Date.now())return;
+  offerBusy=true;show();
+  try{
+   const r=await request('customer_sync_issue_v1');
+   if(g!==generation||scope()!==owner)return;
+   if(r.linked){linked=true;offer=null;notice='';return}
+   const seconds=Math.min(600,Number(r.expiresIn)||600);
+   if(seconds<=0)throw Error('Ссылка истекла. Повторите вход.');
+   offer={url:telegramURL(options.botUsername,r.code),until:Date.now()+seconds*1000-5000};
+   notice='';
+  }catch(e){if(g===generation&&scope()===owner)notice=e.message||'Не удалось подготовить вход через Telegram'}
+  finally{if(g===generation){offerBusy=false;show()}}
+ }
  async function refresh(){
   if(!check()||!options.available()||!options.canRefresh())return;
   if(running)return running;
@@ -107,8 +144,15 @@ function create(options){
    try{
     const st=await request('customer_sync_status_v1');
     if(g!==generation||scope()!==owner)return;
-    if(!st.linked){if(active)reset();linked=false;notice='';show();return}
-    linked=true;
+    if(!st.linked){
+     if(active){reset();return}
+     linked=false;
+     if(hasIncoming()&&!promptShown){promptShown=true;options.onLinkReady?.()}
+     await prepareOffer(g);
+     if(g!==generation||scope()!==owner)return;
+     show();if(!linked)return;
+    }
+    linked=true;offer=null;dismissed=true;
     const data=await request('customer_sync_read_v1');
     if(g!==generation||scope()!==owner||!data.linked||!options.canRefresh())return;
     if(!active){
@@ -142,29 +186,37 @@ function create(options){
   if(!view){
    viewChannel=channel;
    view=document.createElement('section');view.className='customer-sync-card';
-   const label=document.createElement('strong');label.textContent='Синхронизация приложений';
+   const label=document.createElement('strong');label.textContent='Единый личный кабинет';
    const st=document.createElement('p');st.dataset.syncStatus='';st.setAttribute('role','status');
-   const code=document.createElement('input');code.type='text';code.autocomplete='off';code.spellcheck=false;code.dataset.syncCode='';code.placeholder=channel==='tg'?'Код из приложения':'Код для Telegram';code.readOnly=channel!=='tg';code.hidden=channel!=='tg';code.maxLength=43;
    const button=(label,attr,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('data-sync-'+attr,'');b.className=channel==='tg'?'pc-action':'pwa-secondary';b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){notice=e.message||'Не удалось выполнить действие';show()}finally{b.disabled=false}};return b};
-   const link=button(channel==='tg'?'Связать аккаунты':'Получить код для Telegram','link',async()=>{
-    if(!check())throw Error('Сначала войдите в личный кабинет');
-    if(channel==='tg'){
-     if(!/^[A-Za-z0-9_-]{43}$/.test(code.value.trim()))throw Error('Вставьте код из приложения');
-     if(!confirm('Связать аккаунты и объединить сохранённые на этом устройстве покупки, избранное и ПВЗ?'))return;
-     await request('customer_sync_accept_v1',{code:code.value.trim()});allowImport();code.value='';await refresh();
-    }else{
-     if(!confirm('Создать одноразовый код и разрешить объединение данных этого устройства после привязки?'))return;
-     const r=await request('customer_sync_issue_v1');allowImport();
-     if(r.linked){await refresh();return}
-     code.value=r.code;code.hidden=false;copy.hidden=false;notice='Скопируйте код в личный кабинет Telegram. Он действует 10 минут.';show();
-    }
+   let link;
+   if(channel==='tg'){
+    link=button('Подтвердить','link',async()=>{
+     if(!check()||!hasIncoming())throw Error('Откройте свежую ссылку из приложения');
+     const g=generation;
+     await request('customer_sync_accept_v1',{code:incoming});
+     if(g!==generation||scope()!==owner)return;
+     allowImport();dismissed=true;notice='';await refresh();options.onLinked?.();
+    });
+   }else{
+    link=document.createElement('a');link.textContent='Продолжить в Telegram';link.dataset.syncLink='';link.className='pwa-secondary';link.target='_blank';link.rel='noopener noreferrer';
+    link.addEventListener('click',e=>{
+     if(!check()||linked||!offer||offer.until<=Date.now()){e.preventDefault();offer=null;refresh();show();return}
+     allowImport();
+    });
+   }
+   const update=button('Повторить подключение','refresh',refresh);
+   const later=button('Не сейчас','later',async()=>{dismissed=true;notice='';show()});
+   const unlink=button('Разъединить кабинеты','unlink',async()=>{
+    if(!confirm('Разъединить кабинеты? Уже сохранённые данные останутся в приложении.'))return;
+    if(!check())return;const g=generation;
+    await request('customer_sync_unlink_v1');
+    if(g!==generation||scope()!==owner)return;
+    dismissed=true;reset();owner=scope();
    });
-   const copy=button('Скопировать код','copy',async()=>{try{await navigator.clipboard.writeText(code.value);notice='Код скопирован';show()}catch{code.focus();code.select();notice='Выделите и скопируйте код вручную';show()}});copy.hidden=true;
-   const update=button('Проверить привязку','refresh',refresh);
-   const unlink=button('Отключить синхронизацию','unlink',async()=>{if(!confirm('Отключить связь кабинетов? Уже сохранённые данные останутся в приложении.'))return;await request('customer_sync_unlink_v1');reset();owner=scope();});
-   view.append(label,st,code,link,copy,update,unlink);
+   view.append(label,st,link,update,later,unlink);
   }
-  if(view.parentNode!==parent)parent.append(view);show();if(linked){view.querySelector('[data-sync-code]').hidden=true;view.querySelector('[data-sync-copy]').hidden=true}else if(channel==='tg')view.querySelector('[data-sync-code]').hidden=false;
+  if(view.parentNode!==parent)parent.append(view);show();
  }
  if(typeof document!=='undefined'){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();flush()}});
@@ -174,5 +226,6 @@ function create(options){
  return {active:()=>active,refresh,changed,mount,reset,flush,applying:()=>applying};
 }
 root.createPerfumeCustomerSync=create;
+root.perfumeSyncLinkCode=linkCode;
 if(typeof module!=='undefined'&&module.exports)module.exports={rebase,initial,empty,equal,create};
 })(typeof window!=='undefined'?window:globalThis);
