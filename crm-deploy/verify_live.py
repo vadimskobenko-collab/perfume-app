@@ -54,6 +54,8 @@ def check(opener):
             return shop+" closed checkout not yet deployed"
         if body.get("pwaPilotAccountIdV1") is not True:
             return shop+" scoped account preferences not yet deployed"
+        if body.get("pwaActiveChallengeV2") is not True:
+            return shop+" cross-shop login cooldown fix not yet deployed"
         if body.get("pwaCheckoutV1") is not False:
             return shop+" public checkout must stay closed during pilot"
         for action in ("pwa_pilot_history_v1","pwa_pilot_order_v1","pwa_pilot_cancel_v1"):
