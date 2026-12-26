@@ -60,6 +60,12 @@ def check(opener):
             return shop+" public customer release not ready"
         if shop=="minina" and body.get("first20IosV1") is not True:
             return shop+" FIRST20 iOS not ready"
+        if body.get("customerSyncV1") is not True:
+            return shop+" customer sync storage or server not ready"
+        for action in ("customer_sync_status_v1","customer_sync_read_v1","customer_sync_issue_v1"):
+            status,_=get_status(opener,"/api",{"action":action,"shop":shop})
+            if status not in (401,403):
+                return shop+" unauthorized sync "+action+" HTTP "+str(status)
         for action in ("pwa_pilot_history_v1","pwa_pilot_order_v1","pwa_pilot_cancel_v1"):
             status,_=get_status(opener,"/api",{"action":action,"shop":shop})
             if status not in (401,403):
