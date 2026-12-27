@@ -150,13 +150,15 @@ try{
  await pwa.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
  await pwa.locator('#v2NavCartCount').waitFor({state:'visible'});
  assert.equal((await pwa.locator('#cartVolume').textContent()).replace(/\D/g,''),'10');
- await pwa.locator('#catalog .add-btn').click();
+ await pwa.locator('#catalog .counter button').last().click();
  await wait(()=>state.cart?.value?.cart?.one===20,'iOS cart update saved');
  await tg.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
  await tg.waitForFunction(()=>document.getElementById('cartVolume').textContent.replace(/\D/g,'')==='20');
- // Restore 10 ml for the subsequent checkout assertions, from Telegram.
- await tg.locator('#catalog .add-btn').click();
+ // Verify that a second Telegram edit also reaches iOS.
+ await tg.locator('#catalog .counter button').last().click();
  await wait(()=>state.cart?.value?.cart?.one===30,'Telegram second cart update saved');
+ await pwa.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+ await pwa.waitForFunction(()=>document.getElementById('cartVolume').textContent.replace(/\D/g,'')==='30');
  await pwa.locator('#v2Nav [data-v2-tab="profile"]').click();
  await pwa.locator('#pwaCustomerPoints').click();await pwa.locator('#pwaCustomerPointAdd').click();
  await pwa.locator('#pwaCustomerPointCity').fill('Москва');await pwa.locator('#pwaCustomerPointAddress').fill('Тестовый адрес');

@@ -160,8 +160,8 @@ function create(options){
       else base[k]={revision:row?.revision??0,value};
      }
     }
-    notice='';show();if(Object.keys(pending).length)schedule();
-   }catch(e){if(g===generation){notice=e.message||'Синхронизация временно недоступна';show()}}
+    notice='';show();if(Object.keys(pending).length)schedule();return true;
+   }catch(e){if(g===generation){notice=e.message||'Синхронизация временно недоступна';show()}return false}
   })().finally(()=>{running=null;if(active&&Object.keys(pending).length)schedule()});
   return running;
  }
