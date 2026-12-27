@@ -1,0 +1,41 @@
+name: Check public woody collection preview
+on:
+  push:
+    branches: ['content/gifts-20261227-assets']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check published page and thumbnail as TelegramBot
+        run: |
+          python3 - <<'PY'
+          import time
+          from urllib.request import urlopen,Request
+          from html.parser import HTMLParser
+          class Meta(HTMLParser):
+              def __init__(self): super().__init__();self.meta={};self.links=[]
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=='meta':self.meta[a.get('property',a.get('name',''))]=a.get('content','')
+                  if tag=='a':self.links.append(a.get('href',''))
+          url='https://vadimskobenko-collab.github.io/perfume-app/woody-hits-share.html?v=20261227'
+          def get(url):
+              with urlopen(Request(url,headers={'User-Agent':'TelegramBot (like TwitterBot)'}),timeout=15) as r:
+                  return r.status,r.headers.get('Content-Type'),r.read()
+          for attempt in range(12):
+              try:
+                  status,mime,data=get(url);assert status==200
+                  p=Meta();p.feed(data.decode());m=p.meta
+                  assert m['og:type']=='article' and m['twitter:card']=='summary'
+                  assert m['og:image:width']==m['og:image:height']=='200'
+                  assert all(x in p.links[0] for x in ['cf1e6486-6d72-4746-a41f-c9241263461d','cc153f8c-a004-47e0-bf7a-cc90f65b0f9f','55547c9c-86d1-486b-818a-cc0f7e8d97e7'])
+                  s,i,b=get(m['og:image']);assert s==200 and 'image/jpeg' in i and b[:2]==b'\xff\xd8'
+                  print('PASS: public HTML 200, JPEG 200, summary metadata, three target IDs',flush=True)
+                  break
+              except Exception as e:
+                  print(str(e),flush=True)
+                  if attempt==11:raise
+                  time.sleep(10)
+          PY
