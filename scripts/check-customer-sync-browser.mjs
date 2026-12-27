@@ -143,6 +143,26 @@ try{
  await pwa.locator('#pwaCustomerPointForm button[type=submit]').click();
  await wait(()=>state.points?.value?.some(p=>p.address==='Тестовый адрес'),'iOS point saved');
  await pwa.locator('#pwaCustomerPointsBack').click();
+ await pwa.locator('#pwaCustomerClose').click();
+ for(const page of [pwa,tg]){
+  await page.locator('#v2Nav [data-v2-tab="cart"]').click();
+  await page.locator('#checkout').click();
+  const pickup=page.locator('input[name="deliveryMethod"][value="pickup"]'),ozon=page.locator('input[name="deliveryMethod"][value="ozon"]');
+  assert.equal(await pickup.isEnabled(),true,'pickup must be available');
+  await ozon.click();
+  await page.locator('#ozonFields').waitFor({state:'visible'});
+  await pickup.click();
+  assert.equal(await pickup.isChecked(),true);
+  await page.locator('#ozonFields').waitFor({state:'hidden'});
+  await page.locator('#pickupNote').waitFor({state:'visible'});
+  assert.equal(await page.locator('#ozonPhone').isVisible(),true);
+  assert.equal(await page.locator('#ozonCity').evaluate(e=>e.required),false);
+  await ozon.click();
+  assert.equal(await ozon.isChecked(),true);
+  await page.locator('#ozonFields').waitFor({state:'visible'});
+  await page.locator('#checkoutClose').click();
+ }
+ await pwa.locator('#v2Nav [data-v2-tab="profile"]').click();
  await pwa.locator('#pwaCustomerLogout').click();
  await pwa.locator('#pwaCustomerPhonePanel').waitFor({state:'visible'});
  await pwa.locator('#pwaCustomerClose').click();

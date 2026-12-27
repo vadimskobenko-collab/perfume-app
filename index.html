@@ -94,7 +94,7 @@ button,input{font:inherit}button{cursor:pointer}.app{width:min(1120px,100%);marg
 .checkout-label{display:block;font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:800;color:var(--muted);margin:0 0 9px}
 .delivery-option{display:flex;align-items:center;gap:11px;position:relative;padding:13px 12px;border:1px solid var(--line);border-radius:11px;margin-top:8px;cursor:pointer;background:#fff;transition:border-color .15s,background .15s}
 .delivery-option:has(input:checked){border-color:var(--gold-dark);background:#faf7f0;box-shadow:inset 0 0 0 1px var(--gold-dark)}
-.delivery-option input{position:absolute;opacity:0;pointer-events:none}
+.delivery-option input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}.delivery-option:focus-within{outline:2px solid var(--gold-dark);outline-offset:2px}#checkoutForm [hidden]{display:none!important}
 .delivery-option-icon{width:34px;height:34px;flex:none;border-radius:9px;display:grid;place-items:center;background:#f0ece4;color:#74603d;font-weight:800;font-size:17px}
 .delivery-option-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
 .delivery-option-copy strong{font-size:12px;color:var(--ink)}
@@ -3325,8 +3325,8 @@ $('checkoutForm').addEventListener('submit',async e=>{
   const ml=(setOrder?30:totalMl())+(selectedGift()?3:0);
   const hasItems=setOrder||basketItems().length>0;
   if(!hasItems)return;
-  const city=$('ozonCity').value.trim();
-  const address=$('ozonAddress').value.trim();
+  const city=method==='ozon'?$('ozonCity').value.trim():'';
+  const address=method==='ozon'?$('ozonAddress').value.trim():'';
   const phoneInput=$('ozonPhone');
   phoneInput.value=formatRussianPhone(phoneInput.value);
   const phone=phoneInput.value.trim();
