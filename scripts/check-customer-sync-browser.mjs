@@ -182,6 +182,13 @@ try{
   await ozon.click();
   assert.equal(await ozon.isChecked(),true);
   await page.locator('#ozonFields').waitFor({state:'visible'});
+  const basketRow=page.locator('#checkoutBasketRows [data-product-id="one"]');
+  await basketRow.getByText('Test Aroma',{exact:true}).waitFor();
+  await basketRow.locator('[data-basket-action=minus]').click();
+  assert.equal((await page.locator('#checkoutFinalTotal').textContent()).replace(/\D/g,''),'3000');
+  await wait(()=>state.cart?.value?.cart?.one===20,'checkout edit uploaded');
+  await basketRow.locator('[data-basket-action=plus]').click();
+  await wait(()=>state.cart?.value?.cart?.one===30,'checkout edit restored');
   await page.locator('#promoCode').fill('BLIZKIE100');
   await page.locator('#promoApply').click();
   await page.locator('#promoStatus').filter({hasText:'Промокод применён'}).waitFor({state:'visible'});
