@@ -96,6 +96,12 @@ try{
  await page.locator('input[name=deliveryMethod][value=ozon]').click();
  await page.locator('#ozonFields').waitFor({state:'visible'});
  assert.equal(await page.locator('#ozonAddress').inputValue(),'Тестовый адрес 12');
+ const basketRow=page.locator('#checkoutBasketRows [data-product-id="one"]');
+ await basketRow.getByText('Test Aroma',{exact:true}).waitFor();
+ await basketRow.locator('[data-basket-action=plus]').click();
+ assert.equal((await page.locator('#checkoutFinalTotal').textContent()).replace(/\D/g,''),'3000');
+ await basketRow.locator('[data-basket-action=minus]').click();
+ assert.equal((await page.locator('#checkoutFinalTotal').textContent()).replace(/\D/g,''),'1500');
  await page.locator('#promoCode').fill('BLIZKIE100');await page.locator('#promoApply').click();
  await page.waitForFunction(()=>document.getElementById('promoStatus').textContent.includes('Промокод применён'));
  const submit=page.locator('#checkoutForm button[type=submit]');await submit.click();await page.locator('#checkoutError').waitFor({state:'visible'});
@@ -122,5 +128,12 @@ try{
  assert.equal(Object.hasOwn(orders[1],'promo'),false);
  assert.equal(orders[1].amount,1500);
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#v2Nav [data-v2-tab=profile]').click();await page.locator('#pwaCustomerAccountPanel').waitFor({state:'visible'});assert.equal(await page.locator('#pwaCustomerAccountName').textContent(),'Тест Покупатель');
+ await page.locator('#pwaCustomerClose').click();
+ await page.locator('#v2Nav [data-v2-tab="catalog"]').click();
+ await page.locator('#catalog .add-btn').click();
+ await page.locator('#v2Nav [data-v2-tab="cart"]').click();
+ await page.locator('#checkoutBasketRows [data-basket-action=remove]').click();
+ await page.locator('#checkoutOverlay').waitFor({state:'hidden'});
+ assert.equal(await page.locator('#v2NavCartCount').isVisible(),false);
  assert.deepEqual(errors,[]);console.log(shop+': phone, date, profile, saved pickup point, bilingual filters, promo, authenticated checkout, idempotency, cancellation and session restoration passed (mock CRM; zero live calls/orders)');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
