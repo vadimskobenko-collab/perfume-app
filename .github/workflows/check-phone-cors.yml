@@ -1,0 +1,25 @@
+name: Live phone authorization HTTPS check
+on:
+  push:
+    paths:
+      - .github/workflows/check-phone-cors.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check health and browser preflight
+        run: |
+          set -eu
+          curl -fsS --max-time 15 https://perfume-crm.duckdns.org/health
+          curl -fsS --max-time 15 -D /tmp/headers -o /dev/null -X OPTIONS https://perfume-crm.duckdns.org/api -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type'
+          cat /tmp/headers
+          python3 - <<'PY'
+          from pathlib import Path
+          h = Path('/tmp/headers').read_text().lower()
+          assert 'access-control-allow-origin: https://vadimskobenko-collab.github.io' in h or 'access-control-allow-origin: *' in h
+          a = next((v.split(':',1)[1] for v in h.splitlines() if v.startswith('access-control-allow-headers:')), '')
+          assert 'authorization' in a and ('content-type' in a or '*' in a), 'Bearer authorization preflight blocked'
+          PY
