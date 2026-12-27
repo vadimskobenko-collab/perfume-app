@@ -283,7 +283,13 @@ function createPhoneLogin(options){
   e.preventDefault();e.stopPropagation();
   selectedDial=href.slice(4);
   $('pcDialHelp').hidden=false;$('pcDialCopy').hidden=false;
-  try{window.location.href=href}catch(_){}
+  const tg=window.Telegram?.WebApp;
+  if(tg?.initData&&typeof tg.openLink==='function'){
+   const bridge=new URL('phone-call.html',window.location.href);
+   bridge.search='';bridge.hash=selectedDial;
+   try{tg.openLink(bridge.href,{try_instant_view:false});return}catch(_){}
+  }
+  try{window.location.href=href}catch(_){} 
  }
  $('pcLoginDial').addEventListener('click',dialNumber);
  $('pcLoginBackup').addEventListener('click',dialNumber);
