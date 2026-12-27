@@ -301,7 +301,7 @@ class PwaCustomer:
         shop=SHOP_MAP[external]
         oid=order_uuid(data.get("id"))
         method=data.get("method")
-        if method not in ("pickup","ozon") or (external=="minina" and method!="ozon"):
+        if method not in ("pickup","ozon"):
             fail(400,"Выберите доступный способ получения")
         city=text(data.get("city",""),100,method=="ozon") if method=="ozon" else ""
         address=text(data.get("address",""),250,method=="ozon") if method=="ozon" else ""

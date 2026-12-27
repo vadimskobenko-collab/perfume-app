@@ -172,14 +172,17 @@ class PwaTests(unittest.TestCase):
         self.assertEqual(self.request("pwa_history_v1","minina",m)["orders"],[])
         with self.assertRaises(PwaError):
             self.order("minina",m,order["id"])
-        with self.assertRaises(PwaError):
-            self.order("minina",m,method="pickup")
+        pickup=self.order("minina",m,method="pickup",city="",address="")
+        self.assertEqual(pickup["orderNo"],"000002")
+        minina_orders=self.request("pwa_history_v1","minina",m)["orders"]
+        self.assertEqual(len(minina_orders),1)
+        self.assertEqual(minina_orders[0]["method"],"pickup")
         with self.assertRaises(PwaError):
             self.request("pwa_cancel_v1","minina",m,id=order["id"],reason="Test")
         with connect() as db,db.cursor() as cur:
             cur.execute("INSERT INTO crm.orders(id,shop,amount,detail,payload,person,order_no,contact_phone) VALUES(%s,'gagarin',10,'Telegram',%s,123,100,'79990000000')",(str(uuid.uuid4()),Json({})))
         self.assertEqual(len(self.request("pwa_history_v1",header=g)["orders"]),1)
-        self.assertEqual(self.order("minina",m)["orderNo"],"000002")
+        self.assertEqual(self.order("minina",m)["orderNo"],"000003")
         self.assertIn("gagarin",self.catalog_shops)
         self.assertIn("by_minina",self.catalog_shops)
     def test_cancel_before_dispatch_only(self):

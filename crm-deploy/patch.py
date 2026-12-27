@@ -714,6 +714,17 @@ if 'result["pwaActiveChallengeV2"]=True' not in src:
     old='result["pwaPilotAccountIdV1"]=True'
     assert src.count(old)==1
     src=src.replace(old,old+'\n            result["pwaActiveChallengeV2"]=True',1)
+# Allow agreed pickup for both online shops, without changing order ownership.
+_pickup_old='if method not in ("pickup","ozon") or (external=="minina" and method!="ozon"):'
+_pickup_new='if method not in ("pickup","ozon"):'
+if _pickup_old in _pwa_code:
+    assert _pwa_code.count(_pickup_old)==1
+    _pwa_code=_pwa_code.replace(_pickup_old,_pickup_new,1)
+assert _pickup_new in _pwa_code
+if 'result["pwaPickupV1"]=True' not in src:
+    old='result["pwaActiveChallengeV2"]=True'
+    assert src.count(old)==1
+    src=src.replace(old,old+'\n            result["pwaPickupV1"]=True',1)
 _pwa_assignment=ast.get_source_segment(src,_pwa_module)
 src=src.replace(_pwa_assignment,'_pwa_customer_src_v1='+repr(_pwa_code),1)
 compile(_pwa_code,'pwa_customer.py','exec')

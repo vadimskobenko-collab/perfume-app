@@ -78,6 +78,8 @@ def check(opener):
             return shop+" closed checkout not yet deployed"
         if body.get("pwaPilotAccountIdV1") is not True:
             return shop+" scoped account preferences not yet deployed"
+        if body.get("pwaPickupV1") is not True:
+            return shop+" pickup capability not yet deployed"
         if body.get("pwaActiveChallengeV2") is not True:
             return shop+" cross-shop login cooldown fix not yet deployed"
         if not all(body.get(k) is True for k in ("pwaCheckoutV1","pwaCallV1","pwaAccountV1","pwaStorageV1")):
