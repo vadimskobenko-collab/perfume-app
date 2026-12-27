@@ -167,14 +167,14 @@ function createPhoneLogin(options){
  const status=msg=>{$('pcLoginStatus').textContent=msg||''};
  const show=name=>{for(const id of ['pcPhoneLoginForm','pcLoginCall','pcLoginProfile'])$(id).hidden=id!==name};
  function lock(v){busy=v;for(const b of dialog.querySelectorAll('button:not(#pcLoginClose)'))b.disabled=v}
- function clear(){epoch++;clearTimeout(verifiedExpiryTimer);verifiedExpiryTimer=null;verifiedUntil=0;clearTimeout(recoveryTimer);recoveryTimer=null;recoveryAttempts=0;clearTimeout(timer);timer=null;challenge=null;session=null;verified='';saved=null;legacy=null;retry=null;config=null;nextPoll=0;expires=0;lock(false);$('pcLoginRetry').hidden=true}
+ function clear(){resetSteps();epoch++;clearTimeout(verifiedExpiryTimer);verifiedExpiryTimer=null;verifiedUntil=0;clearTimeout(recoveryTimer);recoveryTimer=null;recoveryAttempts=0;clearTimeout(timer);timer=null;challenge=null;session=null;verified='';saved=null;legacy=null;retry=null;config=null;nextPoll=0;expires=0;lock(false);$('pcLoginRetry').hidden=true}
  function live(g){return g===epoch&&dialog.open}
  function transient(e){return e?.name==='TypeError'||e?.name==='AbortError'||[408,429,502,503,504].includes(e?.status)||/load failed|failed to fetch|network error|network request failed/i.test(e?.message||'')}
- function fail(e,fn){status(transient(e)?'Не удалось восстановить связь. Повторите попытку.':e?.message||'Не удалось войти. Повторите попытку.');retry=fn||null;$('pcLoginRetry').hidden=!retry}
+ function fail(e,fn){status(transient(e)?'Не удалось восстановить связь. '+(e?.loginStage?'Этап: '+e.loginStage+'. ':'')+'Повторите попытку.':e?.message||'Не удалось войти. Повторите попытку.');retry=fn||null;$('pcLoginRetry').hidden=!retry}
  function recover(e,fn,g){
   if(!live(g))return;
   if(!transient(e)||recoveryAttempts>=3){fail(e,fn);return}
-  recoveryAttempts++;status('Телефон подтверждён. Восстанавливаем соединение…');$('pcLoginRetry').hidden=true;
+  recoveryAttempts++;status('Телефон подтверждён. Восстанавливаем соединение…'+(e?.loginStage?' ('+e.loginStage+')':''));$('pcLoginRetry').hidden=true;
   clearTimeout(recoveryTimer);
   const resume=async()=>{if(!live(g))return;if(busy||document.hidden){recoveryTimer=setTimeout(resume,1500);return}lock(true);try{await fn();recoveryAttempts=0}catch(err){recover(err,fn,g)}finally{if(live(g))lock(false)}};
   recoveryTimer=setTimeout(resume,12000*recoveryAttempts);
@@ -191,42 +191,59 @@ function createPhoneLogin(options){
    return data;
   }finally{clearTimeout(timeout)}
  }
+ // Retain only successful steps for this verified, in-memory session.
+ const loginSteps=Object.create(null);
+ function resetSteps(){for(const key of Object.keys(loginSteps))delete loginSteps[key]}
+ async function step(g,key,label,fn){
+  if(!live(g))throw Error('Вход закрыт');
+  if(Object.prototype.hasOwnProperty.call(loginSteps,key))return loginSteps[key];
+  status(label+'…');
+  try{
+   const value=await fn();
+   if(!live(g))throw Error('Вход закрыт');
+   loginSteps[key]=value;recoveryAttempts=0;return value;
+  }catch(e){if(live(g))e.loginStage=label;throw e}
+ }
  async function finish(g,p){
   if(!live(g))return;
-  status('Входим в личный кабинет…');
-  // Never claim an account by phone equality alone. Both the bearer and
-  // signed Telegram identity are independently validated by existing CRM routes.
-  const linkState=await phoneRequest('customer_sync_status_v1',{},true);
-  if(!live(g))return;
-  if(linkState.linked){
-   // A previous attempt may already have completed. Confirm this exact phone
-   // through the signed Telegram identity before accepting it as success.
-   const own=await options.telegram('customer_sync_status_v1');
-   const identity=await options.telegram('identity');
-   if(!live(g))return;
-   if(own.linked!==true||phoneNumber(identity.profile?.phone)!==verified)throw Error('Этот номер уже используется в другом кабинете. Обратитесь в магазин.');
-   clear();dialog.close();options.onLogin(identity);return;
+  const complete=identity=>{clear();dialog.close();options.onLogin(identity)};
+  const verifyLinked=async()=>{
+   const own=await step(g,'ownLink','Проверяем связь кабинетов',()=>options.telegram('customer_sync_status_v1'));
+   const identity=await step(g,'ownIdentity','Открываем личный кабинет',()=>options.telegram('identity'));
+   if(own.linked!==true||identity?.active!==true||phoneNumber(identity.profile?.phone)!==verified)throw Error('Этот номер уже используется в другом кабинете. Обратитесь в магазин.');
+   complete(identity);
+  };
+  if(loginSteps.accepted===true){
+   const current=await step(g,'finalIdentity','Открываем личный кабинет',()=>options.telegram('identity'));
+   if(current?.active!==true||phoneNumber(current.profile?.phone)!==verified)throw Error('Не удалось проверить кабинет');
+   complete(current);return;
   }
+  const linkState=await step(g,'linkStatus','Проверяем связь кабинетов',()=>phoneRequest('customer_sync_status_v1',{},true));
+  if(linkState.linked){await verifyLinked();return}
   if(!validProfile(saved)){
-   const result=await phoneRequest('pwa_profile_v1',{profile:profileFields(p)},true);
-   if(!live(g))return;
+   const result=await step(g,'profile','Сохраняем профиль',()=>phoneRequest('pwa_profile_v1',{profile:profileFields(p)},true));
    if(phoneNumber(result.verifiedPhone)!==verified||!validProfile(result.profile))throw Error('Не удалось сохранить профиль');
    saved=result.profile;
   }
   const profile={...profileFields(saved),phone:verified};
-  const identity=await options.telegram('account_enable',{accept:true,version:config.policyVersion,profile});
-  if(!live(g))return;
+  const identity=await step(g,'enabled','Подключаем кабинет Telegram',()=>options.telegram('account_enable',{accept:true,version:config.policyVersion,profile}));
   if(identity?.active!==true||phoneNumber(identity.profile?.phone)!==verified)throw Error('Не удалось открыть кабинет Telegram');
-  const issue=await phoneRequest('customer_sync_issue_v1',{},true);
-  if(!live(g))return;
-  if(issue.linked||!TOKEN.test(issue.code||''))throw Error('Кабинет уже связан. Повторите вход.');
-  const result=await options.telegram('customer_sync_accept_v1',{code:issue.code});
-  if(!live(g))return;
+  const issue=await step(g,'issue','Подготавливаем синхронизацию',()=>phoneRequest('customer_sync_issue_v1',{},true));
+  if(issue.linked){delete loginSteps.linkStatus;await verifyLinked();return}
+  if(!TOKEN.test(issue.code||''))throw Error('Не удалось подготовить синхронизацию');
+  let result;
+  try{result=await step(g,'accept','Синхронизируем кабинеты',()=>options.telegram('customer_sync_accept_v1',{code:issue.code}))}
+  catch(e){
+   // A response can be lost after the server committed the link. Recheck
+   // link ownership before issuing another code or attempting another accept.
+   if(live(g)){delete loginSteps.linkStatus;delete loginSteps.issue;delete loginSteps.ownLink;delete loginSteps.ownIdentity}
+   throw e;
+  }
   if(result.linked!==true)throw Error('Не удалось завершить вход');
-  const current=await options.telegram('identity');
-  if(!live(g))return;
+  loginSteps.accepted=true;
+  const current=await step(g,'finalIdentity','Открываем личный кабинет',()=>options.telegram('identity'));
   if(current?.active!==true||phoneNumber(current.profile?.phone)!==verified)throw Error('Не удалось проверить кабинет');
-  clear();dialog.close();options.onLogin(current);
+  complete(current);
  }
  function profileForm(){
   show('pcLoginProfile');$('pcLoginFirst').value=legacy?.firstName||'';$('pcLoginLast').value=legacy?.lastName||'';$('pcLoginMiddle').value=legacy?.patronymic||'';
@@ -234,10 +251,10 @@ function createPhoneLogin(options){
   status('Телефон подтверждён. Заполните данные один раз.');
  }
  async function afterPhone(g){
-  const result=await phoneRequest('pwa_identity_v1',{},true);
+  const result=await step(g,'phoneIdentity','Загружаем подтверждённый профиль',()=>phoneRequest('pwa_identity_v1',{},true));
   if(!live(g))return;
   if(phoneNumber(result.verifiedPhone)!==verified)throw Error('Подтверждён другой номер телефона');
-  saved=result.profile;
+  if(!validProfile(saved))saved=result.profile;
   if(validProfile(saved))await finish(g,saved);
   else if(validProfile(legacy)&&phoneNumber(legacy.phone)===verified)await finish(g,legacy);
   else profileForm();
