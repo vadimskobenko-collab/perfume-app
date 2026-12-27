@@ -2119,7 +2119,7 @@ async function load(){
   pcCatalogReady=true;
   products=(r.data||[]).map(p=>{const parsed=unpackProductDescription(p.description);return applyShopSettings({...p,description:parsed.description,filterMeta:parsed.meta,product_images:(p.product_images||[]).sort((a,b)=>a.sort_order-b.sort_order)},settings)});
   weekIds=products.filter(p=>p.week_slot!=null).sort((a,b)=>a.week_slot-b.week_slot).map(p=>String(p.id));
-  await restoreBasket();customerSync?.refresh();scInitFromUrl();renderCategories();renderAttributeFilters();scentGuide.refresh();render();loadWeek();if(builder.open)displaySet();aromaOpenDeepLink();
+  await restoreBasket();customerSync?.refresh();scInitFromUrl();renderCategories();renderAttributeFilters();scentGuide.refresh();render();loadWeek();if(builder.open)displaySet();if(!giftSetOpenDeepLink())aromaOpenDeepLink();
 }
 function toggleSale(enabled){
   v2SetPage('catalog',false);
@@ -3258,6 +3258,15 @@ function displaySet(){
   const count=slots.filter(Boolean).length;
   $('setNext').disabled=count!==3||!eligible;
   $('setHint').textContent=eligible?'Выбрано '+count+' из 3'+(totalPrice()?' · Сет оформляется отдельно от корзины':''):'Дождись загрузки каталога или обнови страницу.';
+}
+let giftSetDeepLinkConsumed=false;
+function giftSetOpenDeepLink(){
+  if(giftSetDeepLinkConsumed)return false;
+  const q=new URLSearchParams(location.search);
+  if(q.get('giftSet')!=='1')return false;
+  giftSetDeepLinkConsumed=true;
+  if(!builder.open)openBuilder();
+  return true;
 }
 function openBuilder(){
   displaySet();
