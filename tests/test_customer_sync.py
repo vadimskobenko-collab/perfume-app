@@ -96,6 +96,42 @@ class Integration(unittest.TestCase):
         self.assertFalse(self.call("customer_sync_status_v1",header=self.other)["linked"])
         self.assertTrue(self.call("customer_sync_status_v1",header=self.g)["linked"])
         self.assertTrue(self.call("customer_sync_status_v1",init=self.tg)["linked"])
+    def test_call_to_telegram_login_and_resume(self):
+        class Provider:
+            calls=0
+            def start(self,phone):
+                self.calls+=1
+                return dict(check_id="100-"+str(self.calls),dial="+78000000000")
+            def status(self,check_id):return "verified"
+        provider=Provider()
+        now=int(time.time())
+        app=PwaCustomer(appdb,provider,None,None,clock=lambda:now)
+        app.error_type=PwaError
+        def legacy(data,header):
+            if data["action"].startswith("pwa_"):
+                return app.dispatch(data,header)
+            return self.legacy(data,header)
+        def request(action,shop,header="",**kw):
+            return sync.execute(dict(action=action,shop=shop,**kw),header,legacy,lambda:app,True)
+        for shop,dbshop,uid,phone in (("gagarin","gagarin",201,"79990000003"),("minina","by_minina",202,"79990000004")):
+            init=self.telegram(shop,uid,phone)
+            self.legacy_profiles.pop((shop,uid))
+            start=request("pwa_call_start_v1",shop,phone="+"+phone,accept=True,version=POLICY)
+            now+=6
+            verified=request("pwa_call_status_v1",shop,challenge=start["challenge"])
+            self.assertEqual(verified["status"],"verified")
+            bearer="Bearer "+verified["session_token"]
+            self.assertEqual(request("pwa_identity_v1",shop,bearer)["verifiedPhone"],"+"+phone)
+            self.assertFalse(request("customer_sync_status_v1",shop,bearer)["linked"])
+            self.assertEqual(request("pwa_profile_v1",shop,bearer,profile=self.profile)["profile"],self.profile)
+            request("account_enable",shop,init=init,accept=True,version="fixture",profile=dict(self.profile,phone=phone))
+            code=request("customer_sync_issue_v1",shop,bearer)["code"]
+            self.assertTrue(request("customer_sync_accept_v1",shop,init=init,code=code)["linked"])
+            self.assertTrue(request("customer_sync_status_v1",shop,bearer)["linked"])
+            self.assertTrue(request("customer_sync_status_v1",shop,init=init)["linked"])
+            self.assertEqual(request("identity",shop,init=init)["profile"]["phone"],phone)
+            self.assertTrue(request("customer_sync_issue_v1",shop,bearer)["linked"])
+        self.assertEqual(provider.calls,2)
     def test_expired_code(self):
         code=self.call("customer_sync_issue_v1",header=self.g)["code"]
         with db() as con,con.cursor() as c:c.execute("UPDATE crm.customer_sync_links_v1 SET challenge_until=now()-interval '1 second'")
