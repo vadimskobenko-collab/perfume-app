@@ -27,6 +27,7 @@ profile={firstName:'Тест',lastName:'Покупатель',patronymic:'',birt
 let linked=false,state={},code='c'.repeat(43),issued=0,callStarted=0,callVerified=false,accepted=0,tgActive=true;
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
 const errors=[];
+let lostVerifiedIdentity=false;
 async function setup(isTg){
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  await context.addInitScript(({isTg,shop})=>{
@@ -50,7 +51,7 @@ async function setup(isTg){
    if(d.action==='pwa_call_start_v1'){assert.equal(isTg,true);assert.equal(d.phone,phone);assert.equal(d.accept,true);assert.equal(d.version,publicConfig.pwaPolicyVersion);callStarted++;return send({status:'pending',challenge:'q'.repeat(43),dial:'+79990000000',expires_in:300})}
    if(d.action==='pwa_call_status_v1'){assert.equal(d.challenge,'q'.repeat(43));return send(callVerified?{status:'verified',session_token:'t'.repeat(43)}:{status:'pending'})}
    if(d.action==='inbox'||d.action==='inbox_read')return send({items:[],ok:true});
-   if(d.action==='pwa_identity_v1'){assert.equal(route.request().headers().authorization,'Bearer '+(isTg?'t':'s').repeat(43));return send({verifiedPhone:phone,profile,accountId})}
+   if(d.action==='pwa_identity_v1'){assert.equal(route.request().headers().authorization,'Bearer '+(isTg?'t':'s').repeat(43));if(isTg&&!lostVerifiedIdentity){lostVerifiedIdentity=true;return route.abort('failed')}return send({verifiedPhone:phone,profile,accountId})}
    if(d.action==='pwa_history_v1')return send({orders:[]});
    if(d.action==='pwa_logout_v1')return send({ok:true});
    if(d.action.startsWith('customer_sync_')){
@@ -134,7 +135,7 @@ try{
  await pwa.locator('#v2Nav [data-v2-tab="catalog"]').click();
  await pwa.locator('#catalog .favorite-toggle[aria-pressed="false"]').waitFor({state:'visible'});
  assert.equal(issued,1,'linked account must not request another challenge');
- assert.equal(accepted,1);assert.equal(callStarted,1);
+ assert.equal(accepted,1);assert.equal(callStarted,1);assert.equal(lostVerifiedIdentity,true,'simulated network error after verification');
  assert.deepEqual(errors,[]);
  console.log(shop+': unified verified-phone login without handoff, automatic favorite/cart/PVZ sync and isolated guest state (mock CRM)');
 }finally{await browser.close();await new Promise(r=>server.close(r))}
