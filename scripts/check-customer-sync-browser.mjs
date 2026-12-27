@@ -34,7 +34,7 @@ const telegramOrderRequests=[],telegramOrders=new Map();let loseTelegramOrderRes
 async function setup(isTg,extraCatalog=false){
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  await context.addInitScript(({isTg,shop})=>{
-  if(isTg){window.__qaOrderLinks=[];window.__qaCopied='';const copy=document.execCommand.bind(document);document.execCommand=cmd=>{if(cmd==='copy'){const el=document.getElementById('orderConfirmedMessage');if(el&&el.value){window.__qaCopied=el.value;return true}}return copy(cmd)};window.Telegram={WebApp:{openTelegramLink(url){window.__qaOrderLinks.push(url)},initData:'fixture-signed',initDataUnsafe:{user:{id:123}},ready(){},expand(){},onEvent(){},offEvent(){},isVersionAtLeast(){return false},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}}}}}
+  if(isTg){window.__qaOrderLinks=[];window.Telegram={WebApp:{openTelegramLink(url){window.__qaOrderLinks.push(url)},initData:'fixture-signed',initDataUnsafe:{user:{id:123}},ready(){},expand(){},onEvent(){},offEvent(){},isVersionAtLeast(){return false},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}}}}}
   else {try{localStorage.setItem('perfume-pwa-pilot-v1:'+shop,'s'.repeat(43))}catch{}}
  },{isTg,shop});
  const page=await context.newPage();page.on('pageerror',e=>errors.push((isTg?'TG: ':'PWA: ')+e.message));page.on('dialog',d=>d.accept());
@@ -235,17 +235,17 @@ try{
  await tg.locator('input[name="deliveryMethod"][value="pickup"]').click();
  await tg.locator('#orderComment').fill('Тестовая строка 1\nТестовая строка 2');
  await tg.locator('#checkoutForm button[type=submit]').click();
- await tg.locator('#orderConfirmedDialog[open]').waitFor({state:'visible'});
+ await tg.waitForFunction(()=>window.__qaOrderLinks.length===1);
+ await tg.locator('#checkoutOverlay').waitFor({state:'hidden'});
+ assert.equal(await tg.locator('#orderConfirmedDialog').count(),0);
  assert.equal(telegramOrders.size,1,'lost server response must not duplicate order');
  assert.equal(telegramOrderRequests.length,2);
  assert.equal(telegramOrderRequests[0].id,telegramOrderRequests[1].id);
- const draft=await tg.locator('#orderConfirmedMessage').inputValue();
- assert.match(draft,/000001/);assert.match(draft,/Test Aroma/);assert.match(draft,/30 мл/);assert.match(draft,/4[\s\u00a0\u202f]?500 ₽/);assert.match(draft,/Тестовая строка 1 Тестовая строка 2/);
- await tg.locator('#orderConfirmedSend').click();
- assert.equal(await tg.evaluate(()=>window.__qaCopied),draft);
  const links=await tg.evaluate(()=>window.__qaOrderLinks);
- assert.equal(links.length,1);assert.equal(new URL(links[0]).searchParams.get('text'),draft);
- await tg.locator('#orderConfirmedClose').click();
+ assert.equal(links.length,1);
+ assert.equal(new URL(links[0]).pathname.toLowerCase(),shop==='minina'?'/mr11_mr':'/gagarin_parfume_shop');
+ const draft=new URL(links[0]).searchParams.get('text');
+ assert.match(draft,/000001/);assert.match(draft,/Test Aroma/);assert.match(draft,/30 мл/);assert.match(draft,/4[\s\u00a0\u202f]?500 ₽/);assert.match(draft,/Тестовая строка 1 Тестовая строка 2/);
  await wait(()=>!state.cart?.value?.cart?.one,'confirmed order clears synchronized cart');
  // Saved collections: create, restore after reload, open, edit and delete on both surfaces.
  for(const isTg of [true,false]){
@@ -283,6 +283,6 @@ try{
   await page.context().close();
  }
  assert.deepEqual(errors,[]);
- console.log(shop+': Telegram order retry, full message, clipboard, and saved collections on both surfaces passed (isolated fixtures)');
+ console.log(shop+': Telegram order retry, automatic Telegram chat handoff with full message, and saved collections on both surfaces passed (isolated fixtures)');
  console.log(shop+': unified verified-phone login without handoff, automatic favorite/cart/PVZ sync and isolated guest state (mock CRM)');
 }finally{await browser.close();await new Promise(r=>server.close(r))}

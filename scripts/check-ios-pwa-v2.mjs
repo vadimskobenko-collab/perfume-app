@@ -25,11 +25,12 @@ const origin='http://127.0.0.1:'+server.address().port;
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
 try{
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3,serviceWorkers:'block'});
- const page=await context.newPage(),errors=[];
+ const page=await context.newPage(),errors=[],chatLinks=[];
  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await page.route('**/*',async route=>{
   const u=new URL(route.request().url());
   if(u.origin===origin)return route.continue();
+  if(u.hostname==='t.me'&&route.request().isNavigationRequest()){chatLinks.push(u);return route.fulfill({status:204,body:''});}
   if(u.href.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'))return route.fulfill({contentType:'application/javascript',body:stub});
   if(u.origin==='https://perfume-crm.duckdns.org'&&u.pathname==='/api'){
    const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'};
@@ -105,7 +106,14 @@ try{
  await page.locator('#promoCode').fill('BLIZKIE100');await page.locator('#promoApply').click();
  await page.waitForFunction(()=>document.getElementById('promoStatus').textContent.includes('Промокод применён'));
  const submit=page.locator('#checkoutForm button[type=submit]');await submit.click();await page.locator('#checkoutError').waitFor({state:'visible'});
- await submit.click();await page.locator('#pwaCustomerHistoryPanel').waitFor({state:'visible'});
+ await submit.click();
+ await page.locator('#checkoutOverlay').waitFor({state:'hidden'});
+ for(let i=0;i<40&&!chatLinks.length;i++)await new Promise(r=>setTimeout(r,100));
+ assert.equal(chatLinks.length,1);assert.equal(chatLinks[0].pathname.toLowerCase(),shop==='minina'?'/mr11_mr':'/gagarin_parfume_shop');
+ const draft=chatLinks[0].searchParams.get('text');assert.match(draft,/000001/);assert.match(draft,/Test Aroma/);assert.match(draft,/BLIZKIE100/);assert.match(draft,/Тестовый адрес 12/);
+ await page.locator('#v2Nav [data-v2-tab="profile"]').click();
+ await page.locator('#pwaCustomerOrders').click();
+ await page.locator('#pwaCustomerHistoryPanel').waitFor({state:'visible'});
  const first=page.locator('#pwaCustomerHistory .pwa-order-card').filter({hasText:'000001'});await first.waitFor();
  assert.equal(orders.length,1);const submits=requests.filter(r=>r.action==='pwa_pilot_order_v1');assert.equal(submits.length,2);assert.equal(submits[0].id,submits[1].id);
  const ready=page.locator('#pwaCustomerHistory .pwa-order-card').filter({hasText:'000002'});assert.equal(await ready.getByRole('button',{name:'Отменить заказ'}).count(),0);
@@ -122,7 +130,9 @@ try{
  assert.equal(await page.locator('#checkoutPromoSaving').isVisible(),false);
  assert.equal((await page.locator('#checkoutFinalTotal').textContent()).replace(/\D/g,''),'1500');
  await page.locator('#checkoutForm button[type=submit]').click();
- await page.locator('#pwaCustomerHistoryPanel').waitFor({state:'visible'});
+ await page.locator('#checkoutOverlay').waitFor({state:'hidden'});
+ for(let i=0;i<40&&chatLinks.length<2;i++)await new Promise(r=>setTimeout(r,100));
+ assert.equal(chatLinks.length,2);assert.doesNotMatch(chatLinks[1].searchParams.get('text'),/Промокод:/);
  assert.equal(orders.length,2);
  assert.notEqual(orders[0].id,orders[1].id);
  assert.equal(Object.hasOwn(orders[1],'promo'),false);
@@ -135,5 +145,5 @@ try{
  await page.locator('#checkoutBasketRows [data-basket-action=remove]').click();
  await page.locator('#checkoutOverlay').waitFor({state:'hidden'});
  assert.equal(await page.locator('#v2NavCartCount').isVisible(),false);
- assert.deepEqual(errors,[]);console.log(shop+': phone, date, profile, saved pickup point, bilingual filters, promo, authenticated checkout, idempotency, cancellation and session restoration passed (mock CRM; zero live calls/orders)');
+ assert.deepEqual(errors,[]);console.log(shop+': phone, date, profile, saved pickup point, bilingual filters, promo, authenticated checkout, automatic Telegram draft, idempotency, cancellation and session restoration passed (mock CRM; zero live calls/orders)');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

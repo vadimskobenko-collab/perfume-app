@@ -1195,7 +1195,7 @@ body:has(#pwaCustomerDialog[open]){overflow:hidden}
       <div id="checkoutPriceSummary"><div><span>Итого к оплате</span><strong id="checkoutFinalTotal"></strong></div><p id="checkoutPromoSaving" hidden></p></div>
       <div class="checkout-error" id="checkoutError" role="alert" hidden></div>
       <button class="checkout-submit" type="submit">Оформить заказ</button>
-      <p class="checkout-footnote">Заказ поступит в магазин после подтверждения. Оплата согласовывается с магазином.</p>
+      <p class="checkout-footnote">После подтверждения откроется чат магазина с готовым сообщением. Нажмите «Отправить».</p>
     </form>
   </section>
 </div>
@@ -3415,7 +3415,7 @@ function openCheckout(order=null){
   $('pcRememberPoint').closest('label').hidden=false;
   const pickup=document.querySelector('input[name="deliveryMethod"][value="pickup"]');
   if(pickup){pickup.disabled=false;pickup.closest('label').hidden=false;if(crmShop==='minina')document.querySelector('input[name="deliveryMethod"][value="ozon"]').checked=true;}
-  document.querySelector('.checkout-footnote').textContent='Заказ поступит в магазин после подтверждения. Оплата согласовывается с магазином.';
+  document.querySelector('.checkout-footnote').textContent='После подтверждения откроется чат магазина с готовым сообщением. Нажмите «Отправить».';
   $('ozonPhone').value=pcPreferredPhone(phoneCheckout?'':pcPoints.find(p=>p.phone)?.phone);
   $('ozonPhone').setCustomValidity('');
   updateDeliveryFields();
@@ -3438,6 +3438,11 @@ $('checkout').onclick=()=>openCheckout();
 $('checkoutClose').onclick=closeCheckout;
 $('checkoutOverlay').addEventListener('click',e=>{if(e.target===$('checkoutOverlay'))closeCheckout()});
 document.querySelectorAll('input[name="deliveryMethod"]').forEach(r=>r.addEventListener('change',updateDeliveryFields));
+function openOrderChat(message){
+ const link='https://t.me/'+ORDER_CHAT+'?text='+encodeURIComponent(message);
+ try{if(tg?.initData&&typeof tg.openTelegramLink==='function'){tg.openTelegramLink(link);return}}catch{}
+ window.location.href=link;
+}
 $('checkoutForm').addEventListener('submit',async e=>{
   e.preventDefault();
   if(promoSubmitting||promoChecking||!$('checkoutOverlay').classList.contains('open'))return;
@@ -3541,8 +3546,8 @@ $('checkoutForm').addEventListener('submit',async e=>{
     const pointSaved=!rememberPoint||pwa.savePoint(city,address);
     const wasSet=!!setOrder;closeCheckout();clearPurchasedBasket(wasSet);render();
     v2Toast('Заказ № '+directNumber+' принят магазином');haptic('heavy');
-    if(!pointSaved)alert('Заказ принят, но не удалось сохранить адрес ПВЗ на устройстве.');
-    pwa.openHistory();return;
+    if(!pointSaved)console.warn('Заказ принят, но ПВЗ не сохранён.');
+    openOrderChat('Заказ № '+directNumber+'\n\n'+message);return;
   }
   return;
 });
