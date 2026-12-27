@@ -1438,11 +1438,11 @@ async function pcRefreshIdentity(){
   const seq=++pcAccountSeq;
   const read=async()=>{const r=await contactApi('identity',{init:tg.initData});if(typeof r?.active!=='boolean')throw Error('Некорректный ответ магазина');return r};
   pcIdentityTask=(async()=>{
-    let result,error;
+    let result,error,authFailures=0;
     for(let i=0;i<2;i++){
       if(seq!==pcAccountSeq||pcAccountBusy)return;
       try{result=await read();error=null;if(result.active||!pcAccountActive||i===1)break}
-      catch(e){error=e;result=null}
+      catch(e){error=e;result=null;if(e?.status===401||e?.status===403)authFailures++}
       if(i===0)await new Promise(resolve=>setTimeout(resolve,900));
     }
     if(seq!==pcAccountSeq||pcAccountBusy)return;
@@ -1452,7 +1452,7 @@ async function pcRefreshIdentity(){
       pcUseStatus(result);pcDrawAccount();return;
     }
     // A transport failure is not a logout; two explicit auth failures are.
-    if(error?.status===401||error?.status===403){
+    if(authFailures===2){
       pcPhoneLinked=false;pcAccountActive=false;pcSubscribed=false;customerSync?.reset();
       pcAccountMessage='Не удалось подтвердить сессию Telegram. Откройте магазин заново.';
     }else if(!pcAccountActive){pcAccountMessage='Не удалось обновить настройки. Повторим автоматически.'}
