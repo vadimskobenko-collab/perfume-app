@@ -1,0 +1,63 @@
+name: Verify public GAGARIN gift set link
+on:
+  push:
+    branches: ['content/gifts-20261227-assets']
+    paths: ['.github/workflows/check-gift-set-link.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify published HTML, JPEG and direct constructor route
+        run: |
+          python3 - <<'PY'
+          from urllib.request import urlopen,Request
+          from html.parser import HTMLParser
+          import time
+          base='https://vadimskobenko-collab.github.io/perfume-app/'
+          class Meta(HTMLParser):
+              def __init__(self): super().__init__();self.meta={};self.links=[]
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=='meta': self.meta[a.get('property',a.get('name',''))]=a.get('content','')
+                  if tag=='a':self.links.append(a.get('href',''))
+          def get(url):
+              with urlopen(Request(url,headers={'User-Agent':'TelegramBot (like TwitterBot)'}),timeout=15) as r:
+                  assert r.status==200
+                  return r.headers.get('Content-Type'),r.read()
+          for attempt in range(12):
+              try:
+                  _,html=get(base+'gift-set-share.html?v=20261227')
+                  p=Meta();p.feed(html.decode());m=p.meta
+                  assert m['og:type']=='article' and m['twitter:card']=='summary'
+                  assert m['og:image:width']==m['og:image:height']=='200'
+                  assert p.links[0]==base+'index.html?giftSet=1'
+                  assert b'location.replace' in html
+                  mime,jpg=get(m['og:image']);assert 'image/jpeg' in mime and jpg[:2]==b'\xff\xd8'
+                  _,catalog=get(p.links[0]);assert b"q.get('giftSet')!=='1'" in catalog and b'if(!builder.open)openBuilder()' in catalog and b'if(!giftSetOpenDeepLink())aromaOpenDeepLink()' in catalog
+                  print('PASS: public share page 200, JPEG 200, compact metadata and catalog route published',flush=True)
+                  break
+              except Exception as e:
+                  print(str(e),flush=True)
+                  if attempt==11:raise
+                  time.sleep(8)
+          PY
+      - name: Exercise public link in mobile browser
+        run: |
+          npm install --no-save playwright@1.51.1
+          npx playwright install chromium
+          node --input-type=module <<'JS'
+          import { chromium } from 'playwright';
+          const browser=await chromium.launch({headless:true});
+          try {
+            const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+            await page.goto('https://vadimskobenko-collab.github.io/perfume-app/gift-set-share.html?v=20261227',{waitUntil:'domcontentloaded'});
+            await page.waitForURL(/index\.html\?giftSet=1/);
+            await page.locator('#setDialog[open]').waitFor({timeout:45000});
+            await page.locator('#setSlots button:not([disabled])').first().click();
+            await page.locator('#setResults button').first().waitFor({timeout:15000});
+            console.log('PASS: click-through opens existing set builder, fragrance picker populated');
+          } finally { await browser.close(); }
+          JS
