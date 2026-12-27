@@ -102,6 +102,10 @@ try{
  await tg.locator('#pcLoginDial').waitFor({state:'visible'});
  assert.equal(issued,0);assert.equal(accepted,0);assert.equal(linked,false);
  callVerified=true;
+ await tg.locator('#pcLoginStatus').filter({hasText:'Восстанавливаем соединение'}).waitFor({state:'visible',timeout:20000});
+ await tg.locator('#pcLoginClose').click();
+ await tg.locator('#pcPhoneLogin').waitFor({state:'hidden'});
+ await tg.locator('#v2Nav [data-v2-tab="profile"]').click();
  await tg.locator('#pcDialog').waitFor({state:'visible',timeout:30000});
  await wait(()=>linked&&accepted===1,'Automatic link after phone verification');
  assert.equal(await tg.locator('#tgSyncMount [data-sync-link]').count(),0);
