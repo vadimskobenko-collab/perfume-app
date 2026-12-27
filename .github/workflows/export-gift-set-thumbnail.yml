@@ -1,0 +1,37 @@
+name: Export gift set banner thumbnail
+on:
+  push:
+    branches: ['content/gifts-20261227-assets']
+    paths: ['.github/workflows/export-gift-set-thumbnail.yml']
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - run: python3 -m pip install Pillow==11.3.0
+      - name: Make square JPEG from exact existing set banner
+        run: |
+          python3 - <<'PY'
+          from PIL import Image,ImageOps
+          from io import BytesIO
+          from pathlib import Path
+          import base64,re
+          s=Path('index.html').read_text()
+          m=re.search(r'<button[^>]+id="buildSet"[^>]*>\s*<img[^>]+src="data:image/webp;base64,([^"]+)"',s)
+          assert m
+          im=Image.open(BytesIO(base64.b64decode(m.group(1)))).convert('RGB')
+          print('ORIGINAL_DIMENSIONS',im.size)
+          thumb=ImageOps.fit(im,(200,200),method=Image.Resampling.LANCZOS,centering=(.88,.5))
+          out=BytesIO();thumb.save(out,'JPEG',quality=82,optimize=True)
+          Path('gift-set-preview.jpg').write_bytes(out.getvalue())
+          print('THUMBNAIL_BASE64_BEGIN'+base64.b64encode(out.getvalue()).decode()+'THUMBNAIL_BASE64_END')
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gift-set-preview
+          path: gift-set-preview.jpg
+          retention-days: 7
