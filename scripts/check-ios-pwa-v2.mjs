@@ -86,7 +86,16 @@ try{
  await page.locator('label.delivery-option').filter({has:page.locator('input[value=ozon]')}).click();
  assert.equal(await page.locator('#ozonPhone').inputValue(),'+7 (999) 123-45-67');
  assert.equal(await page.locator('#ozonCity').inputValue(),'Москва');assert.equal(await page.locator('#ozonAddress').inputValue(),'Тестовый адрес 12');
- if(shop==='minina')assert.ok(await page.locator('input[name=deliveryMethod][value=pickup]').count()===0||await page.locator('input[name=deliveryMethod][value=pickup]').isDisabled());
+ const pickup=page.locator('input[name=deliveryMethod][value=pickup]');
+ assert.equal(await pickup.isEnabled(),true);
+ await pickup.click();
+ assert.equal(await pickup.isChecked(),true);
+ await page.locator('#ozonFields').waitFor({state:'hidden'});
+ await page.locator('#pickupNote').waitFor({state:'visible'});
+ assert.equal(await page.locator('#ozonPhone').inputValue(),'+7 (999) 123-45-67');
+ await page.locator('input[name=deliveryMethod][value=ozon]').click();
+ await page.locator('#ozonFields').waitFor({state:'visible'});
+ assert.equal(await page.locator('#ozonAddress').inputValue(),'Тестовый адрес 12');
  await page.locator('#promoCode').fill('BLIZKIE100');await page.locator('#promoApply').click();
  await page.waitForFunction(()=>document.getElementById('promoStatus').textContent.includes('Промокод применён'));
  const submit=page.locator('#checkoutForm button[type=submit]');await submit.click();await page.locator('#checkoutError').waitFor({state:'visible'});
