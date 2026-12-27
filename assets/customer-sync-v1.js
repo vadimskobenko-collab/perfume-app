@@ -86,7 +86,7 @@ function create(options){
  }
  function flush(){
   if(writing)return writeTask;
-  if(running||!active||!check()||!options.canRefresh())return;
+  if(running||!active||!check()||!(options.canWrite||options.canRefresh)())return;
   writing=true;const g=generation;
   writeTask=(async()=>{try{
    for(const k of kinds){
@@ -103,7 +103,7 @@ function create(options){
       continue;
      }
      base[k]={revision:result.revision,value:remote};
-     if(equal(pending[k],wanted)){delete pending[k];apply(k,remote)}
+     if(equal(pending[k],wanted)){delete pending[k];if(!equal(options.snapshot(k),remote))apply(k,remote)}
      else pending[k]=rebase(k,wanted,pending[k],remote);
      saveJournal();
     }
