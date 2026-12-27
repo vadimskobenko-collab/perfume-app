@@ -3558,7 +3558,7 @@ customerSync=window.createPerfumeCustomerSync?.({
 
 phoneLogin=window.createPerfumePhoneLogin?.({
  shop:crmShop,base:crmBase,
- telegram:(action,extra={})=>contactApi(action,{init:tg.initData,...extra}),
+ telegramInit:()=>tg?.initData,
  onLogin:data=>{
   pcUseStatus(data);
   customerSync?.authorizeImport();

@@ -181,7 +181,7 @@ function createPhoneLogin(options){
  }
  // Telegram's embedded WebKit can lose a fetch across a phone call. Use
  // the standard XHR transport here, retaining the same authenticated API.
- async function phoneRequest(action,extra={},auth=false){
+ async function phoneRequest(action,extra={},auth=false,legacyTelegram=false){
   if(auth&&!TOKEN.test(session||''))throw Error('Подтвердите телефон');
   return new Promise((resolve,reject)=>{
    const xhr=new XMLHttpRequest();
@@ -195,7 +195,7 @@ function createPhoneLogin(options){
      const fallback=xhr.status===429?'Слишком много попыток. Дождитесь окончания предыдущей проверки.':'Сервис авторизации временно недоступен (HTTP '+xhr.status+').';
      reject(Object.assign(Error(typeof data?.error==='string'?data.error:fallback),{status:xhr.status}));return;
     }
-    if(!data||data.shop!==options.shop){reject(Error('Некорректный ответ магазина'));return}
+    if(!data||typeof data!=='object'||(data.shop!==options.shop&&!(legacyTelegram&&data.shop===undefined))){reject(Error('Некорректный ответ магазина'));return}
     resolve(data);
    };
    xhr.onerror=()=>reject(Object.assign(Error('Не удалось подключиться к серверу авторизации'),{name:'NetworkError'}));
@@ -203,6 +203,12 @@ function createPhoneLogin(options){
    xhr.onabort=xhr.ontimeout;
    xhr.send(JSON.stringify({action,shop:options.shop,...extra}));
   });
+ }
+ // Send the signed Telegram proof using the same transport as the phone proof.
+ function telegramRequest(action,extra={}){
+  const init=options.telegramInit?.();
+  if(typeof init!=='string'||!init)throw Error('Откройте магазин через Telegram');
+  return phoneRequest(action,{...extra,init},false,true);
  }
  // Retain only successful steps for this verified, in-memory session.
  const loginSteps=Object.create(null);
@@ -221,13 +227,13 @@ function createPhoneLogin(options){
   if(!live(g))return;
   const complete=identity=>{clear();dialog.close();options.onLogin(identity)};
   const verifyLinked=async()=>{
-   const own=await step(g,'ownLink','Проверяем связь кабинетов',()=>options.telegram('customer_sync_status_v1'));
-   const identity=await step(g,'ownIdentity','Открываем личный кабинет',()=>options.telegram('identity'));
+   const own=await step(g,'ownLink','Проверяем связь кабинетов',()=>telegramRequest('customer_sync_status_v1'));
+   const identity=await step(g,'ownIdentity','Открываем личный кабинет',()=>telegramRequest('identity'));
    if(own.linked!==true||identity?.active!==true||phoneNumber(identity.profile?.phone)!==verified)throw Error('Этот номер уже используется в другом кабинете. Обратитесь в магазин.');
    complete(identity);
   };
   if(loginSteps.accepted===true){
-   const current=await step(g,'finalIdentity','Открываем личный кабинет',()=>options.telegram('identity'));
+   const current=await step(g,'finalIdentity','Открываем личный кабинет',()=>telegramRequest('identity'));
    if(current?.active!==true||phoneNumber(current.profile?.phone)!==verified)throw Error('Не удалось проверить кабинет');
    complete(current);return;
   }
@@ -239,14 +245,14 @@ function createPhoneLogin(options){
    saved=result.profile;
   }
   const profile={...profileFields(saved),phone:verified};
-  const identity=await step(g,'enabled','Подключаем кабинет Telegram',()=>options.telegram('account_enable',{accept:true,version:config.policyVersion,profile}));
+  const identity=await step(g,'enabled','Подключаем кабинет Telegram',()=>telegramRequest('account_enable',{accept:true,version:config.policyVersion,profile}));
   if(identity?.active!==true||phoneNumber(identity.profile?.phone)!==verified)throw Error('Не удалось открыть кабинет Telegram');
   const issue=await step(g,'issue','Подготавливаем синхронизацию',()=>phoneRequest('customer_sync_issue_v1',{},true));
   if(issue.linked){delete loginSteps.linkStatus;await verifyLinked();return}
   if(!TOKEN.test(issue.code||''))throw Error('Не удалось подготовить синхронизацию');
   let result;
   loginSteps.acceptPending=true;
-  try{result=await step(g,'accept','Синхронизируем кабинеты',()=>options.telegram('customer_sync_accept_v1',{code:issue.code}))}
+  try{result=await step(g,'accept','Синхронизируем кабинеты',()=>telegramRequest('customer_sync_accept_v1',{code:issue.code}))}
   catch(e){
    // A response can be lost after the server committed the link. Recheck
    // link ownership before issuing another code or attempting another accept.
@@ -255,7 +261,7 @@ function createPhoneLogin(options){
   }
   if(result.linked!==true)throw Error('Не удалось завершить вход');
   loginSteps.accepted=true;delete loginSteps.acceptPending;
-  const current=await step(g,'finalIdentity','Открываем личный кабинет',()=>options.telegram('identity'));
+  const current=await step(g,'finalIdentity','Открываем личный кабинет',()=>telegramRequest('identity'));
   if(current?.active!==true||phoneNumber(current.profile?.phone)!==verified)throw Error('Не удалось проверить кабинет');
   complete(current);
  }
