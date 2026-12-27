@@ -374,7 +374,11 @@ body:has(#bnDialog[open]){overflow:hidden}
 <div class="row"><input type="file" id="mailImg" accept="image/png,image/jpeg"><button class="primary" id="sendCRM" disabled>Отправить</button></div>
 <div class="note">До 3 МБ. К сообщению добавятся кнопки «Перейти в каталог» и «Отписаться». Только для согласившихся подписчиков выбранного бота. Перед отправкой проверьте допустимость содержания.</div>
 </div>
-<div class="scroll" id="crmData"></div>
+<section id="pushAdmin" hidden style="border-top:1px solid var(--line);margin-top:20px;padding-top:16px">
+<h3>Push-уведомления приложения</h3><div class="row"><button type="button" id="pushAdminCount">Обновить число подписок</button><span id="pushAdminStatus" role="status" class="note">Только выбранный магазин.</span></div>
+<label>Заголовок <input id="pushAdminTitle" maxlength="80" placeholder="Например, аромат недели"></label>
+<label>Сообщение <textarea id="pushAdminBody" maxlength="200" placeholder="Текст уведомления"></textarea></label>
+<div class="row"><button type="button" class="primary" id="pushAdminSend">Отправить push</button></div><p class="note">Только покупателям, которые сами включили уведомления. Нажатие на push открывает приложение.</p></section><div class="scroll" id="crmData"></div>
 </div></details>
 <style id="customer-card-v1">
 #insights .crm-client-link{border:0;background:transparent;color:#81602e;font-weight:750;padding:3px 0;text-align:left;text-decoration:underline;text-decoration-color:#cdbb9c;text-underline-offset:3px;white-space:normal;min-width:100px}
@@ -1397,12 +1401,32 @@ mixOptions();mixDrawCosts();
 }catch(e){console.error('Mix supplier controls',e);}
 
 const crmSections=['overview','clients','orders','mail'];
+
+{
+ const endpoint='https://lsfvqgbcgykyyrdbgdtn.supabase.co/functions/v1/perfume-web-push';
+ const count=$('pushAdminCount'),send=$('pushAdminSend'),out=$('pushAdminStatus');let running=false;
+ async function pushRequest(source,action,extra={}){
+  const {data}=await db.auth.getSession();const token=data?.session?.access_token;if(!token)throw Error('Войдите в админку');
+  const r=await fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({shop:source,action,...extra}),signal:AbortSignal.timeout(60000)});
+  const d=await r.json();if(!r.ok||d.shop!==source)throw Error(d.error||'Не удалось выполнить операцию');return d;
+ }
+ count.onclick=async()=>{if(running)return;const source=shop;count.disabled=true;try{const d=await pushRequest(source,'count');if(shop===source)out.textContent='Подписок: '+d.count}catch(e){if(shop===source)out.textContent=e.message}finally{count.disabled=false}};
+ send.onclick=async()=>{
+  if(running)return;const source=shop,title=$('pushAdminTitle').value.trim(),body=$('pushAdminBody').value.trim();
+  if(!title||!body){out.textContent='Заполните заголовок и сообщение.';return}
+  if(!confirm('Отправить уведомление подписчикам '+shops[source]+'?'))return;
+  running=true;send.disabled=count.disabled=true;let cursor=null,total={sent:0,expired:0,failed:0};
+  try{do{if(shop!==source)throw Error('Магазин изменился');const r=await pushRequest(source,'broadcast',{title,body,cursor});for(const k of Object.keys(total))total[k]+=r[k];cursor=r.next;out.textContent='Принято сервисом push: '+total.sent+' · ошибок: '+total.failed+' · истекших: '+total.expired}while(cursor);$('pushAdminTitle').value='';$('pushAdminBody').value=''}catch(e){out.textContent='Рассылка остановлена. Принято: '+total.sent+'. '+e.message+' Не повторяйте автоматически.'}finally{running=false;send.disabled=count.disabled=false}
+ };
+}
+
 const navButtons=[...document.querySelectorAll('.admin-navigation [data-admin-section]')],workspaceButtons=[...$('adminWorkspaces').querySelectorAll('[data-admin-workspace]')];
 function navNotice(message=''){const e=$('adminNavNotice');e.textContent=message;e.hidden=!message;}
 function posBlocksNavigation(){if(activeSection!=='pos')return false;try{return typeof pos?.isBusy==='function'&&pos.isBusy()}catch(e){console.error('POS navigation',e);return !!$('posDialog')?.open}}
 function posCall(method,...args){try{return typeof pos?.[method]==='function'?pos[method](...args):undefined}catch(e){console.error('POS '+method,e);if(activeSection==='pos')navNotice('Кассовый модуль не ответил. Остальные разделы доступны.');}}
 
 function adminScope(){
+ $('pushAdmin').hidden=activeSection!=='mail';$('pushAdminStatus').textContent='Только выбранный магазин.';
  const shared=activeSection==='catalog';
  $('adminStoreName').textContent=shops[shop];$('adminScope').textContent=shared?'Общий каталог обоих магазинов':'Рабочая область магазина';
  if($('mixShop'))$('mixShop').textContent=shops[shop];

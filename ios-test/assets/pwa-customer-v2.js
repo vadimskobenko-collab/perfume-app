@@ -170,12 +170,13 @@ function applyInputMask(field,format,minCaret=0){
   $('pwaCustomerProfileBack').hidden=!identity?.profile;
   show('pwaCustomerProfilePanel');
  }
+ const push=window.createPerfumePush?.({shop,ready,standalone,getAuth:()=>session});
  function drawAccount(){
   const p=identity?.profile||{};
   $('pwaCustomerAccountName').textContent=[p.firstName,p.lastName].filter(Boolean).join(' ')||'Личный кабинет';
   $('pwaCustomerAvatar').textContent=(p.firstName||'П').slice(0,1).toLocaleUpperCase('ru');
   $('pwaCustomerAccountPhone').textContent=phoneMask(identity?.verifiedPhone||'');
-  show('pwaCustomerAccountPanel');options.onAccount?.();
+  show('pwaCustomerAccountPanel');push?.refresh();options.onAccount?.();
  }
  function finishReady(){
   if(!ready())return;
