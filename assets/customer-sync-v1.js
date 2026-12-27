@@ -213,7 +213,8 @@ function createPhoneLogin(options){
  const validProfile=p=>!!(p&&String(p.firstName||'').trim()&&String(p.lastName||'').trim()&&/^\d{4}-\d{2}-\d{2}$/.test(p.birthDate||''));
  const profileFields=p=>({firstName:String(p.firstName||'').trim(),lastName:String(p.lastName||'').trim(),patronymic:String(p.patronymic||'').trim(),birthDate:p.birthDate});
  const dialog=document.createElement('dialog');dialog.id='pcPhoneLogin';dialog.setAttribute('aria-labelledby','pcPhoneLoginTitle');
- dialog.innerHTML='<h2 id="pcPhoneLoginTitle">Вход в личный кабинет</h2><p id="pcPhoneLoginIntro">Подтвердите номер телефона, чтобы войти и сохранить текущие покупки.</p><form id="pcPhoneLoginForm"><label class="checkout-field">Номер телефона<input id="pcLoginNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="18" required placeholder="+7 (999) 123-45-67"></label><label class="pc-phone-consent"><input id="pcLoginConsent" type="checkbox" required> Согласен на обработку данных и использование единого кабинета магазина на моих устройствах.</label><a id="pcLoginPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><p class="pc-small">Для подтверждения номера используется бесплатный звонок через SMS.RU.</p><button id="pcLoginStart" class="pc-action" type="submit">Продолжить</button></form><section id="pcLoginCall" hidden><p>Позвоните с указанного телефона. После звонка вернитесь в магазин — вход продолжится автоматически.</p><a id="pcLoginDial" class="pc-action" target="_blank" rel="noopener"></a><a id="pcLoginBackup" class="pc-action secondary" target="_blank" rel="noopener" hidden></a><button type="button" class="pc-action secondary" id="pcLoginPoll">Проверить звонок</button></section><form id="pcLoginProfile" hidden><label class="checkout-field">Имя<input id="pcLoginFirst" autocomplete="given-name" maxlength="100" required></label><label class="checkout-field">Фамилия<input id="pcLoginLast" autocomplete="family-name" maxlength="100" required></label><label class="checkout-field">Отчество (необязательно)<input id="pcLoginMiddle" autocomplete="additional-name" maxlength="100"></label><label class="checkout-field">Дата рождения<input id="pcLoginBirth" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="ДД.ММ.ГГГГ" required></label><button class="pc-action" type="submit">Войти</button></form><p id="pcLoginStatus" role="status" class="pc-small"></p><button type="button" class="pc-action secondary" id="pcLoginRetry" hidden>Повторить</button><button type="button" class="pc-action secondary" id="pcLoginClose">Закрыть</button>';
+ dialog.innerHTML='<h2 id="pcPhoneLoginTitle">Вход в личный кабинет</h2><p id="pcPhoneLoginIntro">Подтвердите номер телефона, чтобы войти и сохранить текущие покупки.</p><form id="pcPhoneLoginForm"><label class="checkout-field">Номер телефона<input id="pcLoginNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="18" required placeholder="+7 (999) 123-45-67"></label><label class="pc-phone-consent"><input id="pcLoginConsent" type="checkbox" required> Согласен на обработку данных и использование единого кабинета магазина на моих устройствах.</label><a id="pcLoginPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><p class="pc-small">Для подтверждения номера используется бесплатный звонок через SMS.RU.</p><button id="pcLoginStart" class="pc-action" type="submit">Продолжить</button></form><section id="pcLoginCall" hidden><p>Позвоните с указанного телефона. После звонка вернитесь в магазин — вход продолжится автоматически.</p><a id="pcLoginDial" class="pc-action" target="_blank" rel="noopener"></a><details id="pcLoginHelp" hidden><summary style="cursor:pointer;font-size:13px">Не получается позвонить?</summary><a id="pcLoginBackup" class="pc-action secondary" target="_blank" rel="noopener" hidden></a></details></section><form id="pcLoginProfile" hidden><label class="checkout-field">Имя<input id="pcLoginFirst" autocomplete="given-name" maxlength="100" required></label><label class="checkout-field">Фамилия<input id="pcLoginLast" autocomplete="family-name" maxlength="100" required></label><label class="checkout-field">Отчество (необязательно)<input id="pcLoginMiddle" autocomplete="additional-name" maxlength="100"></label><label class="checkout-field">Дата рождения<input id="pcLoginBirth" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="ДД.ММ.ГГГГ" required></label><button class="pc-action" type="submit">Войти</button></form><p id="pcLoginStatus" role="status" class="pc-small"></p><button type="button" class="pc-action secondary" id="pcLoginRetry" hidden>Повторить</button><button type="button" id="pcLoginClose" aria-label="Закрыть" style="position:absolute;right:12px;top:10px;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:inherit;font-size:24px;line-height:1;cursor:pointer">×</button>';
+ dialog.style.position='fixed';
  document.body.append(dialog);
  const $=id=>dialog.querySelector('#'+id);
  let recoveryTimer=null,recoveryAttempts=0,verifiedUntil=0,verifiedExpiryTimer=null;
@@ -231,7 +232,7 @@ function createPhoneLogin(options){
   recoveryAttempts++;status('Телефон подтверждён. Восстанавливаем соединение…'+(e?.loginStage?' ('+e.loginStage+')':''));$('pcLoginRetry').hidden=true;
   clearTimeout(recoveryTimer);
   const resume=async()=>{if(!live(g))return;if(busy||document.hidden){recoveryTimer=setTimeout(resume,1500);return}lock(true);try{await fn();recoveryAttempts=0}catch(err){recover(err,fn,g)}finally{if(live(g))lock(false)}};
-  recoveryTimer=setTimeout(resume,12000*recoveryAttempts);
+  recoveryTimer=setTimeout(resume,1500*Math.pow(2,recoveryAttempts-1));
  }
  // Telegram's embedded WebKit can lose a fetch across a phone call. Use
  // the standard XHR transport here, retaining the same authenticated API.
@@ -333,10 +334,10 @@ function createPhoneLogin(options){
   else if(validProfile(legacy)&&phoneNumber(legacy.phone)===verified)await finish(g,legacy);
   else profileForm();
  }
- function schedule(){clearTimeout(timer);if(challenge&&dialog.open)timer=setTimeout(poll,Math.max(500,nextPoll-Date.now()))}
+ function schedule(){clearTimeout(timer);if(challenge&&dialog.open)timer=setTimeout(poll,document.hidden?1500:Math.max(500,nextPoll-Date.now()))}
  async function poll(){
-  if(!challenge||busy||!dialog.open)return;
-  if(document.hidden){clearTimeout(timer);return}
+  if(!challenge||!dialog.open)return;
+  if(busy||document.hidden){clearTimeout(timer);timer=setTimeout(poll,1500);return}
   if(Date.now()>=expires){challenge=null;show('pcPhoneLoginForm');status('Время проверки истекло. Запросите новый звонок.');return}
   if(Date.now()<nextPoll){schedule();return}
   const g=epoch;lock(true);nextPoll=Date.now()+6000;
@@ -349,7 +350,7 @@ function createPhoneLogin(options){
    }else if(result.status==='pending'){status('Ожидаем звонок.');schedule()}
    else if(result.status==='expired'){challenge=null;show('pcPhoneLoginForm');status('Время проверки истекло. Запросите новый звонок.')}
    else throw Error('Некорректный статус проверки');
-  }catch(e){if(live(g)){if(session)recover(e,()=>afterPhone(g),g);else{status(transient(e)?'Восстанавливаем соединение…':e.message||'Не удалось проверить звонок');schedule()}}}
+  }catch(e){if(live(g)){if(session)recover(e,()=>afterPhone(g),g);else if([401,403].includes(e?.status)){challenge=null;show('pcPhoneLoginForm');status('Проверка истекла. Запросите новый звонок.')}else{status(transient(e)?'Восстанавливаем соединение…':e.message||'Не удалось проверить звонок');schedule()}}}
   finally{if(live(g))lock(false)}
  }
  $('pcPhoneLoginForm').onsubmit=async e=>{
@@ -362,9 +363,10 @@ function createPhoneLogin(options){
    if(!live(g))return;
    if(result.status!=='pending'||!TOKEN.test(result.challenge||'')||!/^\+[1-9]\d{6,14}$/.test(result.dial||'')||!Number.isInteger(result.expires_in)||result.expires_in<1||result.expires_in>300)throw Error('Не удалось получить номер для звонка');
    challenge=result.challenge;expires=Date.now()+result.expires_in*1000;nextPoll=Date.now()+5000;
-   const a=$('pcLoginDial');a.href='tel:'+result.dial;a.textContent='Позвонить '+result.dial;
+   const a=$('pcLoginDial');a.href='tel:'+result.dial;a.textContent='Позвонить для подтверждения';
    const backup=$('pcLoginBackup');backup.hidden=!/^\+[1-9]\d{6,14}$/.test(result.backup_dial||'');
-   if(!backup.hidden){backup.href='tel:'+result.backup_dial;backup.textContent='Запасной номер '+result.backup_dial}else backup.removeAttribute('href');
+   $('pcLoginHelp').hidden=backup.hidden;$('pcLoginHelp').open=false;
+   if(!backup.hidden){backup.href='tel:'+result.backup_dial;backup.textContent='Позвонить на запасной номер'}else backup.removeAttribute('href');
    show('pcLoginCall');status('Ожидаем звонок.');schedule();
   }catch(e){if(live(g)){e.loginStage='Получение номера для звонка';fail(e)}}
   finally{if(live(g))lock(false)}
@@ -378,12 +380,14 @@ function createPhoneLogin(options){
  };
  bindPhoneField($('pcLoginNumber'));
  $('pcLoginBirth').oninput=e=>{const d=e.target.value.replace(/\D/g,'').slice(0,8);e.target.value=[d.slice(0,2),d.slice(2,4),d.slice(4)].filter(Boolean).join('.')};
- window.addEventListener('focus',()=>{if(dialog.open)poll()});
- $('pcLoginPoll').onclick=poll;
+ const resumeCall=()=>{if(dialog.open&&challenge)poll()};
+ window.addEventListener('focus',resumeCall);
+ window.addEventListener('pageshow',resumeCall);
+ try{root.Telegram?.WebApp?.onEvent?.('activated',resumeCall)}catch{}
  $('pcLoginRetry').onclick=async()=>{if(busy||!retry)return;const fn=retry,g=epoch;recoveryAttempts=0;lock(true);$('pcLoginRetry').hidden=true;try{await fn()}catch(e){if(live(g))fail(e,fn)}finally{if(live(g))lock(false)}};
  $('pcLoginClose').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{if(dialog.open)return;if((session&&Date.now()<verifiedUntil)||(challenge&&Date.now()<expires)){epoch++;clearTimeout(timer);clearTimeout(recoveryTimer);timer=null;recoveryTimer=null;lock(false);return}clear()});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeCall()});
  function open(info,profile){
   if(dialog.open)return;
   if(!info?.customerSyncV1||!info.pwaCallV1||!info.pwaAccountV1||!info.pwaPolicyVersion)throw Error('Вход по телефону временно недоступен');
