@@ -29,6 +29,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-
 const errors=[];
 let lostVerifiedIdentity=false;
 let lostFinalIdentity=false,enabledCount=0;
+let initialRateLimit=true;
 async function setup(isTg){
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  await context.addInitScript(({isTg,shop})=>{
@@ -49,7 +50,7 @@ async function setup(isTg){
    if(d.action==='config')return send(publicConfig);
    if(d.action==='identity'||d.action==='history'){if(isTg&&linked&&d.action==='identity'&&!lostFinalIdentity){lostFinalIdentity=true;return route.abort('failed')}return send({ok:true,active:tgActive,profile:tgActive?{...profile,phone:'79991234567'}:null,sub:false,orders:[]})}
    if(d.action==='account_enable'){enabledCount++;assert.equal(d.init,'fixture-signed');assert.equal(callVerified,true);assert.equal(d.profile.phone,'79991234567');tgActive=true;return send({ok:true,active:true,profile:{...profile,phone:'79991234567'},sub:false})}
-   if(d.action==='pwa_call_start_v1'){assert.equal(isTg,true);assert.equal(d.phone,phone);assert.equal(d.accept,true);assert.equal(d.version,publicConfig.pwaPolicyVersion);callStarted++;return send({status:'pending',challenge:'q'.repeat(43),dial:'+79990000000',expires_in:300})}
+   if(d.action==='pwa_call_start_v1'){assert.equal(isTg,true);assert.equal(d.phone,phone);assert.equal(d.accept,true);assert.equal(d.version,publicConfig.pwaPolicyVersion);if(initialRateLimit){initialRateLimit=false;return send({error:'Проверка уже запрошена. Повторите после её окончания'},429)}callStarted++;return send({status:'pending',challenge:'q'.repeat(43),dial:'+79990000000',expires_in:300})}
    if(d.action==='pwa_call_status_v1'){assert.equal(d.challenge,'q'.repeat(43));return send(callVerified?{status:'verified',session_token:'t'.repeat(43)}:{status:'pending'})}
    if(d.action==='inbox'||d.action==='inbox_read')return send({items:[],ok:true});
    if(d.action==='pwa_identity_v1'){assert.equal(route.request().headers().authorization,'Bearer '+(isTg?'t':'s').repeat(43));if(isTg&&!lostVerifiedIdentity){lostVerifiedIdentity=true;return route.abort('failed')}return send({verifiedPhone:phone,profile,accountId})}
@@ -100,7 +101,15 @@ try{
  await tgPhone.fill('89991234567');assert.equal((await tgPhone.inputValue()).replace(/\D/g,''),'79991234567');
  await tg.locator('#pcLoginConsent').check();
  await tg.locator('#pcLoginStart').click();
+ await tg.locator('#pcLoginStatus').filter({hasText:'Проверка уже запрошена'}).waitFor({state:'visible'});
+ assert.equal(callStarted,0);
+ await tg.locator('#pcLoginStart').click();
  await tg.locator('#pcLoginDial').waitFor({state:'visible'});
+ await tg.locator('#pcLoginClose').click();
+ await tg.locator('#pcPhoneLogin').waitFor({state:'hidden'});
+ await tg.locator('#v2Nav [data-v2-tab="profile"]').click();
+ await tg.locator('#pcLoginDial').waitFor({state:'visible'});
+ assert.equal(callStarted,1,'must reuse active call after reopening');
  assert.equal(issued,0);assert.equal(accepted,0);assert.equal(linked,false);
  callVerified=true;
  await tg.locator('#pcLoginStatus').filter({hasText:'Восстанавливаем соединение'}).waitFor({state:'visible',timeout:20000});
