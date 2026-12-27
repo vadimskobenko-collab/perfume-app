@@ -21,7 +21,7 @@ jobs:
               def handle_starttag(self,tag,attrs):
                   a=dict(attrs)
                   if tag=='meta' and a.get('property')=='og:image': self.url=a['content']
-          ids={'ambre-levant':'d9307e4e-2a21-4396-a63d-ddfdd454ac15','blonde-amber':'90dedd29-bf54-46c4-924b-7ba782ed0167','ombre-leather':'aab1b918-b4d3-4855-8277-333d248fe4fc','angels-share':'2a57f0d7-57b1-4279-b0d9-ebbfa11042fc','delina':'32ec3740-ab2c-4509-82a2-24130623a117','guidance':'e0b0f6ac-bb9b-4f84-a0a1-650640ef01ea'}
+          ids={'bois-imperial':'cf1e6486-6d72-4746-a41f-c9241263461d','oud-wood':'cc153f8c-a004-47e0-bf7a-cc90f65b0f9f','ombre-nomade':'55547c9c-86d1-486b-818a-cc0f7e8d97e7'}
           Path('originals').mkdir(exist_ok=True)
           for name,id in ids.items():
               card=Card();card.feed(Path('aroma-previews',id+'.html').read_text())
