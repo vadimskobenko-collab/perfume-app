@@ -31,3 +31,14 @@ jobs:
             cat /tmp/post-headers
             sleep 12
           done
+      - name: Observe a normal short login-sized burst of read-only requests
+        run: |
+          set -eu
+          sleep 12
+          for i in 1 2 3 4 5; do
+            code=$(curl -sS --max-time 15 -D /tmp/burst-headers -o /dev/null -w '%{http_code}' https://perfume-crm.duckdns.org/api -H 'Origin: https://vadimskobenko-collab.github.io' -H 'Content-Type: application/json' --data '{"action":"config","shop":"minina"}')
+            echo "Read-only request $i: HTTP $code"
+            grep -iE '^(access-control-allow-origin|retry-after):' /tmp/burst-headers || true
+            if [ "$code" = 429 ] || [ "$code" = 503 ]; then break; fi
+            sleep 1
+          done
