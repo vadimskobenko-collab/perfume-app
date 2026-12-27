@@ -1157,10 +1157,10 @@ body:not(.v2-home) #iosInstallEntry{display:none!important}
         <div class="checkout-label">Данные для доставки</div>
         <fieldset id="pcCheckoutPointsLabel" hidden><legend>Выберите ПВЗ для доставки</legend><div id="pcCheckoutPoints"></div></fieldset><div id="pcManualOzon" hidden>
         <label class="checkout-field">Город
-          <input id="ozonCity" name="ozonCity" type="text" autocomplete="address-level2" placeholder="Например, Москва">
+          <input id="ozonCity" name="ozonCity" type="text" maxlength="100" autocomplete="address-level2" placeholder="Например, Москва">
         </label>
         <label class="checkout-field">Адрес ПВЗ Ozon
-          <textarea id="ozonAddress" name="ozonAddress" rows="2" placeholder="Улица, дом или полный адрес пункта выдачи"></textarea>
+          <textarea id="ozonAddress" name="ozonAddress" rows="2" maxlength="250" placeholder="Улица, дом или полный адрес пункта выдачи"></textarea>
         </label>
         <label class="pc-save-point"><input type="checkbox" id="pcRememberPoint"> Сохранить этот ПВЗ на устройстве</label></div>
       </div>
@@ -1169,7 +1169,7 @@ body:not(.v2-home) #iosInstallEntry{display:none!important}
         <small style="font-size:11px;color:var(--muted);font-weight:400;line-height:1.45">Для связи с вами по заказу. <a href="https://perfume-crm.duckdns.org/policy/gagarin" target="_blank" rel="noopener" style="color:inherit;text-underline-offset:2px">Условия обработки данных</a></small>
       </label>
       <label class="checkout-field">Комментарий к заказу
-        <textarea id="orderComment" name="orderComment" rows="3" placeholder="Напишите пожелания или важные детали заказа"></textarea>
+        <textarea id="orderComment" name="orderComment" rows="3" maxlength="500" placeholder="Напишите пожелания или важные детали заказа"></textarea>
       </label>
       <div class="pickup-note" id="pickupNote">После оформления мы согласуем с вами детали самовывоза.</div>
       <section id="promoSection" hidden>
@@ -2197,7 +2197,7 @@ function perfumeSearch(p,q,extra=''){return aromaTextMatch([p.name,p.name_ru,p.s
 function aromaSuggestionRank(p,q){const forms=[aromaSearchNorm,aromaSearchLatin];const titles=[p.name,p.name_ru].filter(Boolean);for(const n of forms){const v=n(q);if(titles.some(t=>n(t)===v))return 0}for(const n of forms){const v=n(q);if(titles.some(t=>n(t).startsWith(v)))return 1}for(const n of forms){const v=n(q);if(titles.some(t=>n(t).split(' ').some(w=>w.startsWith(v))))return 2}return 3}
 
 function drawGiftChoices(){const q=$('giftSearch').value.trim().toLocaleLowerCase('ru'),list=$('giftSelect');list.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Выберите аромат';list.append(blank);for(const p of products.filter(p=>!isGiftPackaging(p)&&p.is_active!==false&&perfumeSearch(p,q)).slice(0,100)){const o=document.createElement('option');o.value=String(p.id);o.textContent=p.name;list.append(o)}$('giftConfirm').disabled=true}
-function refreshSamplePromo(){const code=$('checkoutOverlay').classList.contains('open')?checkoutPromo:'';resetCheckoutPromo();if(code){$('promoCode').value=code;applyCheckoutPromo()}}
+function refreshSamplePromo(){const code=$('checkoutOverlay').classList.contains('open')?checkoutPromo:'';resetCheckoutPromo();if(code&&promoEligible()){$('promoCode').value=code;applyCheckoutPromo()}}
 function chooseGift(){if(!giftEligible()||promoSubmitting||promoChecking)return;const p=products.find(x=>String(x.id)===$('giftSelect').value&&!isGiftPackaging(x));if(!p)return;if(!setOrder&&basketItems().length>=100){v2Toast('В заказе может быть не более 100 позиций');return}setGift=p; $('giftPicker').hidden=true;refreshSamplePromo();render();haptic('light')}
 
 function sampleBlocked(){return !setOrder&&sampleItems().length>0&&(!samplesEnabled||sampleMainTotal()<1500)}
@@ -3345,7 +3345,7 @@ $('ozonPhone').addEventListener('input',()=>{pcCheckoutPhoneEdited=true;$('ozonP
 
 let checkoutPromo='',promoQuoteTotal=null,promoQuoteBasket='',promoSeq=0,promoChecking=false,promoSubmitting=false;
 function promoEligible(){
-  return !!setOrder||products.some(p=>(cart[p.id]||0)>0);
+  return !!setOrder||products.some(p=>!isGiftPackaging(p)&&!onSale(p)&&((cart[p.id]||0)>0||sampleQty(p)>0));
 }
 function promoUnit(p){
   const regular=unitPrice(p);
@@ -3505,12 +3505,12 @@ $('checkoutForm').addEventListener('submit',async e=>{
   const ml=(setOrder?30:totalMl())+(selectedGift()?3:0);
   const hasItems=setOrder||basketItems().length>0;
   if(!hasItems)return;
-  const city=method==='ozon'?$('ozonCity').value.trim():'';
-  const address=method==='ozon'?$('ozonAddress').value.trim():'';
+  const city=method==='ozon'?$('ozonCity').value.replace(/[\u0000-\u001f\u007f]+/g,' ').trim():'';
+  const address=method==='ozon'?$('ozonAddress').value.replace(/[\u0000-\u001f\u007f]+/g,' ').trim():'';
   const phoneInput=$('ozonPhone');
   phoneInput.value=formatRussianPhone(phoneInput.value);
   const phone=phoneInput.value.trim();
-  const comment=$('orderComment').value.trim();
+  const comment=$('orderComment').value.replace(/[\u0000-\u001f\u007f]+/g,' ').trim();
   if(method==='ozon'&&(!city||!address)){
     $('checkoutError').textContent='Заполните город и адрес ПВЗ Ozon.';
     $('checkoutError').hidden=false;

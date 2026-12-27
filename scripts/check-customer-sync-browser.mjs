@@ -30,17 +30,18 @@ const errors=[];
 let lostVerifiedIdentity=false;
 let lostFinalIdentity=false,enabledCount=0;
 let initialRateLimit=true,failNextIosRead=false,iosReadFailed=false;
-async function setup(isTg){
+const telegramOrderRequests=[],telegramOrders=new Map();let loseTelegramOrderResponse=true;
+async function setup(isTg,extraCatalog=false){
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  await context.addInitScript(({isTg,shop})=>{
-  if(isTg){window.Telegram={WebApp:{initData:'fixture-signed',initDataUnsafe:{user:{id:123}},ready(){},expand(){},onEvent(){},offEvent(){},isVersionAtLeast(){return false},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}}}}}
+  if(isTg){window.__qaOrderLinks=[];window.__qaCopied='';const copy=document.execCommand.bind(document);document.execCommand=cmd=>{if(cmd==='copy'){const el=document.getElementById('orderConfirmedMessage');if(el&&el.value){window.__qaCopied=el.value;return true}}return copy(cmd)};window.Telegram={WebApp:{openTelegramLink(url){window.__qaOrderLinks.push(url)},initData:'fixture-signed',initDataUnsafe:{user:{id:123}},ready(){},expand(){},onEvent(){},offEvent(){},isVersionAtLeast(){return false},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}}}}}
   else {try{localStorage.setItem('perfume-pwa-pilot-v1:'+shop,'s'.repeat(43))}catch{}}
  },{isTg,shop});
  const page=await context.newPage();page.on('pageerror',e=>errors.push((isTg?'TG: ':'PWA: ')+e.message));page.on('dialog',d=>d.accept());
  await page.route('**/*',async route=>{
   const u=new URL(route.request().url());
   if(u.origin===origin)return route.continue();
-  if(u.href.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'))return route.fulfill({contentType:'application/javascript',body:stub});
+  if(u.href.includes('cdn.jsdelivr.net/npm/@supabase/supabase-js'))return route.fulfill({contentType:'application/javascript',body:extraCatalog?stub.replace(JSON.stringify(products),JSON.stringify([...products,{...products[0],id:'two',name:'Second Aroma',name_ru:'Второй аромат',sort_order:2}])):stub});
   if(u.href.includes('telegram-web-app.js'))return route.fulfill({contentType:'application/javascript',body:''});
   if(u.origin==='https://perfume-crm.duckdns.org'&&u.pathname==='/api'){
    const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'};
@@ -48,8 +49,15 @@ async function setup(isTg){
    const d=route.request().postDataJSON();assert.equal(d.shop,shop);
    const send=(data,status=200)=>route.fulfill({status,contentType:'application/json',headers,body:JSON.stringify({shop,...data})});
    if(d.action==='config')return send(publicConfig);
-   if(d.action==='promo_quote'){assert.equal(d.promo,'BLIZKIE100');return send({promo:d.promo,amount:d.items.reduce((n,i)=>n+i.qty*100,0)})}
+   if(d.action==='promo_quote'){assert.equal(d.promo,'BLIZKIE100');return send({promo:d.promo,amount:d.set?3500:d.items.reduce((n,i)=>n+i.qty*100,0)})}
    if(d.action==='identity'||d.action==='history'){if(isTg&&linked&&d.action==='identity'&&!lostFinalIdentity){lostFinalIdentity=true;return route.abort('failed')}return send({ok:true,active:tgActive,profile:tgActive?{...profile,phone:'79991234567'}:null,sub:false,orders:[]})}
+   if(d.action==='order'){
+    assert.equal(isTg,true);assert.equal(d.init,'fixture-signed');assert.equal(d.phone,'79991234567');
+    telegramOrderRequests.push(d);
+    const previous=telegramOrders.get(d.id);if(previous)assert.deepEqual(previous,d);else telegramOrders.set(d.id,d);
+    if(loseTelegramOrderResponse){loseTelegramOrderResponse=false;return route.abort('failed')}
+    return send({id:d.id,orderNo:String(telegramOrders.size).padStart(6,'0')});
+   }
    if(d.action==='account_enable'){enabledCount++;assert.equal(d.init,'fixture-signed');assert.equal(callVerified,true);assert.equal(d.profile.phone,'79991234567');tgActive=true;return send({ok:true,active:true,profile:{...profile,phone:'79991234567'},sub:false})}
    if(d.action==='pwa_call_start_v1'){assert.equal(isTg,true);assert.equal(d.phone,phone);assert.equal(d.accept,true);assert.equal(d.version,publicConfig.pwaPolicyVersion);if(initialRateLimit){initialRateLimit=false;return send({error:'Проверка уже запрошена. Повторите после её окончания'},429)}callStarted++;return send({status:'pending',challenge:'q'.repeat(43),dial:'+79990000000',expires_in:300})}
    if(d.action==='pwa_call_status_v1'){assert.equal(d.challenge,'q'.repeat(43));return send(callVerified?{status:'verified',session_token:'t'.repeat(43)}:{status:'pending'})}
@@ -221,6 +229,60 @@ try{
  await pwa.locator('#catalog .favorite-toggle[aria-pressed="false"]').waitFor({state:'visible'});
  assert.equal(issued,1,'linked account must not request another challenge');
  assert.equal(accepted,1);assert.equal(callStarted,1);assert.equal(lostVerifiedIdentity,true,'simulated network error after verification');assert.equal(lostFinalIdentity,true,'simulated network error after linking');assert.equal(enabledCount,1,'must not repeat completed account activation');
+ // Telegram checkout is a separate acceptance path; no live orders or chat messages.
+ await tg.locator('#v2Nav [data-v2-tab="cart"]').click();
+ await tg.locator('#checkoutOverlay.open').waitFor({state:'visible'});
+ await tg.locator('input[name="deliveryMethod"][value="pickup"]').click();
+ await tg.locator('#orderComment').fill('Тестовая строка 1\nТестовая строка 2');
+ await tg.locator('#checkoutForm button[type=submit]').click();
+ await tg.locator('#orderConfirmedDialog[open]').waitFor({state:'visible'});
+ assert.equal(telegramOrders.size,1,'lost server response must not duplicate order');
+ assert.equal(telegramOrderRequests.length,2);
+ assert.equal(telegramOrderRequests[0].id,telegramOrderRequests[1].id);
+ const draft=await tg.locator('#orderConfirmedMessage').inputValue();
+ assert.match(draft,/000001/);assert.match(draft,/Test Aroma/);assert.match(draft,/30 мл/);assert.match(draft,/4[\s\u00a0\u202f]?500 ₽/);assert.match(draft,/Тестовая строка 1 Тестовая строка 2/);
+ await tg.locator('#orderConfirmedSend').click();
+ assert.equal(await tg.evaluate(()=>window.__qaCopied),draft);
+ const links=await tg.evaluate(()=>window.__qaOrderLinks);
+ assert.equal(links.length,1);assert.equal(new URL(links[0]).searchParams.get('text'),draft);
+ await tg.locator('#orderConfirmedClose').click();
+ await wait(()=>!state.cart?.value?.cart?.one,'confirmed order clears synchronized cart');
+ // Saved collections: create, restore after reload, open, edit and delete on both surfaces.
+ for(const isTg of [true,false]){
+  const page=await setup(isTg,true);
+  await page.locator('#v2Nav [data-v2-tab="catalog"]').click();
+  await page.locator('#catalog .add-btn').first().waitFor({state:'visible'});
+  await page.locator('#scOpen').click();
+  assert.equal(await page.locator('#scSave').isDisabled(),true);
+  await page.locator('#scTitle').fill('QA подборка');
+  await page.locator('#scList input[type=checkbox]').nth(0).check();
+  await page.locator('#scList input[type=checkbox]').nth(1).check();
+  await page.locator('#scSave').click();
+  await page.locator('#scStatus').filter({hasText:'Подборка сохранена'}).waitFor();
+  await page.locator('#scSave').click();
+  await page.locator('#scSaved summary').click();
+  assert.equal(await page.locator('#scSavedList .sc-saved-row').count(),1);
+  await page.locator('#scClose').click();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('#v2Nav [data-v2-tab="catalog"]').click();
+  await page.locator('#catalog .add-btn').first().waitFor({state:'visible'});
+  await page.locator('#scOpen').click();
+  await page.locator('#scSaved summary').click();
+  await page.locator('#scSavedList .sc-saved-name').click();
+  assert.equal(await page.locator('#scTitle').inputValue(),'QA подборка');
+  await page.locator('#scTitle').fill('QA изменена');
+  await page.locator('#scSave').click();
+  await page.locator('#scSaved summary').click();
+  await page.locator('#scSavedList').getByRole('button',{name:'Открыть',exact:true}).click();
+  assert.equal(await page.locator('.section-head .section-title').textContent(),'QA изменена');
+  await page.locator('#scExit').click();
+  await page.locator('#scOpen').click();
+  if(!await page.locator('#scSaved').evaluate(e=>e.open))await page.locator('#scSaved summary').click();
+  await page.locator('#scSavedList').getByRole('button',{name:'Удалить QA изменена'}).click();
+  assert.equal(await page.locator('#scSavedList .sc-saved-row').count(),0);
+  await page.context().close();
+ }
  assert.deepEqual(errors,[]);
+ console.log(shop+': Telegram order retry, full message, clipboard, and saved collections on both surfaces passed (isolated fixtures)');
  console.log(shop+': unified verified-phone login without handoff, automatic favorite/cart/PVZ sync and isolated guest state (mock CRM)');
 }finally{await browser.close();await new Promise(r=>server.close(r))}

@@ -49,3 +49,14 @@ new vm.Script(fs.readFileSync('ios-test/assets/pwa-customer-v2.js','utf8'));
  owner=null;await s.refresh();assert.deepEqual(state.favorites,['guest']);assert.equal(s.active(),false);
  console.log('Revision conflict, cart merge, point limits, guest isolation and all embedded scripts passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Price input eligibility: sale-only and packaging-only orders must not show a discount field.
+for(const path of ['index.html','ios-test/index.html']){
+ const html=require('node:fs').readFileSync(path,'utf8');
+ const m=html.match(/function promoEligible\(\)\{[\s\S]*?\n\}/);if(!m)throw Error('Missing promoEligible in '+path);
+ const check=new Function('products','cart','setOrder','sampleQty','isGiftPackaging','onSale',m[0]+';return promoEligible()');
+ const products=[{id:'regular'},{id:'sale',sale:true},{id:'pack',pack:true}];
+ const run=(cart,set=false,samples={})=>check(products,cart,set,p=>samples[p.id]||0,p=>!!p.pack,p=>!!p.sale);
+ for(const [name,actual,expected] of [['empty',run({}),false],['sale',run({sale:10}),false],['pack',run({pack:1}),false],['mixed',run({sale:10,regular:10}),true],['set',run({},true),true],['regular sample',run({sale:20},false,{regular:1}),true]])if(actual!==expected)throw Error(path+' promo '+name);
+}
+console.log('Promo eligibility matrix passed for Telegram and iOS');

@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 const [owner,repo]=process.env.GITHUB_REPOSITORY.split('/');
 const origin='https://'+owner+'.github.io',base=origin+'/'+repo+'/ios-test/';
 const shop=repo==='perfume-app'?'gagarin':'minina',brand=shop==='gagarin'?'GAGARIN':'MININA';
-const paths=['index.html','assets/pwa-customer-v2.js','manifest.webmanifest','install.html','account.html','assets/pwa-install.js'];
+const paths=['index.html','assets/pwa-customer-v2.js','manifest.webmanifest','install.html','account.html','assets/pwa-install.js','../index.html','../assets/customer-sync-v1.js'];
 let published=false,last='';
 for(let attempt=1;attempt<=10&&!published;attempt++){
  try{
@@ -28,4 +28,4 @@ const r=await fetch(api,{method:'POST',headers:{Origin:origin,'Content-Type':'ap
 assert.ok(r.ok,'CRM config');assert.ok([origin,'*'].includes(r.headers.get('access-control-allow-origin')));
 const c=await r.json();assert.equal(c.shop,shop);assert.equal(c.pwaStorageV1,true);assert.equal(c.orders,true);assert.ok(c.pwaPilotCheckoutV2===true||c.pwaCheckoutV1===true);
 const policy=await fetch(c.policy,{signal:AbortSignal.timeout(12000)});assert.ok(policy.ok,'privacy policy');
-console.log(brand+': live Pages files match checked-out revision; manifest/icons, HTTPS CRM, CORS and policy endpoint verified. Public orders '+(c.pwaCheckoutV1?'enabled':'still closed')+'. No customer data or orders accessed.');
+console.log(brand+': live Telegram and iOS Pages files match checked-out revision; manifest/icons, HTTPS CRM, CORS and policy endpoint verified. Public orders '+(c.pwaCheckoutV1?'enabled':'still closed')+'. No customer data or orders accessed.');
