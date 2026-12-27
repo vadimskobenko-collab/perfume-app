@@ -81,6 +81,7 @@ function applyInputMask(field,format,minCaret=0){
    if(state?.version!==policyVersion||typeof state.challenge!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(state.challenge)||
       !Number.isSafeInteger(state.expires)||state.expires<=now||state.expires>now+300000){forgetCall();return}
    challenge=state.challenge;expires=state.expires;nextPoll=0;
+   $('pwaCustomerCallHelp').hidden=true;
    for(const name of ['Dial','Backup']){
     const el=$('pwaCustomer'+name);el.hidden=true;el.removeAttribute('href');el.textContent='';
    }
@@ -89,7 +90,7 @@ function applyInputMask(field,format,minCaret=0){
  const ready=()=>enabled()&&!!identity?.profile&&!!session;
  const status=msg=>{$('pwaCustomerStatus').textContent=msg||''};
  const show=id=>{for(const panel of ['Phone','Call','Profile','Account','History','Points'])$('pwaCustomer'+panel+'Panel').hidden='pwaCustomer'+panel+'Panel'!==id};
- function lock(value){busy=value;for(const id of ['Start','Poll','ProfileSave','Logout','Edit','Delete'])$('pwaCustomer'+id).disabled=value;}
+ function lock(value){busy=value;for(const id of ['Start','ProfileSave','Logout','Edit','Delete'])$('pwaCustomer'+id).disabled=value;}
  function clearSession(){
   syncedPoints=null;
   epoch++;session=null;identity=null;forgetCall();lock(false);
@@ -124,8 +125,17 @@ function applyInputMask(field,format,minCaret=0){
   if(!enabled()||!session)return;
   if(restoreTask)return restoreTask;
   const g=epoch;
-  restoreTask=(async()=>{try{const data=await request('pwa_pilot_identity_v1',{},true);if(g===epoch)setIdentity(data)}
-   catch(error){if(g===epoch&&(error.status===401||error.status===403))clearSession();else throw error}
+  restoreTask=(async()=>{
+   let authFailures=0;
+   for(let i=0;i<2;i++){
+    try{const data=await request('pwa_pilot_identity_v1',{},true);if(g===epoch)setIdentity(data);return}
+    catch(error){
+     if(g!==epoch)return;
+     if(error.status===401||error.status===403)authFailures++;
+     if(i===1){if(authFailures===2)clearSession();else throw error;return}
+     await new Promise(resolve=>setTimeout(resolve,900));
+    }
+   }
   })().finally(()=>{restoreTask=null});
   return restoreTask;
  }
@@ -182,7 +192,7 @@ function applyInputMask(field,format,minCaret=0){
   if(!dialog.open)return;
   if(!enabled()){show('pwaCustomerPhonePanel');$('pwaCustomerStart').disabled=true;status('Вход пока недоступен.');return}
   $('pwaCustomerStart').disabled=busy;
-  try{await restore()}catch{status('Не удалось проверить сохранённый вход. Откройте профиль снова.');return}
+  try{await restore()}catch{if(ready()&&dialog.open)finishReady();else status('Не удалось проверить сохранённый вход. Повторите при восстановлении связи.');return}
   if(!dialog.open)return;
   if(ready()){finishReady();return}
   if(identity&&session){drawProfile();return}
@@ -212,15 +222,17 @@ function applyInputMask(field,format,minCaret=0){
    if(result.status!=='pending'||!/^[A-Za-z0-9_-]{43}$/.test(result.challenge||'')||!/^\+[1-9]\d{6,14}$/.test(result.dial||'')||!Number.isInteger(result.expires_in)||result.expires_in<1||result.expires_in>300)throw Error('Не удалось получить номер для звонка');
    challenge=result.challenge;expires=Date.now()+result.expires_in*1000;nextPoll=Date.now()+5000;
    try{sessionStorage.setItem(callKey,JSON.stringify({challenge,expires,version:policyVersion}))}catch{}
-   const link=$('pwaCustomerDial');link.hidden=false;link.href='tel:'+result.dial;link.textContent='Позвонить '+result.dial;
+   const link=$('pwaCustomerDial');link.hidden=false;link.href='tel:'+result.dial;link.textContent='Позвонить для подтверждения';
    const backup=$('pwaCustomerBackup');backup.hidden=!/^\+[1-9]\d{6,14}$/.test(result.backup_dial||'');
-   if(!backup.hidden){backup.href='tel:'+result.backup_dial;backup.textContent='Запасной номер '+result.backup_dial}else backup.removeAttribute('href');
+   $('pwaCustomerCallHelp').hidden=backup.hidden;$('pwaCustomerCallHelp').open=false;
+   if(!backup.hidden){backup.href='tel:'+result.backup_dial;backup.textContent='Позвонить на запасной номер'}else backup.removeAttribute('href');
    show('pwaCustomerCallPanel');status('Позвоните с указанного телефона. После звонка вернитесь в приложение.');schedule();
   }catch(error){if(g===epoch)status(error.message||'Не удалось начать проверку')}
   finally{if(g===epoch)lock(false)}
  }
  async function poll(){
-  if(!challenge||!dialog.open||busy)return;
+  if(!challenge||!dialog.open)return;
+  if(busy||document.hidden){schedule();return}
   if(Date.now()>=expires){forgetCall();show('pwaCustomerPhonePanel');status('Время проверки истекло. Запросите новый звонок.');return}
   if(Date.now()<nextPoll){schedule();return}
   const g=epoch;lock(true);nextPoll=Date.now()+5000;status('Проверяем звонок…');
@@ -381,7 +393,7 @@ function applyInputMask(field,format,minCaret=0){
  async function openHistory(){await open();if(dialog.open&&ready())drawHistory();}
 
  $('pwaCustomerClose').onclick=()=>dialog.close();
- $('pwaCustomerStart').onclick=start;$('pwaCustomerPoll').onclick=poll;
+ $('pwaCustomerStart').onclick=start;
  $('pwaCustomerProfileForm').onsubmit=e=>{e.preventDefault();saveProfile()};
  $('pwaCustomerEdit').onclick=drawProfile;
  $('pwaCustomerOrders').onclick=drawHistory;$('pwaCustomerPoints').onclick=drawPoints;
@@ -395,7 +407,9 @@ function applyInputMask(field,format,minCaret=0){
  phoneField.value=phoneMask(phoneField.value);
  window.bindPerfumePhoneField?.(phoneField);
  dialog.addEventListener('close',()=>{clearTimeout(timer);afterReady=null;});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.open){if(challenge)poll();else{refreshHistory();if(ready()&&!busy&&!$('pwaCustomerAccountPanel').hidden)restore().catch(()=>{})}}});
+ const resumeForeground=()=>{if(!document.hidden&&dialog.open){if(challenge)poll();else{refreshHistory();if(session&&!busy)restore().then(()=>{if(dialog.open&&ready()&&!$('pwaCustomerCallPanel').hidden)finishReady()}).catch(()=>{})}}};
+ document.addEventListener('visibilitychange',resumeForeground);
+ window.addEventListener('focus',resumeForeground);window.addEventListener('pageshow',resumeForeground);
  setInterval(()=>{if(!document.hidden)refreshHistory()},30000);
  const syncScope=()=>ready()&&config?.customerSyncV1===true&&publicMode()&&identity?.accountId?'pwa:'+shop+':'+identity.accountId:null;
  async function syncRequest(action,extra={}){if(!syncScope()||!syncRoutes.has(action))throw Error('Синхронизация недоступна');if(action==='customer_sync_read_v1'&&typeof window.perfumeSyncRead==='function')return window.perfumeSyncRead(base,shop,action,extra,session);return request(action,extra,true)}
