@@ -28,6 +28,7 @@ let linked=false,state={},code='c'.repeat(43),issued=0,callStarted=0,callVerifie
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
 const errors=[];
 let lostVerifiedIdentity=false;
+let lostFinalIdentity=false,enabledCount=0;
 async function setup(isTg){
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  await context.addInitScript(({isTg,shop})=>{
@@ -46,8 +47,8 @@ async function setup(isTg){
    const d=route.request().postDataJSON();assert.equal(d.shop,shop);
    const send=(data,status=200)=>route.fulfill({status,contentType:'application/json',headers,body:JSON.stringify({shop,...data})});
    if(d.action==='config')return send(publicConfig);
-   if(d.action==='identity'||d.action==='history')return send({ok:true,active:tgActive,profile:tgActive?{...profile,phone:'79991234567'}:null,sub:false,orders:[]});
-   if(d.action==='account_enable'){assert.equal(d.init,'fixture-signed');assert.equal(callVerified,true);assert.equal(d.profile.phone,'79991234567');tgActive=true;return send({ok:true,active:true,profile:{...profile,phone:'79991234567'},sub:false})}
+   if(d.action==='identity'||d.action==='history'){if(isTg&&linked&&d.action==='identity'&&!lostFinalIdentity){lostFinalIdentity=true;return route.abort('failed')}return send({ok:true,active:tgActive,profile:tgActive?{...profile,phone:'79991234567'}:null,sub:false,orders:[]})}
+   if(d.action==='account_enable'){enabledCount++;assert.equal(d.init,'fixture-signed');assert.equal(callVerified,true);assert.equal(d.profile.phone,'79991234567');tgActive=true;return send({ok:true,active:true,profile:{...profile,phone:'79991234567'},sub:false})}
    if(d.action==='pwa_call_start_v1'){assert.equal(isTg,true);assert.equal(d.phone,phone);assert.equal(d.accept,true);assert.equal(d.version,publicConfig.pwaPolicyVersion);callStarted++;return send({status:'pending',challenge:'q'.repeat(43),dial:'+79990000000',expires_in:300})}
    if(d.action==='pwa_call_status_v1'){assert.equal(d.challenge,'q'.repeat(43));return send(callVerified?{status:'verified',session_token:'t'.repeat(43)}:{status:'pending'})}
    if(d.action==='inbox'||d.action==='inbox_read')return send({items:[],ok:true});
@@ -106,7 +107,7 @@ try{
  await tg.locator('#pcLoginClose').click();
  await tg.locator('#pcPhoneLogin').waitFor({state:'hidden'});
  await tg.locator('#v2Nav [data-v2-tab="profile"]').click();
- await tg.locator('#pcDialog').waitFor({state:'visible',timeout:30000});
+ await tg.locator('#pcDialog').waitFor({state:'visible',timeout:60000});
  await wait(()=>linked&&accepted===1,'Automatic link after phone verification');
  assert.equal(await tg.locator('#tgSyncMount [data-sync-link]').count(),0);
  assert.equal(await tg.locator('#pcLoginProfile').isVisible(),false);
@@ -139,7 +140,7 @@ try{
  await pwa.locator('#v2Nav [data-v2-tab="catalog"]').click();
  await pwa.locator('#catalog .favorite-toggle[aria-pressed="false"]').waitFor({state:'visible'});
  assert.equal(issued,1,'linked account must not request another challenge');
- assert.equal(accepted,1);assert.equal(callStarted,1);assert.equal(lostVerifiedIdentity,true,'simulated network error after verification');
+ assert.equal(accepted,1);assert.equal(callStarted,1);assert.equal(lostVerifiedIdentity,true,'simulated network error after verification');assert.equal(lostFinalIdentity,true,'simulated network error after linking');assert.equal(enabledCount,1,'must not repeat completed account activation');
  assert.deepEqual(errors,[]);
  console.log(shop+': unified verified-phone login without handoff, automatic favorite/cart/PVZ sync and isolated guest state (mock CRM)');
 }finally{await browser.close();await new Promise(r=>server.close(r))}
