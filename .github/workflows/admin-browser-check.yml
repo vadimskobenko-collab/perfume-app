@@ -2,7 +2,7 @@ name: Admin browser click regression
 on:
   push:
     branches: [main]
-    paths: ['admin.html','scripts/check-admin-browser.mjs','.github/workflows/admin-browser-check.yml']
+    paths: ['admin.html','assets/pos-admin-v1.js','scripts/check-admin-browser.mjs','.github/workflows/admin-browser-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
