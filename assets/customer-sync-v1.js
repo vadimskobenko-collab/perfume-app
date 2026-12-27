@@ -46,16 +46,37 @@ function initial(kind,local,remote){
  return {cart:quantities(remote.cart,local.cart),samples:quantities(remote.samples,local.samples),
   slots:remote.slots.map((p,i)=>p||local.slots[i]),choices:{...local.choices,...remote.choices},gift:remote.gift||local.gift||null};
 }
+// A read-only synchronization request uses XHR rather than a keepalive fetch.
+function syncRead(base,shop,action,extra={},bearer=''){
+ return new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();
+  xhr.open('POST',base+'/api',true);xhr.timeout=12000;
+  xhr.setRequestHeader('Content-Type','application/json');
+  if(bearer)xhr.setRequestHeader('Authorization','Bearer '+bearer);
+  xhr.onload=()=>{
+   let data;try{data=JSON.parse(xhr.responseText)}catch{}
+   if(xhr.status<200||xhr.status>=300){reject(Object.assign(Error('Ошибка синхронизации HTTP '+xhr.status),{status:xhr.status}));return}
+   if(!data||data.shop!==shop){reject(Error('Некорректный ответ синхронизации'));return}
+   resolve(data);
+  };
+  xhr.onerror=()=>reject(Object.assign(Error('Нет связи с сервером'),{name:'NetworkError'}));
+  xhr.ontimeout=()=>reject(Object.assign(Error('Сервер не ответил'),{name:'AbortError'}));
+  xhr.onabort=xhr.ontimeout;
+  xhr.send(JSON.stringify({shop,action,...extra}));
+ });
+}
+root.perfumeSyncRead=syncRead;
 function create(options){
  let owner=null,active=false,applying=false,guest=null,base={},pending={},running=null,writing=false,writeTask=null,timer=null,generation=0,linked=false,notice='',importUntil=0,view=null,viewChannel=null;
  const scope=()=>options.scope()||null;
+ let lastError='';
  function show(){} // Background sync never asks the customer to configure it.
  function apply(k,v){applying=true;try{options.apply(k,clone(v));}finally{applying=false}}
  function reset(){
   generation++;clearTimeout(timer);timer=null;
   if(active&&guest){for(const k of kinds)apply(k,guest[k]);options.clearAccount?.()}
   active=false;guest=null;base={};pending={};linked=false;importUntil=0;
-  notice='';
+  notice='';lastError='';
   show();
  }
  function check(){const now=scope();if(now!==owner){reset();owner=now}return now}
@@ -127,14 +148,19 @@ function create(options){
   const before=active?null:Object.fromEntries(kinds.map(k=>[k,clone(options.snapshot(k))]));
   running=(async()=>{
    try{
-    const st=await request('customer_sync_status_v1');
-    if(g!==generation||scope()!==owner)return;
-    // A verified phone account has its own cloud state even before its first Telegram login.
-    // Telegram must still have a server-confirmed link.
-    if(!st.linked&&!options.phoneAccount){if(active)reset();return}
-    linked=st.linked===true;
-    const data=await request('customer_sync_read_v1');
-    if(g!==generation||scope()!==owner||(!data.linked&&!options.phoneAccount)||!options.canRefresh())return;
+    // One authenticated read is authoritative for both link and shopping state.
+    let data;
+    for(let attempt=0;attempt<2;attempt++){
+     try{data=await request('customer_sync_read_v1');break}
+     catch(e){
+      if(attempt||g!==generation||scope()!==owner||(![502,503,504].includes(e?.status)&&!(e instanceof TypeError)&&!['NetworkError','AbortError'].includes(e?.name)))throw e;
+      await new Promise(resolve=>setTimeout(resolve,900));
+     }
+    }
+    if(g!==generation||scope()!==owner||!options.canRefresh())return false;
+    if(!data||typeof data.linked!=='boolean'||!data.state||typeof data.state!=='object'||Array.isArray(data.state))throw Error('Некорректный ответ синхронизации');
+    if(!data.linked&&!options.phoneAccount){if(active)reset();lastError='Кабинет Telegram ещё не связан с подтверждённым номером';return false}
+    linked=data.linked;
     if(!active){
      guest=Object.fromEntries(kinds.map(k=>[k,clone(options.snapshot(k))]));
      let approved=importUntil>Date.now();
@@ -160,8 +186,8 @@ function create(options){
       else base[k]={revision:row?.revision??0,value};
      }
     }
-    notice='';show();if(Object.keys(pending).length)schedule();return true;
-   }catch(e){if(g===generation){notice=e.message||'Синхронизация временно недоступна';show()}return false}
+    notice='';lastError='';show();if(Object.keys(pending).length)schedule();return true;
+   }catch(e){if(g===generation){if([401,403,409].includes(e?.status)&&active)reset();lastError=e?.status===409?'Кабинеты не связаны (409)':e?.status===401||e?.status===403?'Не удалось подтвердить сессию ('+e.status+')':e?.status?'Сервер: HTTP '+e.status:'Нет ответа от сервера';notice=lastError;show()}return false}
   })().finally(()=>{running=null;if(active&&Object.keys(pending).length)schedule()});
   return running;
  }
@@ -175,7 +201,7 @@ function create(options){
   try{root.Telegram?.WebApp?.onEvent?.('activated',foreground);root.Telegram?.WebApp?.onEvent?.('deactivated',()=>{saveJournal();flush()})}catch{}
   setInterval(()=>{if(!document.hidden)foreground()},5000);
  }
- return {active:()=>active,isLinked:()=>linked,authorizeImport:allowImport,refresh,changed,mount,reset,flush,applying:()=>applying,available:()=>!!(scope()&&options.available())};
+ return {active:()=>active,isLinked:()=>linked,authorizeImport:allowImport,refresh,changed,mount,reset,flush,applying:()=>applying,available:()=>!!(scope()&&options.available()),lastError:()=>lastError};
 }
 
 /* Normal Telegram sign-in using the same verified-phone account as iOS.
