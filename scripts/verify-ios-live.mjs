@@ -26,7 +26,7 @@ assert.ok(pre.ok,'CRM preflight');assert.ok([origin,'*'].includes(pre.headers.ge
 const allow=pre.headers.get('access-control-allow-headers')?.toLowerCase()||'';assert.ok(allow.includes('authorization')&&allow.includes('content-type'),'CRM must accept auth and JSON headers');
 const r=await fetch(api,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({action:'config',shop}),signal:AbortSignal.timeout(12000)});
 assert.ok(r.ok,'CRM config');assert.ok([origin,'*'].includes(r.headers.get('access-control-allow-origin')));
-const c=await r.json();assert.equal(c.shop,shop);assert.equal(c.pwaStorageV1,true);assert.equal(c.orders,true);assert.ok(c.pwaPilotCheckoutV2===true||c.pwaCheckoutV1===true);
+const c=await r.json();assert.equal(c.shop,shop);assert.equal(c.orders,true);for(const flag of ['pwaServerV1','pwaStorageV1','pwaCallV1','pwaAccountV1','pwaCheckoutV1'])assert.equal(c[flag],true,'Public iOS capability '+flag);assert.equal(c.pwaPolicyVersion,'pwa-phone-v1-20261225');assert.equal(c.policy,'https://perfume-crm.duckdns.org/policy/'+(shop==='minina'?'by_minina':'gagarin'));
 const policy=await fetch(c.policy,{signal:AbortSignal.timeout(12000)});assert.ok(policy.ok,'privacy policy');
 console.log(brand+': live Telegram and iOS Pages files match checked-out revision; manifest/icons, HTTPS CRM, CORS and policy endpoint verified. Public orders '+(c.pwaCheckoutV1?'enabled':'still closed')+'. No customer data or orders accessed.');
 
