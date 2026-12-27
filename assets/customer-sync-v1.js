@@ -162,13 +162,23 @@ function createPhoneLogin(options){
  dialog.innerHTML='<h2 id="pcPhoneLoginTitle">Вход в личный кабинет</h2><p id="pcPhoneLoginIntro">Подтвердите номер телефона, чтобы войти и сохранить текущие покупки.</p><form id="pcPhoneLoginForm"><label class="checkout-field">Номер телефона<input id="pcLoginNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="18" required placeholder="+7 (999) 123-45-67"></label><label class="pc-phone-consent"><input id="pcLoginConsent" type="checkbox" required> Согласен на обработку данных и использование единого кабинета магазина на моих устройствах.</label><a id="pcLoginPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><p class="pc-small">Для подтверждения номера используется бесплатный звонок через SMS.RU.</p><button id="pcLoginStart" class="pc-action" type="submit">Продолжить</button></form><section id="pcLoginCall" hidden><p>Позвоните с указанного телефона. После звонка вернитесь в магазин — вход продолжится автоматически.</p><a id="pcLoginDial" class="pc-action" target="_blank" rel="noopener"></a><a id="pcLoginBackup" class="pc-action secondary" target="_blank" rel="noopener" hidden></a><button type="button" class="pc-action secondary" id="pcLoginPoll">Проверить звонок</button></section><form id="pcLoginProfile" hidden><label class="checkout-field">Имя<input id="pcLoginFirst" autocomplete="given-name" maxlength="100" required></label><label class="checkout-field">Фамилия<input id="pcLoginLast" autocomplete="family-name" maxlength="100" required></label><label class="checkout-field">Отчество (необязательно)<input id="pcLoginMiddle" autocomplete="additional-name" maxlength="100"></label><label class="checkout-field">Дата рождения<input id="pcLoginBirth" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="ДД.ММ.ГГГГ" required></label><button class="pc-action" type="submit">Войти</button></form><p id="pcLoginStatus" role="status" class="pc-small"></p><button type="button" class="pc-action secondary" id="pcLoginRetry" hidden>Повторить</button><button type="button" class="pc-action secondary" id="pcLoginClose">Закрыть</button>';
  document.body.append(dialog);
  const $=id=>dialog.querySelector('#'+id);
+ let recoveryTimer=null,recoveryAttempts=0;
  let epoch=0,busy=false,timer=null,challenge=null,expires=0,nextPoll=0,session=null,verified='',saved=null,legacy=null,retry=null,config=null;
  const status=msg=>{$('pcLoginStatus').textContent=msg||''};
  const show=name=>{for(const id of ['pcPhoneLoginForm','pcLoginCall','pcLoginProfile'])$(id).hidden=id!==name};
  function lock(v){busy=v;for(const b of dialog.querySelectorAll('button:not(#pcLoginClose)'))b.disabled=v}
- function clear(){epoch++;clearTimeout(timer);timer=null;challenge=null;session=null;verified='';saved=null;legacy=null;retry=null;config=null;nextPoll=0;expires=0;lock(false);$('pcLoginRetry').hidden=true}
+ function clear(){epoch++;clearTimeout(recoveryTimer);recoveryTimer=null;recoveryAttempts=0;clearTimeout(timer);timer=null;challenge=null;session=null;verified='';saved=null;legacy=null;retry=null;config=null;nextPoll=0;expires=0;lock(false);$('pcLoginRetry').hidden=true}
  function live(g){return g===epoch&&dialog.open}
- function fail(e,fn){status(e?.message||'Не удалось войти. Повторите попытку.');retry=fn||null;$('pcLoginRetry').hidden=!retry}
+ function transient(e){return e?.name==='TypeError'||e?.name==='AbortError'||[408,429,502,503,504].includes(e?.status)||/load failed|failed to fetch|network error|network request failed/i.test(e?.message||'')}
+ function fail(e,fn){status(transient(e)?'Не удалось восстановить связь. Повторите попытку.':e?.message||'Не удалось войти. Повторите попытку.');retry=fn||null;$('pcLoginRetry').hidden=!retry}
+ function recover(e,fn,g){
+  if(!live(g))return;
+  if(!transient(e)||recoveryAttempts>=3){fail(e,fn);return}
+  recoveryAttempts++;status('Телефон подтверждён. Восстанавливаем соединение…');$('pcLoginRetry').hidden=true;
+  clearTimeout(recoveryTimer);
+  const resume=async()=>{if(!live(g))return;if(busy||document.hidden){recoveryTimer=setTimeout(resume,1500);return}lock(true);try{await fn();recoveryAttempts=0}catch(err){recover(err,fn,g)}finally{if(live(g))lock(false)}};
+  recoveryTimer=setTimeout(resume,6000);
+ }
  async function phoneRequest(action,extra={},auth=false){
   const headers={'Content-Type':'application/json'};
   if(auth){if(!TOKEN.test(session||''))throw Error('Подтвердите телефон');headers.Authorization='Bearer '+session}
@@ -235,6 +245,7 @@ function createPhoneLogin(options){
  function schedule(){clearTimeout(timer);if(challenge&&dialog.open)timer=setTimeout(poll,Math.max(500,nextPoll-Date.now()))}
  async function poll(){
   if(!challenge||busy||!dialog.open)return;
+  if(document.hidden){clearTimeout(timer);return}
   if(Date.now()>=expires){challenge=null;show('pcPhoneLoginForm');status('Время проверки истекло. Запросите новый звонок.');return}
   if(Date.now()<nextPoll){schedule();return}
   const g=epoch;lock(true);nextPoll=Date.now()+6000;
@@ -243,11 +254,11 @@ function createPhoneLogin(options){
    if(!live(g))return;
    if(result.status==='verified'){
     if(!TOKEN.test(result.session_token||''))throw Error('Не удалось подтвердить номер');
-    session=result.session_token;challenge=null;clearTimeout(timer);status('Телефон подтверждён.');await afterPhone(g);
+    session=result.session_token;challenge=null;clearTimeout(timer);show('');status('Телефон подтверждён.');await afterPhone(g);
    }else if(result.status==='pending'){status('Ожидаем звонок.');schedule()}
    else if(result.status==='expired'){challenge=null;show('pcPhoneLoginForm');status('Время проверки истекло. Запросите новый звонок.')}
    else throw Error('Некорректный статус проверки');
-  }catch(e){if(live(g)){if(session)fail(e,()=>afterPhone(g));else{status(e.message||'Не удалось проверить звонок');schedule()}}}
+  }catch(e){if(live(g)){if(session)recover(e,()=>afterPhone(g),g);else{status(transient(e)?'Восстанавливаем соединение…':e.message||'Не удалось проверить звонок');schedule()}}}
   finally{if(live(g))lock(false)}
  }
  $('pcPhoneLoginForm').onsubmit=async e=>{
@@ -272,13 +283,13 @@ function createPhoneLogin(options){
   const g=epoch,b=$('pcLoginBirth').value.split('.');
   const profile={firstName:$('pcLoginFirst').value.trim(),lastName:$('pcLoginLast').value.trim(),patronymic:$('pcLoginMiddle').value.trim(),birthDate:b.length===3?b.reverse().join('-'):''};
   if(!validProfile(profile)){status('Проверьте имя, фамилию и дату рождения.');return}
-  lock(true);try{await finish(g,profile)}catch(e){if(live(g))fail(e,()=>finish(g,profile))}finally{if(live(g))lock(false)}
+  lock(true);try{await finish(g,profile)}catch(e){if(live(g))recover(e,()=>finish(g,profile),g)}finally{if(live(g))lock(false)}
  };
  bindPhoneField($('pcLoginNumber'));
  $('pcLoginBirth').oninput=e=>{const d=e.target.value.replace(/\D/g,'').slice(0,8);e.target.value=[d.slice(0,2),d.slice(2,4),d.slice(4)].filter(Boolean).join('.')};
  window.addEventListener('focus',()=>{if(dialog.open)poll()});
  $('pcLoginPoll').onclick=poll;
- $('pcLoginRetry').onclick=async()=>{if(busy||!retry)return;const fn=retry,g=epoch;lock(true);$('pcLoginRetry').hidden=true;try{await fn()}catch(e){if(live(g))fail(e,fn)}finally{if(live(g))lock(false)}};
+ $('pcLoginRetry').onclick=async()=>{if(busy||!retry)return;const fn=retry,g=epoch;recoveryAttempts=0;lock(true);$('pcLoginRetry').hidden=true;try{await fn()}catch(e){if(live(g))fail(e,fn)}finally{if(live(g))lock(false)}};
  $('pcLoginClose').onclick=()=>dialog.close();
  dialog.addEventListener('close',clear);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
