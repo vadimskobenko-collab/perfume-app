@@ -749,7 +749,20 @@ body.shared-collection #shareCollectionBar{display:flex;justify-content:flex-sta
 #scList input{width:20px;height:20px;accent-color:var(--gold-dark);flex:none}
 #scSelected{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
 #scSelected button{border:1px solid var(--line);border-radius:14px;padding:5px 8px;background:var(--paper);color:var(--ink);font:inherit;font-size:11px}
-#scCopy:disabled,#scShare:disabled{opacity:.5}
+#scSave:disabled,#scCopy:disabled,#scShare:disabled{opacity:.5}
+#scSaved{border:1px solid var(--line);border-radius:11px;padding:10px 12px;margin:10px 0;background:var(--card)}
+#scSaved>summary{cursor:pointer;font-size:13px;font-weight:600;list-style-position:inside;color:var(--ink)}
+#scSavedList{display:grid;gap:0;margin-top:8px}
+#scSavedList .sc-saved-row{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:10px 0}
+#scSavedList .sc-saved-name{flex:1;min-width:0;background:transparent;border:0;text-align:left;color:var(--ink);font:inherit;padding:5px 0;overflow-wrap:anywhere;cursor:pointer}
+#scSavedList .sc-saved-name strong,#scSavedList .sc-saved-name small{display:block}
+#scSavedList .sc-saved-name small{color:var(--gold-dark);font-size:11px;margin-top:4px}
+#scSavedList .sc-saved-action,#shareCollectionDialog .sc-quiet button{background:transparent;border:0;color:var(--gold-dark);font:inherit;font-size:12px;min-height:36px;padding:6px;cursor:pointer}
+#scSavedList .sc-saved-action{flex:none}
+#shareCollectionDialog .sc-quiet{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#shareCollectionDialog .sc-quiet button{width:auto;min-width:0}
+#shareCollectionDialog .sc-quiet button:disabled{opacity:.45}
+
 #scStatus{min-height:18px}
 @media(max-width:600px){#shareCollectionDialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:100%;border-radius:22px 22px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}}
 </style>
@@ -1119,7 +1132,7 @@ body:has(#pwaCustomerDialog[open]){overflow:hidden}
 </dialog>
 <dialog id="pcConsentDialog" aria-labelledby="pcConsentTitle"><h2 id="pcConsentTitle" tabindex="-1" autofocus></h2><p id="pcConsentText"></p><form novalidate id="pcProfileForm" hidden style="display:none;gap:10px;margin:12px 0"><label class="checkout-field">Имя *<input id="pcFirstName" autocomplete="off" required maxlength="100"></label><label class="checkout-field">Фамилия *<input id="pcLastName" autocomplete="off" required maxlength="100"></label><label class="checkout-field">Отчество (необязательно)<input id="pcPatronymic" autocomplete="off" maxlength="100"></label><label class="checkout-field">Дата рождения *<input id="pcBirthDate" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="ДД.ММ.ГГГГ" aria-label="Дата рождения в формате ДД.ММ.ГГГГ" required><small>🎁 В день рождения вас будет ждать персональный промокод!</small></label><label class="checkout-field">Номер телефона *<input id="pcProfilePhone" type="tel" autocomplete="off" maxlength="18" placeholder="+7 (999) 123-45-67" required><small>Только для уточнения деталей заказа.</small></label></form><a id="pcConsentPolicy" target="_blank" rel="noopener noreferrer">Условия обработки данных</a><div class="pc-actions"><button id="pcConsentCancel" type="button" class="pc-action secondary">Не сейчас</button><button id="pcConsentConfirm" type="button" class="pc-action"></button></div></dialog>
 <nav id="v2Nav" aria-label="Разделы магазина"><button type="button" data-v2-tab="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11H3z"/><path d="M9 21v-8h6v8"/></svg><span>Главная</span></button><button type="button" data-v2-tab="catalog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Каталог</span></button><button type="button" data-v2-tab="favorites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span>Избранное</span></button><button type="button" data-v2-tab="cart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span>Корзина</span><span id="v2NavCartCount" hidden></span></button><button type="button" data-v2-tab="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a7.5 7.5 0 0 1 15 0V20"/></svg><span>Профиль</span></button></nav><div id="v2Toast" hidden role="status"></div>
-<dialog id="shareCollectionDialog" aria-labelledby="scHeading"><div class="share-heading"><h2 id="scHeading" tabindex="-1" autofocus>Создать подборку</h2><button type="button" class="pc-close" id="scClose" aria-label="Закрыть">×</button></div><p>Выберите от 2 до 12 ароматов. Одна ссылка для Instagram, Telegram и других приложений.</p><label class="sc-field" for="scTitle">Название подборки</label><input id="scTitle" type="text" maxlength="70" placeholder="Например, Зимний гардероб" autocomplete="off"><label class="sc-field" for="scSearch">Поиск ароматов</label><input id="scSearch" type="text" inputmode="search" role="combobox" placeholder="Название или бренд" autocomplete="off" data-aroma-search enterkeyhint="search"><p id="scCount" aria-live="polite"></p><div id="scSelected"></div><div id="scList"></div><div class="share-actions"><button type="button" class="pc-action" id="scShare" disabled>Поделиться подборкой</button><button type="button" class="pc-action secondary" id="scCopy" disabled>Скопировать ссылку</button><button type="button" class="pc-action secondary" id="scClear">Очистить выбор</button></div><input id="scLink" type="text" readonly hidden aria-label="Ссылка на подборку"><p id="scStatus" role="status"></p></dialog>
+<dialog id="shareCollectionDialog" aria-labelledby="scHeading"><div class="share-heading"><h2 id="scHeading" tabindex="-1" autofocus>Создать подборку</h2><button type="button" class="pc-close" id="scClose" aria-label="Закрыть">×</button></div><p>Выберите от 2 до 12 ароматов, сохраните подборку или поделитесь ею.</p><details id="scSaved"><summary>Мои подборки<span id="scSavedCount"></span></summary><div id="scSavedList"></div><p style="font-size:11px;color:var(--gold-dark)">Хранятся на этом устройстве.</p></details><label class="sc-field" for="scTitle">Название подборки</label><input id="scTitle" type="text" maxlength="70" placeholder="Например, Зимний гардероб" autocomplete="off"><label class="sc-field" for="scSearch">Поиск ароматов</label><input id="scSearch" type="text" inputmode="search" role="combobox" placeholder="Название или бренд" autocomplete="off" data-aroma-search enterkeyhint="search"><p id="scCount" aria-live="polite"></p><div id="scSelected"></div><div id="scList"></div><div class="share-actions"><button type="button" class="pc-action" id="scSave" disabled>Сохранить подборку</button><button type="button" class="pc-action secondary" id="scShare" disabled>Поделиться подборкой</button><div class="sc-quiet"><button type="button" id="scCopy" disabled>Скопировать ссылку</button><button type="button" id="scClear">Очистить выбор</button></div></div><input id="scLink" type="text" readonly hidden aria-label="Ссылка на подборку"><p id="scStatus" role="status"></p></dialog>
 <dialog id="aromaShareDialog" aria-labelledby="shareAromaTitle"><div class="share-heading"><h2 id="shareAromaTitle">Поделиться ароматом</h2><button type="button" class="pc-close" id="shareAromaClose" aria-label="Закрыть">×</button></div><div class="share-card"><img id="shareAromaPhoto" alt="" hidden><div class="share-card-copy"><strong id="shareAromaName"></strong><small id="shareAromaShop"></small></div></div><div class="share-actions"><button type="button" id="shareAromaTelegram" class="pc-action">Отправить в Telegram</button><button type="button" id="shareAromaCopy" class="pc-action secondary">Скопировать ссылку</button><button type="button" id="shareAromaNative" class="pc-action secondary" hidden>Другие приложения</button></div><input id="shareAromaLink" aria-label="Ссылка на аромат" type="text" readonly hidden><p id="shareAromaStatus" role="status"></p></dialog>
 <div class="cartbar" id="cartbar"><div class="cart-progress" id="cartProgress" hidden><div class="cart-progress-label" id="cartProgressLabel" aria-live="polite"></div><div class="cart-progress-track" id="cartProgressTrack" role="progressbar" aria-label="Объём до скидки" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="cart-progress-fill" id="cartProgressFill"></div></div></div><div class="cart-meta"><div class="cart-volume" id="cartVolume">0 мл</div><div class="cart-total" id="cartTotal">0 ₽</div></div><button class="cart-submit" id="checkout">Перейти к заказу →</button></div>
 <div class="overlay" id="overlay" aria-hidden="true"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="close" id="close" aria-label="Закрыть">×</button><button type="button" id="scentBack" hidden>Назад<span id="scentPrevious"></span></button><div class="product-scroll"><div class="modal-gallery"><img id="modalImg" alt=""><button class="slide prev" id="prev" aria-label="Предыдущее фото">‹</button><button class="slide next" id="next" aria-label="Следующее фото">›</button><div class="dots" id="dots"></div></div><div class="modal-thumbs" id="thumbs"></div><div class="modal-body"><div class="modal-category" id="modalCategory"></div><h2 class="modal-title" id="modalTitle" aria-live="polite"></h2><button type="button" id="shareAroma" hidden aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13H3v8h18v-8h-2"/></svg>Поделиться ароматом</button><button type="button" class="pc-modal-heart" id="pcModalHeart" aria-pressed="false" hidden>♡ В избранное</button><div class="modal-meta" id="modalMeta" hidden></div><p class="modal-desc" id="modalDesc"></p><div class="modal-notes" id="modalNotes" hidden></div><div class="qty-line"><span class="qty-label" id="qtyLabel">Выберите объём</span><div class="qty-control"><button id="minus" aria-label="Уменьшить">−</button><strong id="qty">10 мл</strong><button id="plus" aria-label="Увеличить">+</button></div></div><div id="v2Volumes" aria-label="Быстрый выбор объёма"><button type="button" data-ml="10" aria-pressed="false">10 мл</button><button type="button" data-ml="20" aria-pressed="false">20 мл</button><button type="button" data-ml="30" aria-pressed="false">30 мл</button><button type="button" data-ml="40" aria-pressed="false">40 мл</button><button type="button" data-ml="50" aria-pressed="false">50 мл</button><button type="button" data-ml="60" aria-pressed="false">60 мл</button><button type="button" data-ml="70" aria-pressed="false">70 мл</button><button type="button" data-ml="80" aria-pressed="false">80 мл</button><button type="button" data-ml="90" aria-pressed="false">90 мл</button><button type="button" data-ml="100" aria-pressed="false">100 мл</button></div><div id="sampleOption" hidden><button type="button" id="sampleAdd"></button><small id="sampleTerms">Доступен при заказе от 1 500 ₽</small></div><div class="modal-footer"><div class="modal-price" id="modalPrice">0 ₽</div><button class="add-modal" id="addModal">Добавить в корзину</button></div><section id="similarScents" aria-labelledby="similarTitle" hidden><h3 id="similarTitle">Похожие ароматы</h3><div id="similarItems"></div></section></div></div></section></div>
@@ -2456,6 +2469,51 @@ $('shareAromaNative').onclick=async()=>{
 
 // Public selection links contain only catalog product IDs and an optional public title.
 const scMax=12,scDraft=new Set();
+const scSavedKey=favoriteKey.replace('.favorites.','.collections.');
+let scEditingId=null;
+function scReadSaved(){
+ try{
+  const data=JSON.parse(localStorage.getItem(scSavedKey)||'[]');
+  if(!Array.isArray(data))return [];
+  return data.filter(r=>r&&typeof r.id==='string'&&typeof r.title==='string'&&Array.isArray(r.ids))
+   .map(r=>({id:r.id,title:r.title.trim().slice(0,70)||'Подборка ароматов',ids:scParse(r.ids.join(','))}))
+   .filter(r=>r.ids.length>=2).slice(0,100);
+ }catch{return []}
+}
+function scWriteSaved(rows){
+ try{localStorage.setItem(scSavedKey,JSON.stringify(rows));return true}
+ catch{$('scStatus').textContent='Не удалось сохранить на этом устройстве. Проверьте доступ к хранилищу.';return false}
+}
+function scDrawSaved(){
+ const rows=scReadSaved(),list=$('scSavedList');list.replaceChildren();
+ $('scSavedCount').textContent=rows.length?' ('+rows.length+')':'';
+ if(!rows.length){const p=document.createElement('p');p.textContent='Здесь будут ваши сохранённые подборки.';list.append(p);return}
+ for(const row of rows){
+  const line=document.createElement('div');line.className='sc-saved-row';
+  const edit=document.createElement('button');edit.type='button';edit.className='sc-saved-name';edit.setAttribute('aria-label','Изменить '+row.title);
+  const title=document.createElement('strong');title.textContent=row.title;
+  const count=document.createElement('small');count.textContent='Ароматов: '+row.ids.length+' · изменить';edit.append(title,count);
+  edit.onclick=()=>{scEditingId=row.id;scDraft.clear();for(const id of row.ids)scDraft.add(id);$('scTitle').value=row.title;$('scSearch').value='';$('scSaved').open=false;scChanged();$('scTitle').scrollIntoView({block:'nearest'})};
+  const open=document.createElement('button');open.type='button';open.className='sc-saved-action';open.textContent='Открыть';
+  open.onclick=()=>{scLeave();scActiveIds=[...row.ids];scActiveTitle=row.title;$('search').value='';document.body.classList.add('shared-collection');v2SetPage('catalog');$('scExit').hidden=false;$('shareCollectionDialog').close();render()};
+  const remove=document.createElement('button');remove.type='button';remove.className='sc-saved-action';remove.textContent='×';remove.setAttribute('aria-label','Удалить '+row.title);
+  remove.onclick=()=>{if(!confirm('Удалить подборку «'+row.title+'»?'))return;if(scWriteSaved(scReadSaved().filter(r=>r.id!==row.id))){if(scEditingId===row.id)scEditingId=null;scDrawSaved();scDraw();$('scStatus').textContent='Подборка удалена.'}};
+  line.append(edit,open,remove);list.append(line);
+ }
+}
+function scSaveDraft(){
+ const ids=[...scDraft];if(ids.length<2)return false;
+ const title=$('scTitle').value.trim().slice(0,70)||'Подборка ароматов';
+ const rows=scReadSaved();
+ const same=rows.find(r=>r.title===title&&r.ids.length===ids.length&&r.ids.every(id=>ids.includes(id)));
+ const current=rows.find(r=>r.id===scEditingId);
+ const id=current?.id||same?.id||(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+ if(!current&&!same&&rows.length>=100){$('scStatus').textContent='Сохранено 100 подборок. Удалите ненужную, чтобы добавить новую.';return false}
+ if(!scWriteSaved([{id,title,ids},...rows.filter(r=>r.id!==id)]))return false;
+ scEditingId=id;$('scTitle').value=title;scDrawSaved();scDraw();
+ $('scStatus').textContent='✓ Подборка сохранена в «Мои подборки».';
+ return true;
+}
 function scParse(raw){
  return [...new Set(String(raw||'').slice(0,2000).split(',').filter(id=>/^[A-Za-z0-9_-]{1,80}$/.test(id)))].slice(0,scMax);
 }
@@ -2491,7 +2549,8 @@ function scDraw(){
  const existing=new Map(available.map(p=>[String(p.id),p]));
  for(const id of scDraft)if(!existing.has(id))scDraft.delete(id);
  $('scCount').textContent='Выбрано: '+scDraft.size+' из '+scMax;
- $('scCopy').disabled=$('scShare').disabled=scDraft.size<2;
+ $('scSave').disabled=$('scCopy').disabled=$('scShare').disabled=scDraft.size<2;
+ $('scSave').textContent=scEditingId?'Сохранить изменения':'Сохранить подборку';
  const selected=$('scSelected');selected.replaceChildren();
  for(const id of scDraft){const b=document.createElement('button');b.type='button';b.textContent=existing.get(id).name+' ×';b.setAttribute('aria-label','Убрать '+existing.get(id).name);b.onclick=()=>{scDraft.delete(id);scChanged()};selected.append(b)}
  const list=$('scList');list.replaceChildren();
@@ -2509,12 +2568,13 @@ function scDraw(){
 function scChanged(){const top=$('scList').scrollTop;$('scLink').hidden=true;$('scStatus').textContent='';scDraw();$('scList').scrollTop=top}
 $('scOpen').onclick=()=>{
  if(!products.length){v2Toast('Каталог ещё не загружен');return}
- if(scActiveIds.length){scDraft.clear();for(const id of scActiveIds)scDraft.add(id);$('scTitle').value=scActiveTitle}
- $('scSearch').value='';scChanged();$('shareCollectionDialog').showModal();$('scHeading').focus({preventScroll:true});
+ if(scActiveIds.length){scDraft.clear();for(const id of scActiveIds)scDraft.add(id);$('scTitle').value=scActiveTitle;scEditingId=scReadSaved().find(r=>r.title===scActiveTitle&&r.ids.length===scActiveIds.length&&r.ids.every(id=>scActiveIds.includes(id)))?.id||null}
+ $('scSearch').value='';scDrawSaved();scChanged();$('shareCollectionDialog').showModal();$('scHeading').focus({preventScroll:true});
 };
 $('scClose').onclick=()=>$('shareCollectionDialog').close();
 $('scSearch').oninput=scDraw;$('scTitle').oninput=()=>{$('scLink').hidden=true;$('scStatus').textContent=''};
-$('scClear').onclick=()=>{scDraft.clear();scChanged()};
+$('scClear').onclick=()=>{scEditingId=null;scDraft.clear();$('scTitle').value='';scChanged()};
+$('scSave').onclick=scSaveDraft;
 $('scExit').onclick=()=>v2Navigate('catalog');
 $('scShare').onclick=async()=>{
  if(scDraft.size<2)return;
