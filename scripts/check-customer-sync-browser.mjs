@@ -29,7 +29,7 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-
 const errors=[];
 let lostVerifiedIdentity=false;
 let lostFinalIdentity=false,enabledCount=0;
-let initialRateLimit=true;
+let initialRateLimit=true,failNextIosRead=false,iosReadFailed=false;
 async function setup(isTg){
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  await context.addInitScript(({isTg,shop})=>{
@@ -63,7 +63,7 @@ async function setup(isTg){
     if(d.action==='customer_sync_status_v1')return send({linked});
     if(d.action==='customer_sync_issue_v1'){assert.equal(isTg,true);assert.equal(d.init,undefined);assert.equal(callVerified,true);issued++;return send({linked,code,expiresIn:600})}
     if(d.action==='customer_sync_accept_v1'){assert.equal(isTg,true);assert.equal(d.init,'fixture-signed');assert.equal(d.code,code);assert.equal(callVerified,true);assert.equal(issued,1);accepted++;linked=true;return send({linked:true})}
-    if(d.action==='customer_sync_read_v1'){if(d.init&&!linked)return send({error:'Not linked'},409);return send({linked,state})}
+    if(d.action==='customer_sync_read_v1'){if(d.init&&!linked)return send({error:'Not linked'},409);if(!isTg&&failNextIosRead){failNextIosRead=false;iosReadFailed=true;return route.abort('failed')}return send({linked,state})}
     if(d.action==='customer_sync_write_v1'){
       const old=state[d.resource]||{revision:0,value:null};
       if(d.revision!==old.revision)return send({conflict:true,...old});
@@ -138,6 +138,7 @@ try{
  await tg.locator('#catalog .add-btn').click();
  await wait(()=>state.cart?.value?.cart?.one===10,'Telegram cart saved');
  // Fresh iOS context restores the same confirmed phone account, with no local basket.
+ failNextIosRead=true;
  const fresh=await setup(false);
  await fresh.locator('#v2Nav [data-v2-tab="profile"]').click();
  await fresh.locator('#pwaCustomerAccountPanel').waitFor({state:'visible'});
@@ -145,6 +146,16 @@ try{
  await fresh.locator('#v2Nav [data-v2-tab="cart"]').click();
  await fresh.locator('#checkoutOverlay.open').waitFor({state:'visible'});
  assert.equal((await fresh.locator('#checkoutFinalTotal').textContent()).replace(/\D/g,''),'1500');
+ assert.equal(iosReadFailed,true,'simulate iOS network interruption');
+ // The already-open cart must follow a remote quantity change without closing.
+ await tg.locator('#v2Nav [data-v2-tab="cart"]').click();
+ await tg.locator('#checkoutBasketRows [data-basket-action=plus]').click();
+ await wait(()=>state.cart?.value?.cart?.one===20,'remote change while iOS checkout open');
+ await fresh.waitForFunction(()=>document.getElementById('checkoutFinalTotal').textContent.replace(/\D/g,'')==='3000',{},{timeout:20000});
+ await tg.locator('#checkoutBasketRows [data-basket-action=minus]').click();
+ await wait(()=>state.cart?.value?.cart?.one===10,'restore remote quantity');
+ await fresh.waitForFunction(()=>document.getElementById('checkoutFinalTotal').textContent.replace(/\D/g,'')==='1500',{},{timeout:20000});
+ await tg.locator('#checkoutClose').click();
  await fresh.locator('#checkoutClose').click();
  await fresh.context().close();
  await pwa.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
