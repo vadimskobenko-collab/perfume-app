@@ -48,6 +48,7 @@ async function setup(isTg){
    const d=route.request().postDataJSON();assert.equal(d.shop,shop);
    const send=(data,status=200)=>route.fulfill({status,contentType:'application/json',headers,body:JSON.stringify({shop,...data})});
    if(d.action==='config')return send(publicConfig);
+   if(d.action==='promo_quote'){assert.equal(d.promo,'BLIZKIE100');return send({promo:d.promo,amount:1000})}
    if(d.action==='identity'||d.action==='history'){if(isTg&&linked&&d.action==='identity'&&!lostFinalIdentity){lostFinalIdentity=true;return route.abort('failed')}return send({ok:true,active:tgActive,profile:tgActive?{...profile,phone:'79991234567'}:null,sub:false,orders:[]})}
    if(d.action==='account_enable'){enabledCount++;assert.equal(d.init,'fixture-signed');assert.equal(callVerified,true);assert.equal(d.profile.phone,'79991234567');tgActive=true;return send({ok:true,active:true,profile:{...profile,phone:'79991234567'},sub:false})}
    if(d.action==='pwa_call_start_v1'){assert.equal(isTg,true);assert.equal(d.phone,phone);assert.equal(d.accept,true);assert.equal(d.version,publicConfig.pwaPolicyVersion);if(initialRateLimit){initialRateLimit=false;return send({error:'Проверка уже запрошена. Повторите после её окончания'},429)}callStarted++;return send({status:'pending',challenge:'q'.repeat(43),dial:'+79990000000',expires_in:300})}
@@ -160,6 +161,17 @@ try{
   await ozon.click();
   assert.equal(await ozon.isChecked(),true);
   await page.locator('#ozonFields').waitFor({state:'visible'});
+  await page.locator('#promoCode').fill('BLIZKIE100');
+  await page.locator('#promoApply').click();
+  await page.locator('#promoStatus').filter({hasText:'Промокод применён'}).waitFor({state:'visible'});
+  assert.equal((await page.locator('#checkoutFinalTotal').textContent()).replace(/\D/g,''),'1000');
+  await page.locator('#checkoutClose').click();
+  assert.equal(await page.locator('#promoCode').inputValue(),'');
+  await page.locator('#v2Nav [data-v2-tab="cart"]').click();
+  await page.locator('#checkoutOverlay.open').waitFor({state:'visible'});
+  assert.equal(await page.locator('#promoCode').inputValue(),'');
+  assert.equal((await page.locator('#checkoutFinalTotal').textContent()).replace(/\D/g,''),'1500');
+  assert.equal(await page.locator('#checkoutPromoSaving').isVisible(),false);
   await page.locator('#checkoutClose').click();
  }
  await pwa.locator('#v2Nav [data-v2-tab="profile"]').click();

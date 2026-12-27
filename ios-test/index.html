@@ -2177,7 +2177,7 @@ function perfumeSearch(p,q,extra=''){return aromaTextMatch([p.name,p.name_ru,p.s
 function aromaSuggestionRank(p,q){const forms=[aromaSearchNorm,aromaSearchLatin];const titles=[p.name,p.name_ru].filter(Boolean);for(const n of forms){const v=n(q);if(titles.some(t=>n(t)===v))return 0}for(const n of forms){const v=n(q);if(titles.some(t=>n(t).startsWith(v)))return 1}for(const n of forms){const v=n(q);if(titles.some(t=>n(t).split(' ').some(w=>w.startsWith(v))))return 2}return 3}
 
 function drawGiftChoices(){const q=$('giftSearch').value.trim().toLocaleLowerCase('ru'),list=$('giftSelect');list.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='Выберите аромат';list.append(blank);for(const p of products.filter(p=>!isGiftPackaging(p)&&p.is_active!==false&&perfumeSearch(p,q)).slice(0,100)){const o=document.createElement('option');o.value=String(p.id);o.textContent=p.name;list.append(o)}$('giftConfirm').disabled=true}
-function refreshSamplePromo(){const code=checkoutPromo;resetCheckoutPromo();if(code){$('promoCode').value=code;applyCheckoutPromo()}}
+function refreshSamplePromo(){const code=$('checkoutOverlay').classList.contains('open')?checkoutPromo:'';resetCheckoutPromo();if(code){$('promoCode').value=code;applyCheckoutPromo()}}
 function chooseGift(){if(!giftEligible()||promoSubmitting||promoChecking)return;const p=products.find(x=>String(x.id)===$('giftSelect').value&&!isGiftPackaging(x));if(!p)return;if(!setOrder&&basketItems().length>=100){v2Toast('В заказе может быть не более 100 позиций');return}setGift=p; $('giftPicker').hidden=true;refreshSamplePromo();render();haptic('light')}
 
 function sampleBlocked(){return !setOrder&&sampleItems().length>0&&(!samplesEnabled||sampleMainTotal()<1500)}
@@ -3229,7 +3229,7 @@ function formatRussianPhone(value){
 window.bindPerfumePhoneField?.($('ozonPhone'));
 $('ozonPhone').addEventListener('input',()=>{pcCheckoutPhoneEdited=true;$('ozonPhone').setCustomValidity('')});
 
-let checkoutPromo='',promoQuoteTotal=null,promoSeq=0,promoChecking=false,promoSubmitting=false;
+let checkoutPromo='',promoQuoteTotal=null,promoQuoteBasket='',promoSeq=0,promoChecking=false,promoSubmitting=false;
 function promoEligible(){
   return !!setOrder||products.some(p=>(cart[p.id]||0)>0);
 }
@@ -3262,11 +3262,14 @@ function drawCheckoutPromo(){
   $('checkoutPromoSaving').textContent='Экономия '+Math.max(0,base-total).toLocaleString('ru-RU')+' ₽';
   $('setCheckoutTotal').textContent=(setOrder?total:setPrice).toLocaleString('ru-RU')+' ₽';drawSampleCheckout();
 }
-function resetCheckoutPromo(){
-  ++promoSeq;checkoutPromo='';promoQuoteTotal=null;promoChecking=false;$('promoCode').value='';promoNotice();drawCheckoutPromo();
+function resetCheckoutPromo(redraw=true){
+  ++promoSeq;checkoutPromo='';promoQuoteTotal=null;promoQuoteBasket='';promoChecking=false;
+  const field=$('promoCode');field.defaultValue='';field.value='';field.readOnly=false;
+  promoNotice();$('checkoutPromoSaving').hidden=true;$('checkoutPromoSaving').textContent='';$('promoRemove').hidden=true;$('promoApply').hidden=false;$('promoApply').disabled=false;
+  if(redraw)drawCheckoutPromo();
 }
 async function applyCheckoutPromo(){
-  if(!promoEligible()||promoChecking||promoSubmitting)return;
+  if(!$('checkoutOverlay').classList.contains('open')||!promoEligible()||promoChecking||promoSubmitting)return;
   const code=$('promoCode').value.trim().toUpperCase();
   if(!code){promoNotice('Введите промокод.',true);return}
   if(!/^[A-Z0-9]{1,32}$/.test(code)){promoNotice('Проверьте промокод.',true);return}
@@ -3274,11 +3277,11 @@ async function applyCheckoutPromo(){
   const data=promoData(),fingerprint=JSON.stringify(data);
   try{
     const result=await contactApi('promo_quote',{...data,promo:code});
-    if(seq!==promoSeq||fingerprint!==JSON.stringify(promoData()))return;
+    if(seq!==promoSeq||!$('checkoutOverlay').classList.contains('open')||$('promoCode').value.trim().toUpperCase()!==code||fingerprint!==JSON.stringify(promoData()))return;
     if(result.promo!==code||typeof result.amount!=='number'||!Number.isFinite(result.amount))throw Error('Invalid quote');
     checkoutPromo=code;
     if(Math.abs(promoTotal()-result.amount)>0.001){checkoutPromo='';promoNotice('Цена изменилась. Обновите каталог и попробуйте снова.',true);return}
-    promoQuoteTotal=result.amount;crmReady=true;$('promoCode').value=code;promoNotice('Промокод применён.');
+    promoQuoteTotal=result.amount;promoQuoteBasket=JSON.stringify(promoData());crmReady=true;$('promoCode').value=code;promoNotice('Промокод применён.');
   }catch(error){
     if(seq!==promoSeq)return;
     checkoutPromo='';promoQuoteTotal=null;promoNotice(error.status===400?'Промокод недействителен или не подходит к заказу.':'Не удалось проверить промокод. Попробуйте ещё раз.',true);
@@ -3286,10 +3289,11 @@ async function applyCheckoutPromo(){
 }
 $('promoCode').placeholder='Введите промокод';$('promoApply').onclick=applyCheckoutPromo;
 $('promoRemove').onclick=resetCheckoutPromo;
-$('promoCode').oninput=()=>{if(promoChecking){++promoSeq;promoChecking=false}promoNotice();drawCheckoutPromo()};
+$('promoCode').oninput=()=>{if(promoChecking||checkoutPromo){++promoSeq;promoChecking=false;checkoutPromo='';promoQuoteTotal=null;promoQuoteBasket=''}promoNotice();drawCheckoutPromo()};
 $('promoCode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();applyCheckoutPromo()}};
 
 function openCheckout(order=null){
+  if(promoSubmitting||$('checkoutOverlay').classList.contains('open'))return;
   if(!order&&!basketItems().length)return;
   if(!pwa){alert('Вход временно недоступен. Обновите приложение.');return}
   if(!pwa.ready()){pwa.open(()=>openCheckout(order));return;}
@@ -3319,7 +3323,7 @@ function openCheckout(order=null){
 }
 function closeCheckout(){
   if(promoSubmitting)return;
-  ++promoSeq;promoChecking=false;setOrder=null;setGift=null;
+  setOrder=null;setGift=null;resetCheckoutPromo(false);
   $('checkoutOverlay').classList.remove('open');
   $('checkoutOverlay').setAttribute('aria-hidden','true');
   document.body.style.overflow='';
@@ -3330,10 +3334,11 @@ $('checkoutOverlay').addEventListener('click',e=>{if(e.target===$('checkoutOverl
 document.querySelectorAll('input[name="deliveryMethod"]').forEach(r=>r.addEventListener('change',updateDeliveryFields));
 $('checkoutForm').addEventListener('submit',async e=>{
   e.preventDefault();
-  if(promoSubmitting||promoChecking)return;
+  if(promoSubmitting||promoChecking||!$('checkoutOverlay').classList.contains('open'))return;
+  if(checkoutPromo&&!$('promoCode').value.trim())resetCheckoutPromo();
   if(sampleBlocked()){$('checkoutError').textContent=samplesEnabled?'Пробники доступны при заказе от 1 500 ₽ без учёта пробников и упаковки.':'Пробники временно недоступны. Уберите их из заказа.';$('checkoutError').hidden=false;$('checkoutError').scrollIntoView({block:'nearest'});return}
   if(promoEligible()&&$('promoCode').value.trim()&&!checkoutPromo){promoNotice('Сначала примените промокод или очистите поле.',true);return}
-  if(checkoutPromo&&Math.abs(promoTotal()-promoQuoteTotal)>0.001){resetCheckoutPromo();promoNotice('Состав или цена заказа изменились. Примените промокод заново.',true);return}
+  if(checkoutPromo&&($('promoCode').value.trim().toUpperCase()!==checkoutPromo||promoQuoteBasket!==JSON.stringify(promoData())||Math.abs(promoTotal()-promoQuoteTotal)>0.001)){resetCheckoutPromo();promoNotice('Состав или цена заказа изменились. Примените промокод заново.',true);return}
   const form=$('checkoutForm');
   $('checkoutError').hidden=true;
   if(!fvValidate(form))return;

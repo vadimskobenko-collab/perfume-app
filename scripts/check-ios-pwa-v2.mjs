@@ -44,8 +44,8 @@ try{
    if(d.action==='pwa_pilot_identity_v1')return send({verifiedPhone:phone,profile,accountId});
    if(d.action==='pwa_pilot_profile_v1'){profile=d.profile;assert.equal(profile.birthDate,'2000-02-29');return send({verifiedPhone:phone,profile,accountId});}
    if(d.action==='pwa_pilot_order_v1'){
-    assert.equal(d.phone.replace(/\D/g,''),'79991234567');assert.equal(d.city,'Москва');assert.equal(d.address,'Тестовый адрес 12');assert.equal(d.method,'ozon');assert.equal(d.amount,1000);assert.deepEqual(d.items,[{id:'one',qty:10}]);assert.equal(d.promo,'BLIZKIE100');
-    let o=orders.find(o=>o.id===d.id);if(!o){o={...d,orderNo:'000001',state:'new',detail:'Test Aroma · 10 мл',at:Date.now()};orders.push(o);}
+    assert.equal(d.phone.replace(/\D/g,''),'79991234567');assert.equal(d.city,'Москва');assert.equal(d.address,'Тестовый адрес 12');assert.equal(d.method,'ozon');assert.deepEqual(d.items,[{id:'one',qty:10}]);if(orders.length===0||orders[0].id===d.id){assert.equal(d.amount,1000);assert.equal(d.promo,'BLIZKIE100')}else{assert.equal(d.amount,1500);assert.equal(Object.hasOwn(d,'promo'),false,'new order must omit prior promo')}
+    let o=orders.find(o=>o.id===d.id);if(!o){o={...d,orderNo:String(orders.length?orders.length+2:1).padStart(6,'0'),state:'new',detail:'Test Aroma · 10 мл',at:Date.now()};orders.push(o);}
     if(!lostResponse){lostResponse=true;return route.abort('failed');}
     return send({id:o.id,orderNo:o.orderNo,state:o.state});
    }
@@ -105,6 +105,22 @@ try{
  const ready=page.locator('#pwaCustomerHistory .pwa-order-card').filter({hasText:'000002'});assert.equal(await ready.getByRole('button',{name:'Отменить заказ'}).count(),0);
  await first.getByRole('button',{name:'Отменить заказ'}).click();await first.locator('textarea').fill('Проверка отмены');await first.getByRole('button',{name:'Подтвердить отмену'}).click();
  await page.locator('#pwaCustomerHistory .pwa-order-card').filter({hasText:'000001'}).getByText('Отменён',{exact:true}).waitFor();
+ await page.locator('#pwaCustomerClose').click();
+ assert.equal(await page.locator('#promoCode').inputValue(),'','promo cleared immediately after successful order');
+ await page.locator('#v2Nav [data-v2-tab="catalog"]').click();
+ await page.locator('#catalog .add-btn').click();
+ await page.locator('#v2Nav [data-v2-tab="cart"]').click();
+ await page.locator('#checkoutOverlay.open').waitFor();
+ await page.locator('input[name=deliveryMethod][value=ozon]').click();
+ assert.equal(await page.locator('#promoCode').inputValue(),'');
+ assert.equal(await page.locator('#checkoutPromoSaving').isVisible(),false);
+ assert.equal((await page.locator('#checkoutFinalTotal').textContent()).replace(/\D/g,''),'1500');
+ await page.locator('#checkoutForm button[type=submit]').click();
+ await page.locator('#pwaCustomerHistoryPanel').waitFor({state:'visible'});
+ assert.equal(orders.length,2);
+ assert.notEqual(orders[0].id,orders[1].id);
+ assert.equal(Object.hasOwn(orders[1],'promo'),false);
+ assert.equal(orders[1].amount,1500);
  await page.reload({waitUntil:'domcontentloaded'});await page.locator('#v2Nav [data-v2-tab=profile]').click();await page.locator('#pwaCustomerAccountPanel').waitFor({state:'visible'});assert.equal(await page.locator('#pwaCustomerAccountName').textContent(),'Тест Покупатель');
  assert.deepEqual(errors,[]);console.log(shop+': phone, date, profile, saved pickup point, bilingual filters, promo, authenticated checkout, idempotency, cancellation and session restoration passed (mock CRM; zero live calls/orders)');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
