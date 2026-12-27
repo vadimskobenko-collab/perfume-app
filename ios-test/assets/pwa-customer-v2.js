@@ -398,7 +398,7 @@ function applyInputMask(field,format,minCaret=0){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.open){if(challenge)poll();else{refreshHistory();if(ready()&&!busy&&!$('pwaCustomerAccountPanel').hidden)restore().catch(()=>{})}}});
  setInterval(()=>{if(!document.hidden)refreshHistory()},30000);
  const syncScope=()=>ready()&&config?.customerSyncV1===true&&publicMode()&&identity?.accountId?'pwa:'+shop+':'+identity.accountId:null;
- async function syncRequest(action,extra={}){if(!syncScope()||!syncRoutes.has(action))throw Error('Синхронизация недоступна');return request(action,extra,true)}
+ async function syncRequest(action,extra={}){if(!syncScope()||!syncRoutes.has(action))throw Error('Синхронизация недоступна');if(action==='customer_sync_read_v1'&&typeof window.perfumeSyncRead==='function')return window.perfumeSyncRead(base,shop,action,extra,session);return request(action,extra,true)}
  function setSyncPoints(v){if(!syncScope())return;syncedPoints=JSON.parse(JSON.stringify(v));if(dialog.open&&!$('pwaCustomerPointsPanel').hidden&&$('pwaCustomerPointForm').hidden)drawPoints()}
  function clearSyncPoints(){syncedPoints=null}
  return {enabled,ready,standalone,configure,open,openHistory,checkoutEnabled,isPublic:()=>enabled()&&publicMode(),submitOrder,points,savePoint,syncScope,syncRequest,setSyncPoints,clearSyncPoints,phone:()=>identity?.verifiedPhone||'',invalidate:()=>clearSession()};
