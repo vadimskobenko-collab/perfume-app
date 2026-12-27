@@ -37,7 +37,7 @@ try{
    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
    const d=route.request().postDataJSON();requests.push(d);assert.equal(d.shop,shop);
    const send=(data,status=200)=>route.fulfill({status,contentType:'application/json',headers,body:JSON.stringify({shop,...data})});
-   if(d.action==='config')return send(config);
+   if(d.action==='config'){if(requests.filter(x=>x.action==='config').length===1)return send({error:'Temporary unavailable'},503);return send(config);}
    if(d.action==='pwa_pilot_start_v1'){assert.equal(d.phone,phone);assert.equal(d.accept,true);return send({status:'pending',challenge:'c'.repeat(43),dial:'+78000000000',expires_in:300});}
    if(d.action==='pwa_pilot_status_v1')return send({status:'verified',session_token:'s'.repeat(43)});
    if(d.action==='promo_quote'){assert.equal(d.promo,'BLIZKIE100');return send({promo:d.promo,amount:1000});}
@@ -57,6 +57,9 @@ try{
   return route.abort();
  });
  await page.goto(origin+'/ios-test/',{waitUntil:'domcontentloaded'});
+ await page.locator('#pwaReleaseBanner').filter({hasText:'Восстанавливаем соединение с магазином'}).waitFor({state:'visible'});
+ await page.locator('#pwaReleaseBanner').filter({hasText:'Закрытое тестирование · Заказы поступают в магазин'}).waitFor({state:'visible',timeout:15000});
+ assert.ok(requests.filter(x=>x.action==='config').length>=2,'automatic CRM reconnect after initial 503');
  await page.locator('#v2Nav [data-v2-tab="profile"]').click();await page.locator('#pwaCustomerStart').waitFor({state:'visible'});
  const field=page.locator('#pwaCustomerPhone');await field.focus();await field.press('End');await page.keyboard.type('89991234567');
  assert.equal(await field.inputValue(),'+7 (999) 123-45-67');
