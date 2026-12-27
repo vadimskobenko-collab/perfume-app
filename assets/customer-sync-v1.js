@@ -201,7 +201,7 @@ function createPhoneLogin(options){
   try{
    const value=await fn();
    if(!live(g))throw Error('Вход закрыт');
-   loginSteps[key]=value;recoveryAttempts=0;return value;
+   loginSteps[key]=value;return value;
   }catch(e){if(live(g))e.loginStage=label;throw e}
  }
  async function finish(g,p){
@@ -232,6 +232,7 @@ function createPhoneLogin(options){
   if(issue.linked){delete loginSteps.linkStatus;await verifyLinked();return}
   if(!TOKEN.test(issue.code||''))throw Error('Не удалось подготовить синхронизацию');
   let result;
+  loginSteps.acceptPending=true;
   try{result=await step(g,'accept','Синхронизируем кабинеты',()=>options.telegram('customer_sync_accept_v1',{code:issue.code}))}
   catch(e){
    // A response can be lost after the server committed the link. Recheck
@@ -240,7 +241,7 @@ function createPhoneLogin(options){
    throw e;
   }
   if(result.linked!==true)throw Error('Не удалось завершить вход');
-  loginSteps.accepted=true;
+  loginSteps.accepted=true;delete loginSteps.acceptPending;
   const current=await step(g,'finalIdentity','Открываем личный кабинет',()=>options.telegram('identity'));
   if(current?.active!==true||phoneNumber(current.profile?.phone)!==verified)throw Error('Не удалось проверить кабинет');
   complete(current);
@@ -314,6 +315,7 @@ function createPhoneLogin(options){
   if(dialog.open)return;
   if(!info?.customerSyncV1||!info.pwaCallV1||!info.pwaAccountV1||!info.pwaPolicyVersion)throw Error('Вход по телефону временно недоступен');
   if(session&&Date.now()<verifiedUntil){
+   if(loginSteps.acceptPending&&!loginSteps.accepted){delete loginSteps.linkStatus;delete loginSteps.issue;delete loginSteps.accept;delete loginSteps.ownLink;delete loginSteps.ownIdentity}
    config=info;legacy=profile;recoveryAttempts=0;retry=null;$('pcLoginRetry').hidden=true;show('');status('Телефон подтверждён. Завершаем вход…');dialog.showModal();const g=++epoch;lock(true);
    void (async()=>{try{await afterPhone(g)}catch(e){if(live(g)){if(e?.status===401){clear();dialog.close();return}recover(e,()=>afterPhone(g),g)}}finally{if(live(g))lock(false)}})();return;
   }
