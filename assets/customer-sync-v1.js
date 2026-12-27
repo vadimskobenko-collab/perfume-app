@@ -169,8 +169,8 @@ function createPhoneLogin(options){
  function lock(v){busy=v;for(const b of dialog.querySelectorAll('button:not(#pcLoginClose)'))b.disabled=v}
  function clear(){resetSteps();epoch++;clearTimeout(verifiedExpiryTimer);verifiedExpiryTimer=null;verifiedUntil=0;clearTimeout(recoveryTimer);recoveryTimer=null;recoveryAttempts=0;clearTimeout(timer);timer=null;challenge=null;session=null;verified='';saved=null;legacy=null;retry=null;config=null;nextPoll=0;expires=0;lock(false);$('pcLoginRetry').hidden=true}
  function live(g){return g===epoch&&dialog.open}
- function transient(e){return e?.name==='TypeError'||e?.name==='AbortError'||[408,429,502,503,504].includes(e?.status)||/load failed|failed to fetch|network error|network request failed/i.test(e?.message||'')}
- function fail(e,fn){status(transient(e)?'Не удалось восстановить связь. '+(e?.loginStage?'Этап: '+e.loginStage+'. ':'')+'Повторите попытку.':e?.message||'Не удалось войти. Повторите попытку.');retry=fn||null;$('pcLoginRetry').hidden=!retry}
+ function transient(e){return e?.name==='TypeError'||e?.name==='AbortError'||e?.name==='NetworkError'||[408,429,502,503,504].includes(e?.status)||/load failed|failed to fetch|network error|network request failed/i.test(e?.message||'')}
+ function fail(e,fn){status(transient(e)&&!e?.status?'Не удалось восстановить связь. '+(e?.loginStage?'Этап: '+e.loginStage+'. ':'')+'Повторите попытку.':e?.message||'Не удалось войти. Повторите попытку.');retry=fn||null;$('pcLoginRetry').hidden=!retry}
  function recover(e,fn,g){
   if(!live(g))return;
   if(!transient(e)||recoveryAttempts>=3){fail(e,fn);return}
@@ -179,17 +179,30 @@ function createPhoneLogin(options){
   const resume=async()=>{if(!live(g))return;if(busy||document.hidden){recoveryTimer=setTimeout(resume,1500);return}lock(true);try{await fn();recoveryAttempts=0}catch(err){recover(err,fn,g)}finally{if(live(g))lock(false)}};
   recoveryTimer=setTimeout(resume,12000*recoveryAttempts);
  }
+ // Telegram's embedded WebKit can lose a fetch across a phone call. Use
+ // the standard XHR transport here, retaining the same authenticated API.
  async function phoneRequest(action,extra={},auth=false){
-  const headers={'Content-Type':'application/json'};
-  if(auth){if(!TOKEN.test(session||''))throw Error('Подтвердите телефон');headers.Authorization='Bearer '+session}
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
-  try{
-   const response=await fetch(options.base+'/api',{method:'POST',headers,body:JSON.stringify({action,shop:options.shop,...extra}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
-   const data=await response.json();
-   if(!response.ok)throw Object.assign(Error(typeof data?.error==='string'?data.error:'Не удалось войти'),{status:response.status});
-   if(data?.shop!==options.shop)throw Error('Ответ другого магазина отклонён');
-   return data;
-  }finally{clearTimeout(timeout)}
+  if(auth&&!TOKEN.test(session||''))throw Error('Подтвердите телефон');
+  return new Promise((resolve,reject)=>{
+   const xhr=new XMLHttpRequest();
+   xhr.open('POST',options.base+'/api',true);
+   xhr.timeout=30000;
+   xhr.setRequestHeader('Content-Type','application/json');
+   if(auth)xhr.setRequestHeader('Authorization','Bearer '+session);
+   xhr.onload=()=>{
+    let data;try{data=JSON.parse(xhr.responseText)}catch{}
+    if(xhr.status<200||xhr.status>=300){
+     const fallback=xhr.status===429?'Слишком много попыток. Дождитесь окончания предыдущей проверки.':'Сервис авторизации временно недоступен (HTTP '+xhr.status+').';
+     reject(Object.assign(Error(typeof data?.error==='string'?data.error:fallback),{status:xhr.status}));return;
+    }
+    if(!data||data.shop!==options.shop){reject(Error('Некорректный ответ магазина'));return}
+    resolve(data);
+   };
+   xhr.onerror=()=>reject(Object.assign(Error('Не удалось подключиться к серверу авторизации'),{name:'NetworkError'}));
+   xhr.ontimeout=()=>reject(Object.assign(Error('Сервер авторизации не ответил вовремя'),{name:'AbortError'}));
+   xhr.onabort=xhr.ontimeout;
+   xhr.send(JSON.stringify({action,shop:options.shop,...extra}));
+  });
  }
  // Retain only successful steps for this verified, in-memory session.
  const loginSteps=Object.create(null);
@@ -293,7 +306,7 @@ function createPhoneLogin(options){
    const backup=$('pcLoginBackup');backup.hidden=!/^\+[1-9]\d{6,14}$/.test(result.backup_dial||'');
    if(!backup.hidden){backup.href='tel:'+result.backup_dial;backup.textContent='Запасной номер '+result.backup_dial}else backup.removeAttribute('href');
    show('pcLoginCall');status('Ожидаем звонок.');schedule();
-  }catch(e){if(live(g))fail(e)}
+  }catch(e){if(live(g)){e.loginStage='Получение номера для звонка';fail(e)}}
   finally{if(live(g))lock(false)}
  };
  $('pcLoginProfile').onsubmit=async e=>{
@@ -309,11 +322,12 @@ function createPhoneLogin(options){
  $('pcLoginPoll').onclick=poll;
  $('pcLoginRetry').onclick=async()=>{if(busy||!retry)return;const fn=retry,g=epoch;recoveryAttempts=0;lock(true);$('pcLoginRetry').hidden=true;try{await fn()}catch(e){if(live(g))fail(e,fn)}finally{if(live(g))lock(false)}};
  $('pcLoginClose').onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>{if(dialog.open)return;if(session&&Date.now()<verifiedUntil){epoch++;clearTimeout(timer);clearTimeout(recoveryTimer);timer=null;recoveryTimer=null;lock(false);return}clear()});
+ dialog.addEventListener('close',()=>{if(dialog.open)return;if((session&&Date.now()<verifiedUntil)||(challenge&&Date.now()<expires)){epoch++;clearTimeout(timer);clearTimeout(recoveryTimer);timer=null;recoveryTimer=null;lock(false);return}clear()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
  function open(info,profile){
   if(dialog.open)return;
   if(!info?.customerSyncV1||!info.pwaCallV1||!info.pwaAccountV1||!info.pwaPolicyVersion)throw Error('Вход по телефону временно недоступен');
+  if(challenge&&Date.now()<expires){config=info;legacy=profile;show('pcLoginCall');status('Ожидаем звонок.');dialog.showModal();poll();return}
   if(session&&Date.now()<verifiedUntil){
    if(loginSteps.acceptPending&&!loginSteps.accepted){delete loginSteps.linkStatus;delete loginSteps.issue;delete loginSteps.accept;delete loginSteps.ownLink;delete loginSteps.ownIdentity}
    config=info;legacy=profile;recoveryAttempts=0;retry=null;$('pcLoginRetry').hidden=true;show('');status('Телефон подтверждён. Завершаем вход…');dialog.showModal();const g=++epoch;lock(true);
