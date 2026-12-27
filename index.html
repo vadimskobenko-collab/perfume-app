@@ -612,6 +612,16 @@ body,body.cart-progress-visible{padding-bottom:calc(var(--v2-nav-height,76px) + 
 #v2Volumes button{min-height:36px;min-width:0;padding:4px 2px;white-space:nowrap;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font-size:12px;font-weight:700}
 #v2Volumes button[aria-pressed=true]{border-color:var(--gold-dark);background:#eee4d0;color:var(--gold-dark)}
 .checkout-footnote{font-size:12px!important;color:var(--gold-dark)}
+#orderConfirmedDialog{box-sizing:border-box;width:min(440px,calc(100% - 32px));max-height:85dvh;overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:20px}
+#orderConfirmedDialog::backdrop{background:#1714119c;backdrop-filter:blur(2px)}
+#orderConfirmedDialog .order-confirm-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#orderConfirmedDialog h2{font:600 23px/1.2 Georgia,serif;margin:0}
+#orderConfirmedDialog p{font-size:13px;line-height:1.5;margin:12px 0}
+#orderConfirmedDialog textarea{box-sizing:border-box;width:100%;min-height:145px;max-height:32dvh;resize:vertical;white-space:pre-wrap;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:13px}
+#orderConfirmedDialog .pc-action{width:100%;display:block;box-sizing:border-box;text-align:center;text-decoration:none;margin-top:12px}
+#orderConfirmedDialog [hidden]{display:none!important}
+#orderConfirmedDialog summary{cursor:pointer;font-size:13px;color:var(--gold-dark);margin:10px 0}
+
 @media(max-width:350px){.catalog{padding-left:10px;padding-right:10px;gap:8px}.card-body{padding:9px}.card-title{font-size:14px}#v2Nav button{font-size:9px}}
 @media(min-width:650px){.catalog{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
@@ -1170,10 +1180,11 @@ body:not(.v2-home) #iosInstallEntry{display:none!important}
       <div id="checkoutPriceSummary"><div><span>Итого к оплате</span><strong id="checkoutFinalTotal"></strong></div><p id="checkoutPromoSaving" hidden></p></div>
       <div class="checkout-error" id="checkoutError" role="alert" hidden></div>
       <button class="checkout-submit" type="submit">Подтвердить заказ →</button>
-      <p class="checkout-footnote">После подтверждения откроется Telegram с подготовленным сообщением. Чтобы отправить заказ, нажмите «Отправить».</p>
+      <p class="checkout-footnote">После регистрации заказа вы сможете отправить готовое сообщение магазину в Telegram.</p>
     </form>
   </section>
 </div>
+<dialog id="orderConfirmedDialog" aria-labelledby="orderConfirmedTitle"><div class="order-confirm-head"><h2 id="orderConfirmedTitle" tabindex="-1">Заказ зарегистрирован</h2><button class="pc-close" id="orderConfirmedClose" type="button" aria-label="Закрыть">×</button></div><p id="orderConfirmedNumber"></p><p>Сообщение с составом заказа, способом получения и вашими комментариями готово. Отправьте его магазину в Telegram.</p><details id="orderConfirmedDetails"><summary>Посмотреть сообщение</summary><textarea id="orderConfirmedMessage" readonly aria-label="Готовое сообщение о заказе"></textarea></details><button type="button" class="pc-action" id="orderConfirmedSend">Скопировать и открыть Telegram</button><a class="pc-action secondary" id="orderConfirmedOpen" hidden>Открыть чат магазина</a><p id="orderConfirmedStatus" role="status">Если поле сообщения в Telegram окажется пустым, нажмите «Вставить» и отправьте заказ.</p></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./supabase-config.js?v=3"></script>
 <script>
 (function(){
@@ -3428,6 +3439,56 @@ $('checkout').onclick=()=>openCheckout();
 $('checkoutClose').onclick=closeCheckout;
 $('checkoutOverlay').addEventListener('click',e=>{if(e.target===$('checkoutOverlay'))closeCheckout()});
 document.querySelectorAll('input[name="deliveryMethod"]').forEach(r=>r.addEventListener('change',updateDeliveryFields));
+function orderDraftLink(message){
+ const url=new URL('https://t.me/'+ORDER_CHAT);
+ url.searchParams.set('text',message);
+ return url.href;
+}
+let orderConfirmedDraft='';
+function showOrderConfirmation(number,message){
+ orderConfirmedDraft=message;
+ $('orderConfirmedNumber').textContent='Заказ № '+number+' принят системой.';
+ $('orderConfirmedMessage').value=message;
+ $('orderConfirmedDetails').open=false;
+ $('orderConfirmedOpen').hidden=true;
+ $('orderConfirmedOpen').href=orderDraftLink(message);
+ $('orderConfirmedSend').disabled=false;
+ $('orderConfirmedStatus').textContent='Если поле сообщения в Telegram окажется пустым, нажмите «Вставить» и отправьте заказ.';
+ if(!$('orderConfirmedDialog').open)$('orderConfirmedDialog').showModal();
+ $('orderConfirmedTitle').focus({preventScroll:true});
+}
+function openOrderChat(){
+ const link=orderDraftLink(orderConfirmedDraft);
+ try{if(tg?.initData&&typeof tg.openTelegramLink==='function'){tg.openTelegramLink(link);return}}catch{}
+ window.location.href=link;
+}
+$('orderConfirmedClose').onclick=()=>$('orderConfirmedDialog').close();
+$('orderConfirmedOpen').onclick=e=>{e.preventDefault();if(orderConfirmedDraft)openOrderChat()};
+$('orderConfirmedSend').onclick=async()=>{
+ if(!orderConfirmedDraft)return;
+ const button=$('orderConfirmedSend'),field=$('orderConfirmedMessage'),details=$('orderConfirmedDetails');
+ button.disabled=true;
+ let copied=false;
+ // The click occurs after the CRM request, so clipboard and Telegram
+ // navigation both have a fresh user gesture. Keep the draft in the dialog.
+ try{
+  details.open=true;field.focus({preventScroll:true});field.select();field.setSelectionRange(0,field.value.length);
+  copied=document.execCommand('copy');
+ }catch{}
+ if(!copied){try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(orderConfirmedDraft);copied=true}}catch{}}
+ button.disabled=false;
+ if(copied){
+  details.open=false;
+  $('orderConfirmedStatus').textContent='Сообщение скопировано. Если Telegram откроет пустой чат, нажмите «Вставить» и отправьте.';
+  openOrderChat();
+ }else{
+  details.open=true;field.focus({preventScroll:true});field.select();
+  $('orderConfirmedStatus').textContent='Не удалось скопировать автоматически. Скопируйте выделенный текст, затем откройте чат и вставьте сообщение.';
+  $('orderConfirmedOpen').hidden=false;
+ }
+};
+$('orderConfirmedDialog').addEventListener('close',()=>{orderConfirmedDraft='';$('orderConfirmedMessage').value='';$('orderConfirmedOpen').removeAttribute('href')});
+
 $('checkoutForm').addEventListener('submit',async e=>{
   e.preventDefault();
   if(promoSubmitting||promoChecking||!$('checkoutOverlay').classList.contains('open'))return;
@@ -3507,22 +3568,23 @@ $('checkoutForm').addEventListener('submit',async e=>{
   promoSubmitting=true;
   const submit=form.querySelector('button[type="submit"]');
   submit.disabled=true;submit.textContent='Подтверждаем заказ…';form.inert=true;
+  let number='';
   try{
-    const number=await saveRequest(sum,method,phone,checkoutPromo);
+    number=await saveRequest(sum,method,phone,checkoutPromo);
     message='Заказ № '+number+'\n\n'+message;
   }catch(error){
     $('checkoutError').textContent=error.status===409?'Цена или состав заказа изменились. Проверьте заказ ещё раз.':error.status===401?'Откройте магазин заново через Telegram и повторите заказ.':'Не удалось зарегистрировать заказ. Попробуйте ещё раз.';
     $('checkoutError').hidden=false;return;
   }finally{promoSubmitting=false;form.inert=false;submit.disabled=false;submit.textContent='Подтвердить заказ →'}
-  const link='https://t.me/'+ORDER_CHAT+'?text='+encodeURIComponent(message);
+  const wasSet=!!setOrder;
   logWeek('checkout',setOrder?Array.from(new Set(setOrder.items)):products.filter(p=>cart[p.id]>0));
-  const wasSet=!!setOrder;closeCheckout();clearPurchasedBasket(wasSet);render();
-  if(tg&&typeof tg.openTelegramLink==='function')tg.openTelegramLink(link);
-  else window.location.href=link;
+  closeCheckout();
+  showOrderConfirmation(number,message);
+  clearPurchasedBasket(wasSet);render();
   haptic('heavy');
 });
 
-document.addEventListener('keydown',e=>{if($('aromaShareDialog').open||$('pcCancelDialog').open||$('pcWelcomeDialog').open||$('pcConsentDialog').open||$('pcDialog').open||builder.open||$('guideDialog').open||$('noteDialog').open)return;if(e.key==='Escape'){if($('checkoutOverlay').classList.contains('open'))closeCheckout();else closeModal()}if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
+document.addEventListener('keydown',e=>{if($('orderConfirmedDialog').open||$('aromaShareDialog').open||$('pcCancelDialog').open||$('pcWelcomeDialog').open||$('pcConsentDialog').open||$('pcDialog').open||builder.open||$('guideDialog').open||$('noteDialog').open)return;if(e.key==='Escape'){if($('checkoutOverlay').classList.contains('open'))closeCheckout();else closeModal()}if($('overlay').classList.contains('open')){if(e.key==='ArrowLeft')changeSlide(-1);if(e.key==='ArrowRight')changeSlide(1)}});
 // Store v2 navigation and cart.
 let v2Page='home',v2ToastTimer=0;
 function v2Toast(message){const t=$('v2Toast');t.textContent=message;t.hidden=false;clearTimeout(v2ToastTimer);v2ToastTimer=setTimeout(()=>t.hidden=true,3200)}
