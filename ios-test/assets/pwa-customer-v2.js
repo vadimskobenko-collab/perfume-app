@@ -107,7 +107,7 @@ function applyInputMask(field,format,minCaret=0){
   if(auth){if(!session)throw Object.assign(Error('Войдите по телефону'),{status:401});headers.Authorization='Bearer '+session}
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),15000);
   try{
-   const response=await fetch(base+'/api',{method:'POST',headers,body:JSON.stringify({action:publicMode()?(publicRoutes[action]||action):action,shop,...extra}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+   const response=await fetch(base+'/api',{method:'POST',headers,body:JSON.stringify({action:publicMode()?(publicRoutes[action]||action):action,shop,...extra}),keepalive:action==='customer_sync_write_v1',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
    let data;try{data=await response.json()}catch{throw Error('CRM временно недоступна')}
    if(!response.ok){const error=Error(typeof data?.error==='string'?data.error:'Не удалось выполнить запрос');error.status=response.status;throw error}
    if(data?.shop!==shop)throw Error('Ответ другого магазина отклонён');

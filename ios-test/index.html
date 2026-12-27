@@ -873,7 +873,7 @@ body:has(#pwaCustomerDialog[open]){overflow:hidden}
 </style>
 <style>
 .customer-sync-card{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}.customer-sync-card[hidden],.customer-sync-card [hidden]{display:none!important}.customer-sync-card p{margin:0;font-size:12px;color:var(--muted);line-height:1.45}.customer-sync-card input{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:16px;caret-color:currentColor;background:var(--paper);color:var(--ink)}.customer-sync-card button{min-height:40px}.customer-sync-card a[data-sync-link]{display:flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px}
-</style><script src="../assets/customer-sync-v1.js?v=5"></script></head>
+</style><script src="../assets/customer-sync-v1.js?v=6"></script></head>
 <body class="v2-home">
 <div id="pwaReleaseBanner" style="color:#fff7ed;background:#3c3028;font:600 12px/1.35 -apple-system,Arial,sans-serif;letter-spacing:.02em;text-align:center;padding:7px 8px">Закрытое тестирование · Подключаем магазин</div>
 <header class="store-banner-wrap" data-banner-slot="hero">
@@ -3327,6 +3327,7 @@ function closeCheckout(){
   $('checkoutOverlay').classList.remove('open');
   $('checkoutOverlay').setAttribute('aria-hidden','true');
   document.body.style.overflow='';
+  queueMicrotask(()=>{customerSync?.flush();customerSync?.refresh()});
 }
 $('checkout').onclick=()=>openCheckout();
 $('checkoutClose').onclick=closeCheckout;
@@ -3452,9 +3453,12 @@ function v2SetPage(page,scroll=true){
  for(const b of document.querySelectorAll('#v2Nav button')){if(b.dataset.v2Tab===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
  if(scroll)window.scrollTo({top:0,behavior:'auto'});
 }
-function v2Navigate(page){
+async function v2Navigate(page){
  if(page==='profile'){$('pcOpen').click();return}
- if(page==='cart'){if(basketItems().length)$('checkout').click();else v2Toast('Корзина пока пуста');return}
+ if(page==='cart'){
+  if(customerSync?.available()){await customerSync.refresh();if(!customerSync.active()){v2Toast('Не удалось загрузить корзину. Проверьте соединение.');return}}
+  if(basketItems().length)$('checkout').click();else v2Toast('Корзина пока пуста');return
+ }
  scLeave();v2SetPage(page);
  saleOnly=false;activeCategory=page==='favorites'?favoriteCategory:'Все';
  $('search').value='';$('collectionSort').value='';$('filterDetails').open=false;

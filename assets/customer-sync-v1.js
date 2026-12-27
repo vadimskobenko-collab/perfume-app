@@ -47,7 +47,7 @@ function initial(kind,local,remote){
   slots:remote.slots.map((p,i)=>p||local.slots[i]),choices:{...local.choices,...remote.choices},gift:remote.gift||local.gift||null};
 }
 function create(options){
- let owner=null,active=false,applying=false,guest=null,base={},pending={},running=null,writing=false,timer=null,generation=0,linked=false,notice='',importUntil=0,view=null,viewChannel=null;
+ let owner=null,active=false,applying=false,guest=null,base={},pending={},running=null,writing=false,writeTask=null,timer=null,generation=0,linked=false,notice='',importUntil=0,view=null,viewChannel=null;
  const scope=()=>options.scope()||null;
  function show(){} // Background sync never asks the customer to configure it.
  function apply(k,v){applying=true;try{options.apply(k,clone(v));}finally{applying=false}}
@@ -60,17 +60,35 @@ function create(options){
  }
  function check(){const now=scope();if(now!==owner){reset();owner=now}return now}
  function request(action,extra={}){return options.request(action,extra)}
- function schedule(){if(!active||timer)return;timer=setTimeout(()=>{timer=null;flush()},250)}
+ // A mutation belongs to the authenticated account, never the guest cache.
+ // Persist only unacknowledged changes, without any authentication credentials.
+ const journalKey=()=>owner?'perfume-sync-outbox-v2:'+owner:null;
+ function saveJournal(){
+  const key=journalKey();if(!key)return;
+  try{
+   const entries=Object.fromEntries(kinds.filter(k=>pending[k]&&base[k]).map(k=>[k,{base:base[k].value,value:pending[k]}]));
+   if(Object.keys(entries).length)localStorage.setItem(key,JSON.stringify(entries));
+   else localStorage.removeItem(key);
+  }catch{}
+ }
+ function readJournal(){
+  try{return JSON.parse(localStorage.getItem(journalKey())||'{}')||{}}catch{return {}}
+ }
+ function schedule(delay=0){
+  if(!active||timer)return;
+  timer=setTimeout(()=>{timer=null;flush()},delay);
+ }
  function changed(k,value){
   if(!active||applying||!kinds.includes(k)||scope()!==owner)return;
   const v=clone(value===undefined?options.snapshot(k):value);
   if(equal(v,base[k]?.value)&&!pending[k])return;
-  pending[k]=v;schedule();
+  pending[k]=v;saveJournal();schedule();
  }
- async function flush(){
-  if(writing||running||!active||!check()||!options.canRefresh())return;
+ function flush(){
+  if(writing)return writeTask;
+  if(running||!active||!check()||!options.canRefresh())return;
   writing=true;const g=generation;
-  try{
+  writeTask=(async()=>{try{
    for(const k of kinds){
     if(!pending[k])continue;
     let attempts=0;
@@ -81,18 +99,20 @@ function create(options){
      const remote=clone(result.value??empty(k));
      if(!Number.isSafeInteger(result.revision))throw Error('Некорректный ответ синхронизации');
      if(result.conflict){
-      pending[k]=rebase(k,prior.value,pending[k],remote);base[k]={revision:result.revision,value:remote};
+      pending[k]=rebase(k,prior.value,pending[k],remote);base[k]={revision:result.revision,value:remote};saveJournal();
       continue;
      }
      base[k]={revision:result.revision,value:remote};
      if(equal(pending[k],wanted)){delete pending[k];apply(k,remote)}
      else pending[k]=rebase(k,wanted,pending[k],remote);
+     saveJournal();
     }
     if(pending[k])throw Error('Не удалось согласовать изменения. Повторите синхронизацию.');
    }
    notice='';show();
   }catch(e){if(g===generation){notice=e.message||'Синхронизация ожидает подключения';show()}}
-  finally{writing=false;if(g!==generation&&active&&Object.keys(pending).length)schedule()}
+  finally{writing=false;writeTask=null;if(active&&Object.keys(pending).length)schedule(g===generation?1500:0)}})();
+  return writeTask;
  }
  function allowImport(){
   if(!check()||active)return;
@@ -102,8 +122,9 @@ function create(options){
  async function refresh(){
   if(!check()||!options.available()||!options.canRefresh())return;
   if(running)return running;
-  if(writing)return;
+  if(writing){await writeTask;return refresh()}
   const g=generation;
+  const before=active?null:Object.fromEntries(kinds.map(k=>[k,clone(options.snapshot(k))]));
   running=(async()=>{
    try{
     const st=await request('customer_sync_status_v1');
@@ -118,16 +139,19 @@ function create(options){
      guest=Object.fromEntries(kinds.map(k=>[k,clone(options.snapshot(k))]));
      let approved=importUntil>Date.now();
      try{approved=approved||Number(sessionStorage.getItem('perfume-sync-import:'+owner))>Date.now();sessionStorage.removeItem('perfume-sync-import:'+owner)}catch{}
+     const journal=readJournal();
      active=true;
      for(const k of kinds){
       const row=data.state?.[k],value=clone(row?.value??empty(k));
       base[k]={revision:row?.revision??0,value};
       const mayImport=(approved&&k!=='points')||(options.phoneAccount&&k==='points'&&!row);
-      const next=mayImport?initial(k,guest[k],value):value;
+      let next=mayImport?initial(k,guest[k],value):value;
+      if(!mayImport&&before&&!equal(before[k],guest[k]))next=rebase(k,before[k],guest[k],next);
+      if(journal[k]?.base&&journal[k]?.value){try{next=rebase(k,journal[k].base,journal[k].value,next)}catch{}}
       apply(k,next);
       if(!equal(next,value))pending[k]=next;
      }
-     if(Object.keys(pending).length)schedule();
+     saveJournal();if(Object.keys(pending).length)schedule();
     }else{
      for(const k of kinds){
       if(pending[k])continue;
@@ -143,11 +167,15 @@ function create(options){
  }
  function mount(parent){if(parent){parent.replaceChildren();parent.hidden=true}}
  if(typeof document!=='undefined'){
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();flush()}});
-  root.addEventListener?.('pageshow',refresh);
-  setInterval(()=>{if(!document.hidden){refresh();flush()}},15000);
+  const foreground=()=>{refresh();flush()};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){saveJournal();flush()}else foreground()});
+  root.addEventListener?.('pagehide',()=>{saveJournal();flush()});
+  root.addEventListener?.('pageshow',foreground);
+  root.addEventListener?.('focus',foreground);
+  try{root.Telegram?.WebApp?.onEvent?.('activated',foreground);root.Telegram?.WebApp?.onEvent?.('deactivated',()=>{saveJournal();flush()})}catch{}
+  setInterval(()=>{if(!document.hidden)foreground()},5000);
  }
- return {active:()=>active,isLinked:()=>linked,authorizeImport:allowImport,refresh,changed,mount,reset,flush,applying:()=>applying};
+ return {active:()=>active,isLinked:()=>linked,authorizeImport:allowImport,refresh,changed,mount,reset,flush,applying:()=>applying,available:()=>!!(scope()&&options.available())};
 }
 
 /* Normal Telegram sign-in using the same verified-phone account as iOS.
