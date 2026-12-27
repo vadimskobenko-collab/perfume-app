@@ -25,10 +25,10 @@ for(const path of ['index.html','ios-test/index.html']){
 new vm.Script(fs.readFileSync('ios-test/assets/pwa-customer-v2.js','utf8'));
 (async()=>{
  let owner='a',state={favorites:['guest'],cart:empty('cart'),points:[]},remote={favorites:{revision:1,value:['server']}};
- let writes=0,linked=true;
+ let writes=0,linked=true,statusReads=0;
  const copy=v=>JSON.parse(JSON.stringify(v));
  const s=create({scope:()=>owner,available:()=>true,canRefresh:()=>true,snapshot:k=>copy(state[k]),apply:(k,v)=>state[k]=copy(v),request:async(a,x)=>{
-  if(a==='customer_sync_status_v1')return {linked};
+  if(a==='customer_sync_status_v1'){statusReads++;return {linked}}
   if(a==='customer_sync_read_v1')return {linked,state:copy(remote)};
   if(a==='customer_sync_write_v1'){
    writes++;let old=remote[x.resource],rev=old?.revision||0;
@@ -37,7 +37,7 @@ new vm.Script(fs.readFileSync('ios-test/assets/pwa-customer-v2.js','utf8'));
   }
   throw Error(a);
  }});
- await s.refresh();assert.deepEqual(state.favorites,['server']);
+ assert.equal(await s.refresh(),true);assert.equal(statusReads,0);assert.deepEqual(state.favorites,['server']);
  state.favorites.push('local');s.changed('favorites');
  remote.favorites={revision:2,value:['server','other']};
  await s.flush();assert.deepEqual(remote.favorites.value,['server','other','local']);assert.equal(writes,2);
