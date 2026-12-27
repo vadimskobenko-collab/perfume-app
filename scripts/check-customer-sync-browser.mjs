@@ -146,7 +146,7 @@ try{
  await pwa.locator('#pwaCustomerClose').click();
  for(const page of [pwa,tg]){
   await page.locator('#v2Nav [data-v2-tab="cart"]').click();
-  await page.locator('#checkout').click();
+  await page.locator('#checkoutOverlay.open').waitFor({state:'visible'});
   const pickup=page.locator('input[name="deliveryMethod"][value="pickup"]'),ozon=page.locator('input[name="deliveryMethod"][value="ozon"]');
   assert.equal(await pickup.isEnabled(),true,'pickup must be available');
   await ozon.click();
