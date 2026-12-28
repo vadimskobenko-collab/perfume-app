@@ -566,7 +566,7 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
   <div class="wk-top"><strong id="wkTitle">Подборки витрины</strong><b id="wkCount" aria-live="polite"></b></div>
   <div id="wkSelection"></div>
   <small id="wkMode"></small>
-  <div id="wkAlert" role="alert"></div><button id="merchRetry" type="button" class="btn light small" hidden>Повторить подключение</button><div class="merch-tools"><input id="merchQuery" type="search" placeholder="Поиск аромата" aria-label="Поиск аромата"><select id="merchFilter" aria-label="Фильтр подборок"><option value="all">Все ароматы</option><option value="week">Ароматы недели</option><option value="hit">HIT</option><option value="sale">SALE</option></select></div><div id="merchList" aria-live="polite"></div>
+  <div id="wkAlert" role="alert"></div><button id="merchRetry" type="button" class="btn light small" hidden>Повторить подключение</button><div class="merch-tools"><input id="merchQuery" type="search" placeholder="Поиск аромата" aria-label="Поиск аромата"><select id="merchFilter" aria-label="Фильтр подборок"><option value="all">Все ароматы</option><option value="week">Ароматы недели</option><option value="hit">HIT</option><option value="sale">SALE</option><option value="new">Новинки</option></select></div><div id="merchList" aria-live="polite"></div>
 </section>
 
 <section id="adminCatalog" hidden><div class="head"><div><h1>Каталог ароматов</h1><p class="muted">Добавляй ароматы, меняй цены и загружай фотографии без редактирования кода.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn light" id="exportBtn" type="button">↓ Скачать каталог</button><button class="btn light" id="importBtn" type="button">Перенести старый каталог</button><button class="btn gold" id="newBtn">＋ Новый аромат</button></div></div>
@@ -727,10 +727,10 @@ function signedOut(){el('wkSelection').replaceChildren();el('wkAlert').textConte
 const crownIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6l5 5 4-7 4 7 5-5-3 11H6z"/><path d="M6 20h12"/></svg>';
 let merchShop='gagarin',merchBusy=false,merchReady=false,merchConfigReady=false,merchEpoch=0,merchError='',merchReadPromise=null;
 let merchSettings=new Map();
-const merchDefault=()=>({hit:false,sale:false,week_slot:null});
+const merchDefault=()=>({hit:false,sale:false,week_slot:null,is_new:false});
 const merchKey=(source,id)=>source+':'+String(id);
 function merchGet(source,id){return merchSettings.get(merchKey(source,id))||merchDefault()}
-function productsForShop(source){return merchReady?products.map(p=>({...p,filterMeta:{...p.filterMeta,sale:merchGet(source,p.id).sale,hit:merchGet(source,p.id).hit},week_slot:merchGet(source,p.id).week_slot})):[]}
+function productsForShop(source){return merchReady?products.map(p=>({...p,filterMeta:{...p.filterMeta,sale:merchGet(source,p.id).sale,hit:merchGet(source,p.id).hit,is_new:merchGet(source,p.id).is_new===true},week_slot:merchGet(source,p.id).week_slot})):[]}
 function withAdminTimeout(promise,ms=12000){let timer;return Promise.race([Promise.resolve(promise),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Сервер не ответил вовремя')),ms)})]).finally(()=>clearTimeout(timer))}
 function safeRenderMerch(){try{renderMerch()}catch(e){console.error('Merch display',e);el('wkMode').textContent='Не удалось отобразить подборки. Повторите подключение.';el('merchRetry').hidden=false;}}
 function readMerchSettings(){
@@ -739,7 +739,7 @@ function readMerchSettings(){
   const next=new Map();
   try{
    for(let offset=0;offset<10000;offset+=100){
-    const r=await withAdminTimeout(db.from('product_shop_settings').select('shop,product_id,hit,sale,week_slot').order('shop').order('product_id').range(offset,offset+99));
+    const r=await withAdminTimeout(db.from('product_shop_settings').select('shop,product_id,hit,sale,week_slot,is_new').order('shop').order('product_id').range(offset,offset+99));
     if(r.error)throw r.error;
     for(const v of r.data||[])next.set(merchKey(v.shop,v.product_id),v);
     if((r.data||[]).length<100){merchSettings=next;merchReady=true;merchError='';safeRenderMerch();return true}
@@ -764,12 +764,12 @@ function renderMerch(){
  el('wkSelection').replaceChildren(...picked.map(p=>{const b=document.createElement('span');b.className='merch-chip';b.textContent=merchGet(source,p.id).week_slot+'. '+p.name;return b}));
  el('merchRetry').hidden=merchReady&&merchConfigReady;el('wkMode').textContent=!merchReady?(merchError?'Не удалось загрузить настройки: '+merchError:'Загружаем настройки витрины…'):!merchConfigReady?'Топ-3 и HIT доступны. SALE временно недоступен: не удалось подтвердить независимые цены CRM. Нажмите «Повторить подключение».':'Изменения сохраняются только для выбранного магазина. SALE — 100 ₽/мл. Максимум три аромата недели.';
  const q=el('merchQuery').value.trim(),filter=el('merchFilter').value,root=el('merchList');root.replaceChildren();
- for(const p of eligible.filter(p=>{const v=merchGet(source,p.id);return perfumeSearch(p,q)&&(filter==='all'||filter==='week'&&v.week_slot!=null||filter==='hit'&&v.hit||filter==='sale'&&v.sale)})){
+ for(const p of eligible.filter(p=>{const v=merchGet(source,p.id);return perfumeSearch(p,q)&&(filter==='all'||filter==='week'&&v.week_slot!=null||filter==='hit'&&v.hit||filter==='sale'&&v.sale||filter==='new'&&v.is_new)})){
   const v=merchGet(source,p.id),row=document.createElement('div');row.className='merch-row';
   const img=document.createElement('img');img.alt='';img.loading='lazy';if(p.product_images?.[0])img.src=url(p.product_images[0].storage_path);
   const info=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');name.textContent=p.name;meta.textContent=(v.sale?'100':Number(p.price_per_ml).toLocaleString('ru-RU'))+' ₽/мл';info.append(name,meta);
   const flags=document.createElement('div');flags.className='merch-flags';
-  for(const [key,title,checked] of [['week','Топ-3',v.week_slot!=null],['hit','HIT',v.hit],['sale','SALE',v.sale]]){
+  for(const [key,title,checked] of [['week','Топ-3',v.week_slot!=null],['hit','HIT',v.hit],['sale','SALE',v.sale],['new','Новинка',v.is_new===true]]){
    const label=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.checked=checked;box.disabled=merchBusy||!merchReady||(key==='sale'&&!merchConfigReady)||key==='week'&&!checked&&picked.length>=3||key==='hit'&&v.week_slot!=null;
    box.setAttribute('aria-label',title+' · '+p.name);label.append(box,title);flags.append(label);
    box.onchange=()=>saveMerch(p,key,box.checked);
@@ -783,7 +783,7 @@ async function saveMerch(p,key,value){
  const source=merchShop,v=merchGet(source,p.id),next={hit:v.hit,sale:v.sale,week:v.week_slot!=null};next[key]=value;if(next.week)next.hit=false;
  merchBusy=true;el('wkAlert').textContent='';renderMerch();
  try{
-  const r=await db.rpc('save_product_shop_setting_v1',{p_shop:source,p_product_id:p.id,p_hit:next.hit,p_sale:next.sale,p_week:next.week,p_previous:{hit:v.hit,sale:v.sale,week_slot:v.week_slot}});
+  const r=key==='new'?await db.rpc('save_product_shop_new_v1',{p_shop:source,p_product_id:p.id,p_is_new:value,p_previous:v.is_new===true}):await db.rpc('save_product_shop_setting_v1',{p_shop:source,p_product_id:p.id,p_hit:next.hit,p_sale:next.sale,p_week:next.week,p_previous:{hit:v.hit,sale:v.sale,week_slot:v.week_slot}});
   if(r.error)throw r.error;
   const result=Array.isArray(r.data)?r.data[0]:r.data;if(!result||result.shop!==source)throw Error('not_saved');
   merchSettings.set(merchKey(source,p.id),result);document.dispatchEvent(new Event('admin:catalog'));
