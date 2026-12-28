@@ -144,7 +144,7 @@ body:has(#bnDialog[open]){overflow:hidden}
 <style id="admin-horizontal-navigation-v2">
 #dashboard [hidden]{display:none!important}
 .admin-navigation button{touch-action:manipulation;-webkit-tap-highlight-color:#b3915833}.admin-navigation button svg,.admin-navigation button span{pointer-events:none}dialog:not([open]){display:none!important}.admin-navigation{margin-bottom:20px;border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden;box-shadow:0 6px 24px #211b1108}
-#adminWorkspaces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px;background:#f8f6f2}
+#adminWorkspaces{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:10px;background:#f8f6f2}
 #adminWorkspaces button{display:flex;align-items:center;text-align:left;gap:12px;min-width:0;min-height:76px;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
 #adminWorkspaces button svg{width:26px;height:26px;flex:none;color:var(--gold)}
 #adminWorkspaces button strong,#adminWorkspaces button small{display:block;overflow-wrap:anywhere}
@@ -175,7 +175,7 @@ body:has(#bnDialog[open]){overflow:hidden}
 #adminBots{padding:20px}
 #adminBots h2{margin:0 0 10px;font-size:20px}#adminBots button{min-height:44px;touch-action:manipulation;position:relative}#adminBots input[type=tel]{width:100%;padding:12px;border:1px solid var(--line);border-radius:9px;min-height:44px}#pwaTestBuild{font-size:10px}
 
-@media(max-width:600px){.page{width:calc(100% - 20px)}#adminWorkspaces{gap:5px;padding:7px}#adminWorkspaces button{gap:6px;min-height:69px;padding:10px 8px}#adminWorkspaces button svg{width:20px;height:20px}#adminWorkspaces button strong{font-size:12px}#adminWorkspaces button small{font-size:10px}#adminStores button{font-size:11px;padding:9px 10px}.admin-store-row{padding:10px}.admin-store-choice{gap:7px}#adminScope{flex-basis:100%}#adminSections{gap:9px;padding:10px}.admin-nav-group+.admin-nav-group{padding-left:9px}#adminSections button{padding:9px 10px}}
+@media(max-width:600px){.page{width:calc(100% - 20px)}#adminWorkspaces{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:7px}#adminWorkspaces button{gap:6px;min-height:69px;padding:10px 8px}#adminWorkspaces button svg{width:20px;height:20px}#adminWorkspaces button strong{font-size:12px}#adminWorkspaces button small{font-size:10px}#adminStores button{font-size:11px;padding:9px 10px}.admin-store-row{padding:10px}.admin-store-choice{gap:7px}#adminScope{flex-basis:100%}#adminSections{gap:9px;padding:10px}.admin-nav-group+.admin-nav-group{padding-left:9px}#adminSections button{padding:9px 10px}}
 </style>
 <style id="merch-style-v1">
 #weekField,#saleField,#hitField{display:none!important}.merch-tools{display:flex;gap:8px;align-items:center;margin:15px 0}.merch-tools input,.merch-tools select{min-width:0;border:1px solid var(--line);border-radius:9px;padding:12px;background:white;color:var(--ink);font:inherit;font-size:13px}.merch-tools input{flex:1}.merch-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:11px 0}.merch-row img{width:42px;height:53px;object-fit:cover;border-radius:7px;background:#eee}.merch-row strong{font-size:13px;overflow-wrap:anywhere}.merch-row small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.merch-flags{display:flex;gap:5px;flex-wrap:wrap}.merch-flags label{display:flex;gap:5px;align-items:center;justify-content:center;min-height:42px;padding:7px;border:1px solid var(--line);border-radius:8px;font-size:11px;font-weight:750;cursor:pointer}.merch-flags label:has(input:checked){background:#f4ede0;color:#745422;border-color:#d6c3a2}.merch-flags input{width:18px;height:18px;accent-color:#886432;margin:0}.merch-flags label:has(input:disabled){opacity:.55;cursor:default}#wkSelection .merch-chip{display:inline-flex;align-items:center;padding:8px 11px;background:#f8f2e7;border:1px solid #e6d6b7;border-radius:8px;font-size:12px;color:#61461e;font-weight:700}@media(max-width:600px){.merch-row{grid-template-columns:42px minmax(0,1fr)}.merch-flags{grid-column:2/-1}.merch-flags label{flex:1}.merch-tools{flex-wrap:wrap}.merch-tools input{flex-basis:100%}.merch-tools select{width:100%}}
@@ -339,7 +339,9 @@ html:not([data-admin-shop="gagarin"]) #gagarinDrumOpen{display:none!important}
 <div class="admin-navigation">
   <div id="adminWorkspaces" role="group" aria-label="Рабочая область">
     <button type="button" data-admin-workspace="store" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l2-5h14l2 5M3 9v2a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0V9M5 14v7h14v-7M9 21v-6h6v6"/></svg><span><strong>Управление магазином</strong><small>Витрина, клиенты и заказы</small></span></button>
-    <button type="button" data-admin-workspace="pos" data-admin-section="pos" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h1m6 0h1m-8 4h1m6 0h1"/></svg><span><strong>Касса и учёт</strong><small>Продажи, склад и финансы</small></span></button>
+    <button type="button" data-admin-workspace="cashier" data-admin-section="pos" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h1m6 0h1m-8 4h1m6 0h1"/></svg><span><strong>Кассир</strong><small>Чеки, заказы, смены</small></span></button>
+    <button type="button" data-admin-workspace="warehouse" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v13H3zM3 7l9 4 9-4M12 11v9"/></svg><span><strong>Склад</strong><small>Остатки и закупки</small></span></button>
+    <button type="button" data-admin-workspace="finance" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4m0 16h16M8 16v-4m5 4V8m5 8V5"/></svg><span><strong>Финансы</strong><small>Отчёты и выплаты</small></span></button>
   </div>
   <div class="admin-store-row"><div class="admin-store-choice"><span>МАГАЗИН</span><strong id="adminStoreName"></strong></div><span id="adminScope">Данные выбранного магазина</span></div><div id="adminNavNotice" role="status" hidden style="padding:10px 14px;color:#8f2d27;font-size:12px;background:#fff0ee"></div>
   <nav id="adminSections" aria-label="Управление магазином">
@@ -594,7 +596,7 @@ body:has(#crmCustomerDialog[open]){overflow:hidden}
 <script src="./supabase-config.js?v=4"></script>
 <script src="./assets/banner-admin-v1.js?v=5" defer></script>
 <script src="./assets/pos-excel-v1.js?v=6"></script>
-<script src="./assets/pos-admin-v1.js?v=33"></script>
+<script src="./assets/pos-admin-v1.js?v=34"></script>
 <script>
 (async function(){
 'use strict';
@@ -1466,7 +1468,7 @@ setInterval(autoCRM,2000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
 window.addEventListener('focus',()=>{if(root.open&&!crmLoading&&!crmWrites&&!busy&&!editingOrder()&&Date.now()-crmLastAttempt>=3000)loadCRM(true)});
 function wipe(){ccClose(true);clearView();$('newsletter').value='';$('crmQuery').value='';$('mailImg').value='';$('target').value='all';$('crmStatusFilter').value='all'}
-let activeSection='overview',lastStoreSection='overview';
+let activeSection='overview',lastStoreSection='overview',activePOSWorkspace='cashier';
 let pos=null;try{pos=window.createPerfumePOS?.({root:$('adminPOS'),db,products:()=>productsForShop(shop),refreshPricing:readMerchSettings,image:url,orders:source=>api('dashboard',{},source),savePayment:posSaveOrderPayment,saveDelivery:posSaveOrderDelivery,changeOrderState:posChangeOrderState,statuses});if(!pos)throw Error('Кассовый модуль не загружен')}catch(e){console.error('POS init',e);$('adminPOS').textContent='Не удалось подключить кассу. Обновите страницу. Остальные разделы доступны.';}
 document.addEventListener('admin:catalog',()=>posCall('updateCatalog'));
 // The calculator is a dedicated warehouse tab, not a collapsed stock detail.
@@ -1600,14 +1602,15 @@ function adminScope(){
  $('adminMininaBot').hidden=shop!=='minina';
  $('adminBotsUnavailable').hidden=shop!=='gagarin';
 }
-function selectSection(next){
+function selectSection(next,posWorkspace='cashier'){
  if(!navButtons.some(b=>b.dataset.adminSection===next))return;
  if(mixBusy||posBlocksNavigation()){navNotice('Завершите текущую операцию или закройте диалог.');return;}
  navNotice();
  activeSection=next;
+ if(next==='pos')activePOSWorkspace=posWorkspace;
  if(next!=='pos')lastStoreSection=next;
  $('adminSections').hidden=next==='pos';
- for(const btn of workspaceButtons)btn.setAttribute('aria-pressed',String(btn.dataset.adminWorkspace===(next==='pos'?'pos':'store')));
+ for(const btn of workspaceButtons)btn.setAttribute('aria-pressed',String(btn.dataset.adminWorkspace===(next==='pos'?activePOSWorkspace:'store')));
  for(const btn of navButtons)btn.setAttribute('aria-pressed',String(btn.dataset.adminSection===next));
  const index=crmSections.indexOf(next),isCRM=index>=0,wasOpen=root.open;
  root.hidden=!isCRM;root.open=isCRM;
@@ -1616,7 +1619,7 @@ function selectSection(next){
  $('weekAdmin').hidden=next!=='week';
  $('adminBots').hidden=next!=='bots';
  $('adminPOS').hidden=next!=='pos';
- if(next==='pos'){posCall('show',shop);readMerchSettings().then(ok=>{if(ok&&activeSection==='pos')posCall('updateCatalog')})}else posCall('hide');
+ if(next==='pos'){posCall('show',shop,activePOSWorkspace);readMerchSettings().then(ok=>{if(ok&&activeSection==='pos')posCall('updateCatalog')})}else posCall('hide');
  if(next==='week')openMerch(shop);
  adminScope();
  if(isCRM){
@@ -1628,8 +1631,8 @@ function selectSection(next){
 }
 root.ontoggle=()=>{if(!root.open)clearView();else if(!$('dashboard').classList.contains('hidden')&&!crmLoading&&!crm&&!stats.length)loadCRM()};
 for(const btn of navButtons)btn.onclick=()=>{try{selectSection(btn.dataset.adminSection)}catch(e){console.error('Navigation',e);navNotice('Ошибка переключения раздела. Откройте панель заново.')}};
-for(const btn of workspaceButtons)if(btn.dataset.adminWorkspace==='store')btn.onclick=()=>selectSection(lastStoreSection);
-document.addEventListener('admin:ready',()=>selectSection(activeSection));
+for(const btn of workspaceButtons)btn.onclick=()=>btn.dataset.adminWorkspace==='store'?selectSection(lastStoreSection):selectSection('pos',btn.dataset.adminWorkspace);
+document.addEventListener('admin:ready',()=>selectSection(activeSection,activePOSWorkspace));
 $('period').onchange=()=>loadCRM();
 $('crmQuery').oninput=draw;$('crmStatusFilter').onchange=draw;$('target').onchange=$('newsletter').oninput=refreshTarget;
 $('csvCRM').onclick=()=>{

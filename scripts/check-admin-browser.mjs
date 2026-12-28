@@ -76,6 +76,30 @@ try {
    await page.locator('#pwaTestResult').filter({hasText:'Тест пройден'}).waitFor({timeout:10000});
    assert.equal(await page.locator('#pwaTestDialBox').isVisible(),false);
    assert.ok(requests.every(r=>!r.shop||r.shop===selected),'No cross-shop CRM requests');
+   await page.locator('[data-admin-workspace="cashier"]').click();
+   await page.locator('#adminPOS').waitFor({state:'visible'});
+   assert.equal(await page.locator('#posWorkspaceHeading').textContent(),'Кассир');
+   assert.equal(await page.locator('[data-pos-tab="orders"]').isVisible(),true);
+   assert.equal(await page.locator('[data-pos-tab="stock"]').isVisible(),false);
+   await page.locator('[data-pos-tab="sale"]').click();
+   assert.equal(await page.locator('#posPay').isVisible(),true);
+   assert.equal(await page.locator('#posMainCash').isVisible(),false);
+   assert.equal(await page.locator('#posWeeklyPayout').isVisible(),false);
+   await page.locator('[data-pos-tab="orders"]').click();
+   assert.equal(await page.locator('[data-pos-pane="orders"]').isVisible(),true);
+   await page.locator('[data-admin-workspace="warehouse"]').click();
+   assert.equal(await page.locator('#posWorkspaceHeading').textContent(),'Склад');
+   assert.equal(await page.locator('[data-pos-pane="stock"]').isVisible(),true);
+   for(const name of ['mix','purchases','weeklybuy','assortment','movements'])assert.equal(await page.locator('[data-pos-tab="'+name+'"]').isVisible(),true);
+   assert.equal(await page.locator('[data-pos-tab="orders"]').isVisible(),false);
+   await page.locator('[data-admin-workspace="finance"]').click();
+   assert.equal(await page.locator('#posWorkspaceHeading').textContent(),'Финансы');
+   for(const name of ['finance','payouts','journal'])assert.equal(await page.locator('[data-pos-tab="'+name+'"]').isVisible(),true);
+   await page.locator('[data-pos-tab="payouts"]').click();
+   assert.equal(await page.locator('#posWeeklyPayout').isVisible(),true);
+   await page.locator('[data-admin-workspace="store"]').click();
+   assert.equal(await page.locator('#adminPOS').isVisible(),false);
+   assert.equal(await page.locator('#adminSections [data-admin-section="orders"]').isVisible(),true);
    console.log(mode+' / '+selected+': entry selection, fixed store and SMS.RU clicks passed (mocked network)');
   }catch(e){console.error(mode+' page errors: '+errors.join('; '));console.error('UI diagnostics: '+await page.locator('#adminDiag').textContent().catch(()=>''));throw e}
   finally{await ctx.close()}
