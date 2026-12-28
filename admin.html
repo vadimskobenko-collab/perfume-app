@@ -180,6 +180,30 @@ body:has(#bnDialog[open]){overflow:hidden}
 <style id="merch-style-v1">
 #weekField,#saleField,#hitField{display:none!important}.merch-tools{display:flex;gap:8px;align-items:center;margin:15px 0}.merch-tools input,.merch-tools select{min-width:0;border:1px solid var(--line);border-radius:9px;padding:12px;background:white;color:var(--ink);font:inherit;font-size:13px}.merch-tools input{flex:1}.merch-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:11px 0}.merch-row img{width:42px;height:53px;object-fit:cover;border-radius:7px;background:#eee}.merch-row strong{font-size:13px;overflow-wrap:anywhere}.merch-row small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.merch-flags{display:flex;gap:5px;flex-wrap:wrap}.merch-flags label{display:flex;gap:5px;align-items:center;justify-content:center;min-height:42px;padding:7px;border:1px solid var(--line);border-radius:8px;font-size:11px;font-weight:750;cursor:pointer}.merch-flags label:has(input:checked){background:#f4ede0;color:#745422;border-color:#d6c3a2}.merch-flags input{width:18px;height:18px;accent-color:#886432;margin:0}.merch-flags label:has(input:disabled){opacity:.55;cursor:default}#wkSelection .merch-chip{display:inline-flex;align-items:center;padding:8px 11px;background:#f8f2e7;border:1px solid #e6d6b7;border-radius:8px;font-size:12px;color:#61461e;font-weight:700}@media(max-width:600px){.merch-row{grid-template-columns:42px minmax(0,1fr)}.merch-flags{grid-column:2/-1}.merch-flags label{flex:1}.merch-tools{flex-wrap:wrap}.merch-tools input{flex-basis:100%}.merch-tools select{width:100%}}
 </style>
+<style id="gagarinDrumStyles">
+html:not([data-admin-shop="gagarin"]) #gagarinDrumOpen{display:none!important}
+#gagarinDrum{position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;background:radial-gradient(ellipse at 50% 25%,#3b2b1d 0%,#1b1612 44%,#100e0c 83%);color:#f7ecda;padding:max(15px,env(safe-area-inset-top)) 20px max(16px,env(safe-area-inset-bottom));overflow-y:auto;text-align:center;font-family:Manrope,system-ui,sans-serif}
+#gagarinDrum:not([open]){display:none}#gagarinDrum::backdrop{background:#100e0c}
+#gagarinDrum *{box-sizing:border-box}#gagarinDrum [hidden]{display:none!important}
+#gdClose{position:absolute;top:max(15px,env(safe-area-inset-top));right:16px;border:1px solid #786140;background:#211a14;color:#f5e7cc;border-radius:50%;width:44px;height:44px;font-size:24px}
+#gdBody{width:min(100%,440px);margin:0 auto;min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:12px}
+#gdLogo{width:clamp(72px,12vh,110px);height:auto;object-fit:contain;align-self:center;border-radius:14px}
+#gdTitle{font-size:clamp(19px,5vw,25px);letter-spacing:.14em;font-weight:650;margin:0;color:#e9cf9a}
+#gdModeLabel{margin:0;font-size:13px;font-weight:700;letter-spacing:.08em;color:#e5c88c}
+#gdReel{--cell:clamp(54px,9vh,82px);height:calc(var(--cell)*3.35);overflow:hidden;position:relative;border:1px solid #947249;border-radius:19px;background:#15110e;box-shadow:0 12px 40px #0008,inset 0 0 30px #0009}
+#gdReel::before{content:"";position:absolute;z-index:2;inset:0;pointer-events:none;background:linear-gradient(to bottom,#15110e 0%,transparent 34%,transparent 66%,#15110e 100%)}
+#gdReel::after{content:"";position:absolute;z-index:3;top:50%;left:10px;right:10px;height:var(--cell);transform:translateY(-50%);border-top:1px solid #d5ac6d;border-bottom:1px solid #d5ac6d;background:#c9a15b0b;pointer-events:none}
+#gdRows{position:absolute;inset:0}#gdRows>div{position:absolute;top:50%;left:0;right:0;height:var(--cell);display:grid;place-items:center;font-size:clamp(42px,12vw,70px);font-weight:750;line-height:1;font-variant-numeric:tabular-nums;color:#f5dfb2;will-change:transform}
+#gdPointer{position:absolute;z-index:4;right:12px;top:50%;transform:translateY(-50%);color:#dfb46f;font-size:22px;pointer-events:none}
+#gdResult{min-height:32px;margin:0;color:#f9e1a6;font-size:20px;font-weight:750;font-variant-numeric:tabular-nums}
+#gdControls{display:grid;grid-template-columns:1fr 1fr;gap:9px;text-align:left}#gdControls label{display:grid;gap:5px;color:#d7c3a2;font-size:12px}
+#gdControls input,#gdControls select{border:1px solid #79603d;border-radius:9px;min-height:45px;padding:8px 10px;background:#211a14;color:#f8e9cd;font-size:16px;width:100%}
+#gdModeWrap{grid-column:1/-1}#gdStart,#gdReset{min-height:50px;border-radius:10px;font-size:16px;font-weight:750}
+#gdStart{background:linear-gradient(110deg,#b38a4a,#e7c992);border:0;color:#21170d}#gdReset{background:transparent;border:1px solid #876842;color:#e8c994}
+#gdStart:disabled,#gdReset:disabled{opacity:.55}
+#gdButtons{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+#gdHint{font-size:12px;color:#baaa92;margin:0;line-height:1.4}
+</style>
 </head>
 <body>
 <header class="top"><div class="brand"><span id="adminBrand">ПАРФЮМЕРНЫЕ МАГАЗИНЫ</span><small>ПАНЕЛЬ УПРАВЛЕНИЯ</small></div><div style="display:flex;align-items:center;gap:12px"><span class="email" id="email"></span><button class="btn light small hidden" id="logout">Выйти</button></div></header>
@@ -202,6 +226,23 @@ body:has(#bnDialog[open]){overflow:hidden}
 })();
 </script>
 <section id="dashboard" class="hidden">
+<dialog id="gagarinDrum" aria-labelledby="gdTitle">
+<button id="gdClose" type="button" aria-label="Закрыть">×</button>
+<div id="gdBody">
+<img id="gdLogo" src="./ios-test/assets/pwa-icon-192.png" alt="GAGARIN PARFUM">
+<h2 id="gdTitle">БАРАБАН НОМЕРОВ</h2>
+<p id="gdModeLabel">СЛУЧАЙНЫЙ ВЫБОР</p>
+<div id="gdReel" aria-hidden="true"><div id="gdRows"></div><span id="gdPointer">◀</span></div>
+<p id="gdResult" role="status" aria-live="polite">Готов к запуску</p>
+<div id="gdControls">
+<label id="gdModeWrap">Режим<select id="gdMode"><option value="random">Случайный выбор</option><option value="scene">Постановочная анимация</option></select></label>
+<label>Количество номеров<input id="gdCount" type="number" inputmode="numeric" min="2" max="1000" step="1" value="100"></label>
+<label id="gdTargetWrap" hidden>Заданный номер<input id="gdTarget" type="number" inputmode="numeric" min="1" max="100" step="1" value="1"></label>
+</div>
+<div id="gdButtons"><button id="gdStart" type="button">Запустить</button><button id="gdReset" type="button">Сброс</button></div>
+<p id="gdHint">Каждый номер имеет равную вероятность.</p>
+</div>
+</dialog>
 <div class="admin-navigation">
   <div id="adminWorkspaces" role="group" aria-label="Рабочая область">
     <button type="button" data-admin-workspace="store" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l2-5h14l2 5M3 9v2a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0V9M5 14v7h14v-7M9 21v-6h6v6"/></svg><span><strong>Управление магазином</strong><small>Витрина, клиенты и заказы</small></span></button>
@@ -211,7 +252,7 @@ body:has(#bnDialog[open]){overflow:hidden}
   <nav id="adminSections" aria-label="Управление магазином">
     <div class="admin-nav-group"><span>Главное</span><div><button type="button" data-admin-section="overview" aria-pressed="true">Обзор</button><button type="button" data-admin-section="orders" aria-pressed="false">Заказы</button></div></div>
     <div class="admin-nav-group"><span>Витрина</span><div><button type="button" data-admin-section="catalog" aria-pressed="false">Каталог</button><button type="button" data-admin-section="week" aria-pressed="false">Топ-3 · HIT · SALE</button><button type="button" data-admin-section="banners" aria-pressed="false">Баннеры</button></div></div>
-    <div class="admin-nav-group"><span>Клиенты и маркетинг</span><div><button type="button" data-admin-section="clients" aria-pressed="false">Клиенты</button><button type="button" data-admin-section="mail" aria-pressed="false">Рассылки</button></div></div>
+    <div class="admin-nav-group"><span>Клиенты и маркетинг</span><div><button type="button" data-admin-section="clients" aria-pressed="false">Клиенты</button><button type="button" data-admin-section="mail" aria-pressed="false">Рассылки</button><button type="button" id="gagarinDrumOpen">Барабан</button></div></div>
     <div class="admin-nav-group"><span>Настройки</span><div><button type="button" data-admin-section="bots" aria-pressed="false">Боты</button></div></div>
   </nav>
 </div>
@@ -1493,6 +1534,32 @@ document.addEventListener('DOMContentLoaded',()=>{
  if(db&&ADMIN)adminBannerController=window.initBannerPanel?.({db,bucket:BUCKET,admin:ADMIN,initial:selectedAdminShop});
 },{once:true});
 (async()=>{if(!window.GAGARIN_SUPABASE_URL||!window.GAGARIN_SUPABASE_PUBLISHABLE_KEY){notice('loginNotice','Проверь supabase-config.js: не найдена конфигурация.','error');return}const r=await db.auth.getSession();if(r.error){notice('loginNotice',r.error.message,'error');return}await check(r.data.session)})().catch(e=>{console.error('Admin startup',e);notice('loginNotice','Не удалось загрузить панель: '+(e.message||'ошибка подключения'),'error')});
+})();
+</script>
+<script id="gagarinDrumScript">
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const dialog=$('gagarinDrum'),mode=$('gdMode'),count=$('gdCount'),target=$('gdTarget'),rows=$('gdRows'),result=$('gdResult'),label=$('gdModeLabel'),start=$('gdStart'),reset=$('gdReset');
+const cells=Array.from({length:7},()=>{const d=document.createElement('div');rows.append(d);return d;});
+let position=0,n=100,frame=0,running=false,wake=null;
+const mod=(a,b)=>((a%b)+b)%b;
+const pad=i=>String(i).padStart(String(n).length, '0');
+function render(p){position=p;const base=Math.floor(p),fraction=p-base;for(let i=0;i<7;i++){const offset=i-3;cells[i].textContent=pad(mod(base+offset,n)+1);cells[i].style.transform='translateY('+((offset-fraction-.5)*100)+'%)';}}
+function valid(){const c=Number(count.value);if(!Number.isInteger(c)||c<2||c>1000)return false;const t=Number(target.value);return mode.value!=='scene'||(Number.isInteger(t)&&t>=1&&t<=c);}
+function sync(){const c=Number(count.value);if(Number.isInteger(c)&&c>=2&&c<=1000)n=c;target.max=String(n);const staged=mode.value==='scene';$('gdTargetWrap').hidden=!staged;label.textContent=staged?'ПОСТАНОВОЧНАЯ АНИМАЦИЯ':'СЛУЧАЙНЫЙ ВЫБОР';$('gdHint').textContent=staged?'Финальный номер задан заранее.':'Каждый номер имеет равную вероятность.';start.disabled=running||!valid();render(position);}
+function lock(on){running=on;mode.disabled=count.disabled=target.disabled=reset.disabled=on;start.disabled=on||!valid();}
+function stop(){cancelAnimationFrame(frame);frame=0;lock(false);if(wake){wake.release().catch(()=>{});wake=null;}}
+function clear(){stop();position=0;result.textContent='Готов к запуску';sync();}
+function randomIndex(total){const range=0x100000000,limit=range-range%total,buf=new Uint32Array(1);do{crypto.getRandomValues(buf)}while(buf[0]>=limit);return buf[0]%total;}
+function curve(t){const a=.14,b=.40,z=a/2+(b-a)+(1-b)/3;if(t<=a)return t*t/(2*a*z);if(t<=b)return (a/2+t-a)/z;const x=(t-b)/(1-b);return (a/2+b-a+(1-b)*(x-x*x+x*x*x/3))/z;}
+function spin(){if(running||!valid())return;sync();const staged=mode.value==='scene';const selected=staged?Number(target.value)-1:randomIndex(n);const from=Math.round(position);const to=from+Math.max(3,Math.ceil(130/n))*n+mod(selected-from,n);const begin=performance.now(),duration=7800;lock(true);result.textContent='Вращение…';if(navigator.wakeLock?.request)navigator.wakeLock.request('screen').then(w=>{if(running)wake=w;else w.release().catch(()=>{});}).catch(()=>{});
+function animate(now){if(!running)return;const t=Math.min(1,Math.max(0,(now-begin)/duration));render(from+(to-from)*curve(t));if(t<1){frame=requestAnimationFrame(animate);return;}render(to);stop();result.textContent=(staged?'Заданный номер: ':'Выбранный номер: ')+pad(selected+1);}
+frame=requestAnimationFrame(animate);}
+$('gagarinDrumOpen').onclick=()=>{if(document.documentElement.dataset.adminShop!=='gagarin'||$('dashboard').classList.contains('hidden'))return;clear();dialog.showModal();};
+$('gdClose').onclick=()=>dialog.close();dialog.addEventListener('close',clear);start.onclick=spin;reset.onclick=clear;mode.onchange=clear;count.oninput=clear;target.oninput=sync;
+new MutationObserver(()=>{if($('dashboard').classList.contains('hidden')&&dialog.open)dialog.close();}).observe($('dashboard'),{attributes:true,attributeFilter:['class']});
+sync();
 })();
 </script>
 </body></html>
