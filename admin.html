@@ -317,8 +317,7 @@ html:not([data-admin-shop="gagarin"]) #gagarinDrumOpen{display:none!important}
 <button id="gdEnter" type="button">Открыть барабан</button>
 </section>
 <section id="gdStage" hidden aria-labelledby="gdTitle">
-<h2 id="gdTitle">Номер купона фартового участника</h2>
-<p id="gdModeLabel" hidden>ЗАДАННЫЙ РЕЗУЛЬТАТ</p>
+<h2 id="gdTitle">Номер фартового купона</h2>
 <div id="gdReel" aria-hidden="true"><div id="gdRows"></div><span id="gdPointer">◀</span></div>
 <p id="gdResult" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;padding:0;min-height:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap">Готов к запуску</p>
 <div id="gdButtons"><button id="gdStart" type="button">Запустить барабан</button></div>
@@ -1622,7 +1621,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
-const dialog=$('gagarinDrum'),mode=$('gdMode'),count=$('gdCount'),target=$('gdTarget'),rows=$('gdRows'),result=$('gdResult'),label=$('gdModeLabel'),start=$('gdStart'),enter=$('gdEnter'),stage=$('gdStage'),settings=$('gdSettings'),sky=$('gdSky'),reel=$('gdReel');
+const dialog=$('gagarinDrum'),mode=$('gdMode'),count=$('gdCount'),target=$('gdTarget'),rows=$('gdRows'),result=$('gdResult'),start=$('gdStart'),enter=$('gdEnter'),stage=$('gdStage'),settings=$('gdSettings'),sky=$('gdSky'),reel=$('gdReel');
 const cells=Array.from({length:7},()=>{const d=document.createElement('div');rows.append(d);return d;});
 let position=0,n=92,frame=0,running=false,wake=null,fireFrame=0;
 const snow=$('gdSnow');for(let i=0;i<34;i++){const f=document.createElement('i');const size=1+i%3;f.style.cssText='left:'+((i*37)%100)+'%;width:'+size+'px;height:'+size+'px;animation-duration:'+(8+i%10)+'s;animation-delay:-'+(i*.83)+'s';snow.append(f);}
@@ -1630,7 +1629,7 @@ const mod=(a,b)=>((a%b)+b)%b;
 const pad=i=>String(i);
 function render(p){position=p;const base=Math.floor(p),fraction=p-base;for(let i=0;i<7;i++){const offset=i-3;cells[i].textContent=pad(mod(base+offset,n)+1);cells[i].style.transform='translateY('+((offset-fraction-.5)*100)+'%)';}}
 function valid(){const c=Number(count.value);if(!Number.isInteger(c)||c<2||c>1000)return false;const t=Number(target.value);return mode.value!=='scene'||(Number.isInteger(t)&&t>=1&&t<=c);}
-function sync(){const c=Number(count.value);if(Number.isInteger(c)&&c>=2&&c<=1000)n=c;target.max=String(n);const staged=mode.value==='scene';$('gdTargetWrap').hidden=!staged;label.hidden=!staged;label.textContent=staged?'ЗАДАННЫЙ РЕЗУЛЬТАТ':'';$('gdTitle').textContent=staged?'Демонстрация барабана':'Номер купона фартового участника';$('gdHint').textContent=staged?'Финальный номер задан заранее.':'Каждый номер имеет равную вероятность.';start.disabled=enter.disabled=running||!valid();render(position);}
+function sync(){const c=Number(count.value);if(Number.isInteger(c)&&c>=2&&c<=1000)n=c;target.max=String(n);const staged=mode.value==='scene';$('gdTargetWrap').hidden=!staged;$('gdTitle').textContent=staged?'Фартовый номер':'Номер фартового купона';$('gdHint').textContent=staged?'Финальный номер задан заранее.':'Каждый номер имеет равную вероятность.';start.disabled=enter.disabled=running||!valid();render(position);}
 function lock(on){running=on;mode.disabled=count.disabled=target.disabled=on;start.disabled=enter.disabled=on||!valid();}
 function stop(){cancelAnimationFrame(frame);frame=0;lock(false);if(wake){wake.release().catch(()=>{});wake=null;}}
 function clear(){stop();stopFire();reel.dataset.finished='false';position=0;start.textContent='Запустить барабан';result.textContent='Готов к запуску';sync();}
