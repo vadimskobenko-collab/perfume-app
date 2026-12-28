@@ -236,8 +236,8 @@ html:not([data-admin-shop="gagarin"]) #gagarinDrumOpen{display:none!important}
 <p id="gdResult" role="status" aria-live="polite">Готов к запуску</p>
 <div id="gdControls">
 <label id="gdModeWrap">Режим<select id="gdMode"><option value="random">Случайный выбор</option><option value="scene">Постановочная анимация</option></select></label>
-<label>Количество номеров<input id="gdCount" type="number" inputmode="numeric" min="2" max="1000" step="1" value="100"></label>
-<label id="gdTargetWrap" hidden>Заданный номер<input id="gdTarget" type="number" inputmode="numeric" min="1" max="100" step="1" value="1"></label>
+<label>Количество номеров<input id="gdCount" type="number" inputmode="numeric" min="2" max="1000" step="1" value="92"></label>
+<label id="gdTargetWrap" hidden>Заданный номер<input id="gdTarget" type="number" inputmode="numeric" min="1" max="92" step="1" value="1"></label>
 </div>
 <div id="gdButtons"><button id="gdStart" type="button">Запустить</button><button id="gdReset" type="button">Сброс</button></div>
 <p id="gdHint">Каждый номер имеет равную вероятность.</p>
@@ -1542,9 +1542,9 @@ document.addEventListener('DOMContentLoaded',()=>{
 const $=id=>document.getElementById(id);
 const dialog=$('gagarinDrum'),mode=$('gdMode'),count=$('gdCount'),target=$('gdTarget'),rows=$('gdRows'),result=$('gdResult'),label=$('gdModeLabel'),start=$('gdStart'),reset=$('gdReset');
 const cells=Array.from({length:7},()=>{const d=document.createElement('div');rows.append(d);return d;});
-let position=0,n=100,frame=0,running=false,wake=null;
+let position=0,n=92,frame=0,running=false,wake=null;
 const mod=(a,b)=>((a%b)+b)%b;
-const pad=i=>String(i).padStart(String(n).length, '0');
+const pad=i=>String(i);
 function render(p){position=p;const base=Math.floor(p),fraction=p-base;for(let i=0;i<7;i++){const offset=i-3;cells[i].textContent=pad(mod(base+offset,n)+1);cells[i].style.transform='translateY('+((offset-fraction-.5)*100)+'%)';}}
 function valid(){const c=Number(count.value);if(!Number.isInteger(c)||c<2||c>1000)return false;const t=Number(target.value);return mode.value!=='scene'||(Number.isInteger(t)&&t>=1&&t<=c);}
 function sync(){const c=Number(count.value);if(Number.isInteger(c)&&c>=2&&c<=1000)n=c;target.max=String(n);const staged=mode.value==='scene';$('gdTargetWrap').hidden=!staged;label.textContent=staged?'ПОСТАНОВОЧНАЯ АНИМАЦИЯ':'СЛУЧАЙНЫЙ ВЫБОР';$('gdHint').textContent=staged?'Финальный номер задан заранее.':'Каждый номер имеет равную вероятность.';start.disabled=running||!valid();render(position);}
