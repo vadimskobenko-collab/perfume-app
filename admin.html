@@ -332,7 +332,7 @@ html:not([data-admin-shop="gagarin"]) #gagarinDrumOpen{display:none!important}
 <section id="gdSettings" aria-labelledby="gdSettingTitle">
 <h2 id="gdSettingTitle">Настройки барабана</h2>
 <div id="gdControls">
-<label id="gdModeWrap">Режим<select id="gdMode"><option value="random">Случайный выбор</option><option value="scene">Постановочная анимация</option></select></label>
+<label id="gdModeWrap">Режим<select id="gdMode"><option value="random">Случайный выбор</option><option value="scene">Заданный результат</option></select></label>
 <label>Количество номеров<input id="gdCount" type="number" inputmode="numeric" min="2" max="1000" step="1" value="92"></label>
 <label id="gdTargetWrap" hidden>Заданный номер<input id="gdTarget" type="number" inputmode="numeric" min="1" max="92" step="1" value="1"></label>
 </div>
@@ -341,9 +341,9 @@ html:not([data-admin-shop="gagarin"]) #gagarinDrumOpen{display:none!important}
 </section>
 <section id="gdStage" hidden aria-labelledby="gdTitle">
 <h2 id="gdTitle">НОВОГОДНИЙ<br>БАРАБАН</h2>
-<p id="gdModeLabel">СЛУЧАЙНЫЙ ВЫБОР</p>
+<p id="gdModeLabel" hidden>ЗАДАННЫЙ РЕЗУЛЬТАТ</p>
 <div id="gdReel" aria-hidden="true"><div id="gdRows"></div><span id="gdPointer">◀</span></div>
-<p id="gdResult" role="status" aria-live="polite">Готов к запуску</p>
+<p id="gdResult" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;padding:0;min-height:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap">Готов к запуску</p>
 <div id="gdButtons"><button id="gdStart" type="button">Запустить барабан</button></div>
 </section>
 </div>
@@ -1653,7 +1653,7 @@ const mod=(a,b)=>((a%b)+b)%b;
 const pad=i=>String(i);
 function render(p){position=p;const base=Math.floor(p),fraction=p-base;for(let i=0;i<7;i++){const offset=i-3;cells[i].textContent=pad(mod(base+offset,n)+1);cells[i].style.transform='translateY('+((offset-fraction-.5)*100)+'%)';}}
 function valid(){const c=Number(count.value);if(!Number.isInteger(c)||c<2||c>1000)return false;const t=Number(target.value);return mode.value!=='scene'||(Number.isInteger(t)&&t>=1&&t<=c);}
-function sync(){const c=Number(count.value);if(Number.isInteger(c)&&c>=2&&c<=1000)n=c;target.max=String(n);const staged=mode.value==='scene';$('gdTargetWrap').hidden=!staged;label.textContent=staged?'ПОСТАНОВОЧНАЯ АНИМАЦИЯ':'СЛУЧАЙНЫЙ ВЫБОР';$('gdHint').textContent=staged?'Финальный номер задан заранее.':'Каждый номер имеет равную вероятность.';start.disabled=enter.disabled=running||!valid();render(position);}
+function sync(){const c=Number(count.value);if(Number.isInteger(c)&&c>=2&&c<=1000)n=c;target.max=String(n);const staged=mode.value==='scene';$('gdTargetWrap').hidden=!staged;label.hidden=!staged;label.textContent=staged?'ЗАДАННЫЙ РЕЗУЛЬТАТ':'';$('gdHint').textContent=staged?'Финальный номер задан заранее.':'Каждый номер имеет равную вероятность.';start.disabled=enter.disabled=running||!valid();render(position);}
 function lock(on){running=on;mode.disabled=count.disabled=target.disabled=on;start.disabled=enter.disabled=on||!valid();}
 function stop(){cancelAnimationFrame(frame);frame=0;lock(false);if(wake){wake.release().catch(()=>{});wake=null;}}
 function clear(){stop();stopFire();reel.dataset.finished='false';position=0;start.textContent='Запустить барабан';result.textContent='Готов к запуску';sync();}
