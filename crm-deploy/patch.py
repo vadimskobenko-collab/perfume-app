@@ -1254,4 +1254,127 @@ if 'def _dispatch_before_customer_sync_v1(' not in src:
     src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_customer_sync_v1(',1)+'\n'+wrapper,1)
 compile(src,'orders.py','exec')
 
+
+# Public reusable MININA THREADS20 promo; no subscription, first-order or extra minimum requirement.
+if 'def _quote_before_threads20_v1(' not in src:
+    node=next(n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name=='quote')
+    old=ast.get_source_segment(src,node)
+    pricing=r'''
+def _threads20_price_v1(data,catalog,shop,check_amount=True):
+    from decimal import Decimal
+    if shop not in ("minina","by_minina"):
+        raise Bad(400,"THREADS20 действует только в MININA")
+    if any(data.get(k) is True for k in ("sampleGiftV1","sampleGiftV2")):
+        raise Bad(400,"Обновите приложение")
+    normal=dict(data)
+    normal.pop("promo",None)
+    gift=normal.pop("sampleGiftV3",False) is True
+    items=normal.get("items")
+    if not isinstance(items,list) or not items:
+        raise Bad(400,"Invalid items")
+    if gift:
+        if len(items)<2:raise Bad(400,"Invalid gift")
+        gift_item=items[-1]
+        if not isinstance(gift_item,dict) or set(gift_item)!={"id","qty"} or type(gift_item.get("qty")) is not int or gift_item["qty"]!=3 or type(gift_item.get("id")) not in (str,int):
+            raise Bad(400,"Invalid gift")
+        gp=catalog.get(str(gift_item["id"]))
+        if gp is None or (gp.get("category") or "").strip().casefold()=="подарочная упаковка":
+            raise Bad(400,"Invalid gift")
+        normal["items"]=items=items[:-1]
+    base,detail=_quote_before_first20_v1(normal,catalog,shop,False)
+    def packaging(p):
+        return (p.get("category") or "").strip().casefold()=="подарочная упаковка"
+    if normal.get("set") is True:
+        if any(sale_flag(catalog[str(i["id"])]) for i in items):
+            raise Bad(400,"THREADS20 не суммируется со скидкой SALE в наборе")
+        total=base*Decimal("0.8")
+        main=total
+    else:
+        volume=sum(i["qty"] for i in items if not packaging(catalog[str(i["id"])]))
+        def rate(p):
+            raw=Decimal(str(p["price_per_ml"]))
+            if packaging(p):return raw,raw
+            if sale_flag(p) or (volume>=100 and raw==150):return Decimal(100),Decimal(100)
+            return raw,(raw*Decimal("0.8")).quantize(Decimal("0.01"))
+        saving=Decimal(0)
+        main=Decimal(0)
+        samples=False
+        for i in items:
+            p=catalog[str(i["id"])]
+            regular,discounted=rate(p)
+            saving+=(regular-discounted)*i["qty"]
+            if not packaging(p):
+                if i["qty"]==3:samples=True
+                else:main+=discounted*i["qty"]
+        total=base-saving
+        if samples and main<1500:
+            raise Bad(400,"Пробники доступны при сумме ароматов от 1 500 ₽ после скидки")
+    if total>=base or total<=0:
+        raise Bad(400,"В корзине нет товаров, на которые действует THREADS20")
+    if gift:
+        if main<4500:
+            if check_amount:raise Bad(400,"Комплимент доступен от 4 500 ₽ после скидки")
+        else:detail+=f", {gp['name']}: 3 ml (комплимент, подарок, 0 ₽)"
+    if check_amount:
+        amount=data.get("amount")
+        if type(amount) not in (int,float) or not Decimal(str(amount)).is_finite() or Decimal(str(amount))!=total:
+            raise Bad(409,"Catalog price mismatch")
+    return total,detail+f"; THREADS20: скидка {base-total} ₽, к оплате {total} ₽"
+
+def quote(data,catalog,shop,check_amount=True):
+    if data.get("promo")=="THREADS20":
+        return _threads20_price_v1(data,catalog,shop,check_amount)
+    return _quote_before_threads20_v1(data,catalog,shop,check_amount)
+'''
+    src=src.replace(old,old.replace('def quote(','def _quote_before_threads20_v1(',1)+'\n'+pricing,1)
+if 'def _dispatch_before_threads20_v1(' not in src:
+    node=next(n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name=='dispatch')
+    old=ast.get_source_segment(src,node)
+    helper=r'''
+def _threads20_allowed_v1():
+    mapping=globals().get("PROMOS")
+    if not isinstance(mapping,dict):return False
+    keys=[key for key in ("minina","by_minina") if key in mapping]
+    if not keys or any(not isinstance(mapping[k],(tuple,list,set,frozenset)) for k in keys):return False
+    for key in keys:
+        v=mapping[key]
+        if "THREADS20" not in v:
+            mapping[key]=type(v)(list(v)+["THREADS20"])
+    return True
+
+def dispatch(data,header):
+    action=data.get("action") if isinstance(data,dict) else None
+    if isinstance(data,dict) and data.get("promo")=="THREADS20":
+        if data.get("shop")!="minina" or action not in ("promo_quote","order","pwa_order_v1","pwa_pilot_order_v1"):
+            raise Bad(400,"THREADS20 действует только в MININA")
+        if not _threads20_allowed_v1():raise Bad(503,"Промокод пока недоступен")
+    result=_dispatch_before_threads20_v1(data,header)
+    if action=="config" and isinstance(result,dict):
+        result=dict(result,threads20V1=data.get("shop")=="minina" and _threads20_allowed_v1())
+    return result
+'''
+    src=src.replace(old,old.replace('def dispatch(','def _dispatch_before_threads20_v1(',1)+'\n'+helper,1)
+
+# Run the actual discount engine against the existing validated basket pricing fixture.
+_threads_node=next(n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name=='_threads20_price_v1')
+exec(compile(ast.Module(body=[_threads_node],type_ignores=[]),'threads20-price-tests','exec'),ns)
+_threads=ns['_threads20_price_v1']
+def _threads_data(items,amount,**kw):
+    d=dict(items=[dict(id=k,qty=q) for k,q in items],method='pickup',set=False,amount=amount,promo='THREADS20')
+    d.update(kw)
+    return d
+assert _threads(_threads_data([('a',10)],1200),catalog,'by_minina')[0]==1200
+assert _threads(_threads_data([('a',20)],2400),catalog,'minina')[0]==2400
+assert _threads(_threads_data([('a',10),('a',10),('b',10)],3920,set=True,box='Красный',bottle='Белый'),catalog,'by_minina')[0]==3920
+assert _threads(_threads_data([('a',40),('b',3)],4800,sampleGiftV3=True),catalog,'minina')[0]==4800
+catalog['b']['_shop_sale']=True
+assert _threads(_threads_data([('a',10),('b',10)],2200),catalog,'minina')[0]==2200
+for d,shop in [(_threads_data([('b',10)],800),'minina'),(_threads_data([('a',10)],1000),'minina'),(_threads_data([('a',10)],1200),'gagarin'),(_threads_data([('a',100)],8000),'minina'),(_threads_data([('a',10),('b',3)],1440),'minina'),(_threads_data([('a',30),('b',3)],3600,sampleGiftV3=True),'minina')]:
+    try:_threads(d,catalog,shop)
+    except Bad:pass
+    else:raise AssertionError('THREADS20 price or shop validation bypass')
+catalog['b']['_shop_sale']=False
+compile(src,'orders.py','exec')
+print('THREADS20 pricing tests passed',file=sys.stderr)
+
 sys.stdout.write(src) if sys.argv[2]=="/dev/stdout" else Path(sys.argv[2]).write_text(src)

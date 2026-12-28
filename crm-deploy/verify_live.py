@@ -84,6 +84,8 @@ def check(opener):
             return shop+" cross-shop login cooldown fix not yet deployed"
         if not all(body.get(k) is True for k in ("pwaCheckoutV1","pwaCallV1","pwaAccountV1","pwaStorageV1")):
             return shop+" public customer release not ready"
+        if body.get("threads20V1") is not (shop=="minina"):
+            return shop+" THREADS20 policy not yet deployed"
         if shop=="minina" and body.get("first20IosV1") is not True:
             return shop+" FIRST20 iOS not ready"
         if body.get("customerSyncV1") is not True:
