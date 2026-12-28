@@ -87,6 +87,15 @@ async function setup(isTg,extraCatalog=false){
  return page;
 }
 const wait=async(fn,label)=>{for(let i=0;i<80;i++){if(fn())return;await new Promise(r=>setTimeout(r,150))}throw Error('Timeout: '+label)};
+async function checkEmptyCart(page){
+ await page.locator('#v2Nav [data-v2-tab="cart"]').click();
+ await page.locator('#checkoutOverlay.open.empty-cart').waitFor({state:'visible'});
+ assert.equal(await page.locator('#emptyCartTitle').textContent(),'Ваша корзина пуста');
+ assert.equal(await page.locator('#checkoutForm').isVisible(),false);
+ await page.locator('#emptyCartCatalog').click();
+ await page.locator('#checkoutOverlay').waitFor({state:'hidden'});
+ assert.equal(await page.locator('#v2Nav [data-v2-tab="catalog"]').getAttribute('aria-current'),'page');
+}
 try{
  const pwa=await setup(false);
  await pwa.locator('#v2Nav [data-v2-tab="profile"]').click();
@@ -94,12 +103,14 @@ try{
  assert.equal(await pwa.locator('#pwaSyncMount [data-sync-link]').count(),0);
  assert.equal(issued,0);
  await pwa.locator('#pwaCustomerClose').click();
+ await checkEmptyCart(pwa);
  await pwa.locator('#v2Nav [data-v2-tab="catalog"]').click();
  await pwa.locator('#catalog .favorite-toggle[aria-pressed="false"]').waitFor({state:'visible'});
  await pwa.locator('#catalog .favorite-toggle').click();
  await wait(()=>state.favorites?.value?.includes('one'),'iOS favorite saved before Telegram login');
  assert.equal(linked,false);
  const tg=await setup(true);
+ await checkEmptyCart(tg);
  await tg.locator('#v2Nav [data-v2-tab="profile"]').click();
  await tg.locator('#pcPhoneLogin').waitFor({state:'visible'});
  assert.equal((await tg.locator('#pcLoginNumber').inputValue()).replace(/\D/g,''),'79991234567');
