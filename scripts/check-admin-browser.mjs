@@ -11,20 +11,23 @@ const browser=await chromium.launch({...launch,headless:true,args:['--no-sandbox
 try {
  for(const mode of ['desktop','iphone']) for(const selected of ['gagarin','minina']){
   const ctx=await browser.newContext(mode==='iphone'?devices['iPhone 13']:{viewport:{width:1280,height:900}});
-  const page=await ctx.newPage(), requests=[], errors=[];
+  const page=await ctx.newPage(), requests=[], errors=[], sdkRequests=[];
+  const fallback=mode==='desktop';
   page.on('pageerror',e=>errors.push(e.message));
   // All auth, database and CRM traffic is simulated; no real user, orders or provider calls.
-  await page.addInitScript(id=>{
+  await page.addInitScript(({id,fallback})=>{
    const session={user:{id,email:'test@example.invalid'},access_token:'test-only'};
    const result={data:[],error:null};
    const chain=new Proxy({}, {get(t,k){if(k==='then')return (ok,fail)=>Promise.resolve(result).then(ok,fail);return ()=>chain}});
-   const db={auth:{getSession:async()=>({data:{session},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({})},from:()=>chain,rpc:async()=>result,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:''}})})},functions:{invoke:async()=>result}};
-   window.supabase={createClient:()=>db};
-   window.GAGARIN_SUPABASE_URL='https://mock.invalid';
-   window.GAGARIN_SUPABASE_PUBLISHABLE_KEY='test-only';
-  },adminId);
+   let loggedIn=!fallback;
+   const db={auth:{getSession:async()=>({data:{session:loggedIn?session:null},error:null}),signInWithPassword:async()=>{loggedIn=true;return {data:{session},error:null}},onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({})},from:()=>chain,rpc:async()=>result,storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:''}})})},functions:{invoke:async()=>result}};
+   window.__mockAdminSDK={createClient:()=>db};
+   if(!fallback){window.supabase=window.__mockAdminSDK;window.GAGARIN_SUPABASE_URL='https://mock.invalid';window.GAGARIN_SUPABASE_PUBLISHABLE_KEY='test-only';}
+  },{id:adminId,fallback});
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());
+   if(url.hostname==='cdn.jsdelivr.net'&&url.pathname.includes('supabase-js')){sdkRequests.push('primary');return route.abort('failed');}
+   if(url.hostname==='unpkg.com'&&url.pathname.includes('supabase-js')){sdkRequests.push('backup');return route.fulfill({status:200,contentType:'application/javascript',body:'window.supabase=window.__mockAdminSDK;'});}
    if(url.hostname==='perfume-crm.duckdns.org'){
     let r={};try{r=route.request().postDataJSON()||{}}catch{}
     requests.push(r);
@@ -49,6 +52,12 @@ try {
    assert.equal(await page.locator('#dashboard').isVisible(),false);
    assert.equal(requests.length,0);
    await page.locator('[data-entry-shop="'+selected+'"]').click({timeout:10000});
+   if(fallback){
+    await page.locator('#loginBtn').filter({hasText:'Войти'}).waitFor({state:'visible'});
+    await page.locator('#mail').fill('test@example.invalid');await page.locator('#pass').fill('fixture-only');
+    await page.locator('#loginBtn').click();
+    assert.deepEqual(sdkRequests,['primary','backup']);
+   }
    await page.locator('#dashboard').waitFor({state:'visible',timeout:15000});
    assert.equal(await page.locator('#adminShopChooser').isVisible(),false);
    assert.equal(await page.locator('#adminStores, [data-bn-shop]').count(),0);
