@@ -278,6 +278,10 @@ html:not([data-admin-shop="gagarin"]) #gagarinDrumOpen{display:none!important}
 #gdClose{z-index:25}
 @media(min-width:650px){#gdHolidayArt{left:50%;right:auto;transform:translateX(-50%);width:min(100%,560px)}}
 @media(max-height:700px){#gdStage{padding-top:43vh;gap:8px}#gdReel{height:130px;--cell:52px}#gdStart{min-height:47px}}
+
+/* gdCenterLayout: center the complete presentation group in the viewport. */
+#gdBody:has(#gdStage:not([hidden])){min-height:100vh;min-height:100dvh;padding:max(12px,env(safe-area-inset-top)) 0 max(12px,env(safe-area-inset-bottom));justify-content:center;box-sizing:border-box}
+#gdBody #gdStage{margin:0 auto;padding-top:0;flex-shrink:0;align-self:center}
 </style>
 </head>
 <body>
