@@ -32,3 +32,12 @@ assert.deepEqual(weeklyBuyDates(),{from:'2026-12-21',to:'2026-12-27',monday:fals
 `);test(assert,quote);
 const payment=src.match(/<select id=\\"posPayment\\"[\s\S]*?<\/select>/)?.[0];assert.ok(payment);assert.match(payment,/value=\\"cash\\"/);assert.match(payment,/value=\\"sbp\\"/);assert.doesNotMatch(payment,/value=\\"card\\"/);
 console.log('POS regression: shift cash validation, cash/SBP, purchase rounding, minimum oil, unknown cost and weekly dates passed');
+
+const movement=new Function(extract(['const stockWriteoffReasons=','function stockMovementReason('])+';return {stockWriteoffReasons,stockMovementReason}')();
+assert.deepEqual(movement.stockWriteoffReasons,['Заправка пробника','Недостача','Кража','Недостача инвентаризации','Прочее']);
+for(const category of movement.stockWriteoffReasons){assert.equal(movement.stockMovementReason('writeoff',category,''),category);assert.equal(movement.stockMovementReason('writeoff',category,'  проверка  '),category+' · проверка');}
+assert.throws(()=>movement.stockMovementReason('writeoff','','комментарий'),/Выберите причину/);
+assert.throws(()=>movement.stockMovementReason('writeoff','Недостача','а'.repeat(220)),/длинный/);
+assert.throws(()=>movement.stockMovementReason('receipt','',''),/причину/);
+assert.equal(movement.stockMovementReason('transfer','Кража','Документ 1'),'Документ 1');
+console.log('Stock writeoff categories and comments passed');

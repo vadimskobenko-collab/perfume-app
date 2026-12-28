@@ -565,10 +565,14 @@
   const target=node('div');$('posFields').append(target);empty(target,'Загрузка…');
   try{const data=await inventoryRPC('history',{},source);if(source!==shop||!target.isConnected)return;target.replaceChildren();if(!Array.isArray(data)||!data.length){empty(target,'Сверок пока нет.');return}for(const r of data){const box=node('details');box.style.cssText='padding:10px 0;border-bottom:1px solid #8885';const heading=node('summary',date(r.created_at)+' · '+r.count+' поз. · расхождений '+r.changed);box.append(heading,node('p',r.reason+' · Недостача '+money(r.shortage)+' · Излишки '+money(r.surplus)+(r.missing_cost?' · без себестоимости '+r.missing_cost:''),'pos-note'));for(const l of r.lines||[])box.append(node('p',l.name+': '+qty(l.expected)+' → '+qty(l.actual)+' '+unit(l.unit)+(l.value==null?' · стоимость неизвестна':' · '+money(l.value)),'pos-note'));target.append(box)}}catch(e){empty(target,'Не удалось загрузить: '+e.message)}
  }
+ const stockWriteoffReasons=['Заправка пробника','Недостача','Кража','Недостача инвентаризации','Прочее'];
+ function stockMovementReason(mode,category,comment){const text=String(comment??'').trim();if(mode!=='writeoff'){if(!text||[...text].length>220)throw Error('Укажите причину / документ (до 220 символов)');return text}if(!stockWriteoffReasons.includes(category))throw Error('Выберите причину списания');const reason=category+(text?' · '+text:'');if([...reason].length>220)throw Error('Слишком длинный комментарий');return reason}
  function stockDialog(sku){
   let stockRequest=null,requestSource=shop;
   dialog('Складская операция',async()=>{
-   const p=items().find(p=>p.sku===$('posStockSku').value),mode=$('posStockMode').value,raw=$('posQty').value,n=Number(raw),reason=$('posReason').value.trim();
+   if(shop!==requestSource)throw Error('Магазин изменился. Откройте операцию заново.');
+   const p=items().find(p=>p.sku===$('posStockSku').value),mode=$('posStockMode').value,raw=$('posQty').value,n=Number(raw);
+   const reason=stockMovementReason(mode,$('posWriteoffReason').value,$('posReason').value);
    if(!p||!reason||raw===''||!Number.isFinite(n)||n<0||mode!=='count'&&n<=0||p.unit==='pc'&&!Number.isInteger(n))throw Error('Проверьте количество и причину');
    const expected=Number(stockFor(p.sku)?.qty||0),advanced=mode==='writeoff'||mode==='transfer';
    if(advanced&&n>expected)throw Error('Недостаточно товара для операции');
@@ -590,7 +594,9 @@
   const select=selectField('Товар','posStockSku',options.map(p=>[p.sku,p.name]));if(sku)select.value=sku;
   const target=shop==='gagarin'?'Минина':'Гагарин';
   const mode=selectField('Операция','posStockMode',[['receipt','Приход'],['count','Инвентаризация'],['writeoff','Списание'],['transfer','Перемещение → '+target]]);
-  const n=field('Количество','posQty','number','','0.001'),c=field('Закупочная стоимость всей партии, ₽','posPurchase','number',''),why=field('Причина / документ','posReason','text','');why.maxLength=220;
+  const n=field('Количество','posQty','number','','0.001'),c=field('Закупочная стоимость всей партии, ₽','posPurchase','number','');
+  const writeoffReason=selectField('Причина списания','posWriteoffReason',[['','Выберите причину'],...stockWriteoffReasons.map(x=>[x,x])]);
+  const why=field('Причина / документ','posReason','text','');why.maxLength=220;
   const hint=node('p','', 'pos-note');$('posFields').append(hint);
   function sync(){
    const p=options.find(p=>p.sku===select.value);if(!p)return;
@@ -600,13 +606,18 @@
    const label={receipt:'Количество прихода',count:'Фактический остаток',writeoff:'Количество списания',transfer:'Количество перемещения'}[m];
    n.parentElement.firstChild.textContent=label+', '+unit(p.unit);
    c.parentElement.hidden=!needsCost;c.required=needsCost;
+   const isWriteoff=m==='writeoff';
+   writeoffReason.parentElement.hidden=!isWriteoff;writeoffReason.disabled=!isWriteoff;writeoffReason.required=isWriteoff;
+   why.parentElement.firstChild.textContent=isWriteoff?'Комментарий':'Причина / документ';
+   why.required=!isWriteoff;why.placeholder=isWriteoff?'Дополнительная информация (необязательно)':'';
+   why.maxLength=isWriteoff?220-(writeoffReason.value?writeoffReason.value.length+3:0):220;
    let text='Текущий остаток: '+qty(current)+' '+unit(p.unit);
    if(m==='count'&&v!==null&&Number.isFinite(v))text+=' · '+(v>current?'Излишек ':v<current?'Недостача ':'Расхождений нет ')+qty(Math.abs(v-current))+' '+unit(p.unit);
    if(m==='transfer')text+=' · Получатель: '+target;
    if(p.unit==='ml')text+=' · Себестоимость по технологической карте.';
    hint.textContent=text;
   }
-  select.onchange=mode.onchange=sync;n.oninput=sync;sync();
+  select.onchange=mode.onchange=writeoffReason.onchange=sync;n.oninput=sync;sync();
  }
 
  function clearCostSale(){ $('posAtCost').checked=false;$('posSaleComment').value=''; }
