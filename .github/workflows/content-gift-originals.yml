@@ -21,7 +21,7 @@ jobs:
               def handle_starttag(self,tag,attrs):
                   a=dict(attrs)
                   if tag=='meta' and a.get('property')=='og:image': self.url=a['content']
-          ids={'bois-imperial':'cf1e6486-6d72-4746-a41f-c9241263461d','oud-wood':'cc153f8c-a004-47e0-bf7a-cc90f65b0f9f','ombre-nomade':'55547c9c-86d1-486b-818a-cc0f7e8d97e7'}
+          ids={'blanche':'bc284582-7451-43b5-8672-00fe1c63d86d','musk-kashmir':'843bee83-577b-4331-afda-04538cfda60d','the-muse':'fc97d722-db53-4fde-8756-b52d268abcdb'}
           Path('originals').mkdir(exist_ok=True)
           for name,id in ids.items():
               card=Card();card.feed(Path('aroma-previews',id+'.html').read_text())
@@ -35,7 +35,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: gagarin-original-product-photos
+          name: minina-clean-original-product-photos
           path: originals/
           retention-days: 7
           if-no-files-found: error
