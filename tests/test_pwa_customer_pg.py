@@ -132,6 +132,17 @@ class PwaTests(unittest.TestCase):
         with connect() as db,db.cursor() as cur:
             cur.execute("SELECT id FROM crm.pwa_sessions_v1")
             self.assertNotEqual(cur.fetchone()[0],s["session_token"])
+    def test_expiry_retry_normalization_and_existing_account(self):
+        start=self.begin(phone="8 (999) 000-00-00")
+        self.now+=301
+        self.assertEqual(self.request("pwa_call_status_v1",challenge=start["challenge"])["status"],"expired")
+        with self.assertRaises(PwaError):self.request("pwa_call_status_v1",challenge="invalid")
+        first=self.login();identity=self.request("pwa_identity_v1",header=first)
+        second=self.login(phone="89990000000")
+        self.assertEqual(self.request("pwa_identity_v1",header=second)["accountId"],identity["accountId"])
+        self.now+=31*86400
+        with self.assertRaises(PwaError) as cm:self.request("pwa_identity_v1",header=second)
+        self.assertEqual(cm.exception.status,401)
     def test_session_and_logout(self):
         h=self.login()
         self.assertEqual(self.request("pwa_identity_v1",header=h)["verifiedPhone"],"+79990000000")

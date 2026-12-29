@@ -171,6 +171,30 @@ class Integration(unittest.TestCase):
         for oid in (ready,foreign,cross):self.denied(409,"pwa_cancel_v1",header=self.g,id=oid,reason="Fixture")
         self.call("account_disable",init=self.tg)
         self.assertFalse(self.call("customer_sync_status_v1",header=self.g)["linked"])
+    def test_cart_promo_and_authoritative_identity(self):
+        self.bind()
+        cart=dict(cart={"one":30},samples={},slots=[None]*3,choices={},gift=None,promo={"code":"BLIZKIE100","set":False})
+        self.call("customer_sync_write_v1",header=self.g,resource="cart",revision=0,value=cart)
+        state=self.call("customer_sync_read_v1",init=self.tg)
+        self.assertEqual(state["state"]["cart"]["value"]["promo"],cart["promo"])
+        self.assertEqual(state["identity"],dict(accountId=self.ga,verifiedPhone="+79990000001",profile=self.profile))
+        self.assertTrue(self.call("config")["customerSyncCartPromoV2"])
+        for promo in ("BLIZKIE100",{"code":"<script>","set":False},{"code":"BLIZKIE100","set":1},{"code":"BLIZKIE100","set":False,"amount":0}):
+            self.denied(400,"customer_sync_write_v1",header=self.g,resource="cart",revision=1,value=dict(cart,promo=promo))
+        self.call("customer_sync_write_v1",header=self.g,resource="cart",revision=1,value=dict(cart,promo=None))
+        self.assertIsNone(self.call("customer_sync_read_v1",init=self.tg)["state"]["cart"]["value"]["promo"])
+    def test_stale_profile_save_cannot_overwrite_newer_profile(self):
+        self.bind()
+        newer=dict(self.profile,firstName="Newer")
+        payload=dict(action="pwa_profile_v1",shop="gagarin",profile=newer,expectedProfile=self.profile)
+        self.app.save_profile("gagarin",self.g,payload)
+        with self.assertRaises(PwaError) as cm:
+            self.app.save_profile("gagarin",self.g,dict(payload,profile=dict(self.profile,lastName="Stale")))
+        self.assertEqual(cm.exception.status,409)
+        self.denied(409,"account_enable",init=self.tg,profile=dict(self.profile,phone="79990000001"),expectedProfile=self.profile)
+        changed=dict(newer,lastName="Telegram")
+        self.call("account_enable",init=self.tg,profile=dict(changed,phone="79990000001"),expectedProfile=newer)
+        self.assertEqual(self.call("customer_sync_read_v1",header=self.g)["identity"]["profile"],changed)
     def test_deletion_cascades(self):
         self.bind();self.call("customer_sync_write_v1",header=self.g,resource="favorites",revision=0,value=["one"])
         with db() as con,con.cursor() as c:

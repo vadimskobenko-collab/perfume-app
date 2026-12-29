@@ -90,6 +90,8 @@ def check(opener):
             return shop+" FIRST20 iOS not ready"
         if body.get("customerSyncV1") is not True:
             return shop+" customer sync storage or server not ready"
+        if not all(body.get(k) is True for k in ("customerSyncCartPromoV2","customerSyncProfileCasV2","sampleVolumeRuleV2")):
+            return shop+" customer stability update not yet deployed"
         for action in ("customer_sync_status_v1","customer_sync_read_v1","customer_sync_issue_v1"):
             status,_=get_status(opener,"/api",{"action":action,"shop":shop})
             if status not in (401,403):

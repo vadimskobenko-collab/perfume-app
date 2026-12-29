@@ -164,7 +164,7 @@ class PwaCustomer:
         c.execute("""SELECT a.id::text,a.phone,a.profile FROM crm.pwa_sessions_v1 s
             JOIN crm.pwa_phone_accounts_v1 a ON a.shop=s.shop AND a.id=s.account_id
             WHERE s.id=%s AND s.shop=%s AND s.expires>%s AND a.consent_version=%s
-            FOR SHARE OF s,a""",(key,shop,int(self.clock()),POLICY))
+            FOR SHARE OF s""",(key,shop,int(self.clock()),POLICY))
         row=c.fetchone()
         if row is None:
             fail(401,"Срок входа истёк. Подтвердите телефон")
@@ -182,7 +182,7 @@ class PwaCustomer:
             c.execute("SELECT pg_advisory_xact_lock(%s)",(CALL_LOCK,))
             c.execute("DELETE FROM crm.pwa_call_challenges_v1 WHERE expires<%s",(now-7*86400,))
             c.execute("DELETE FROM crm.pwa_sessions_v1 WHERE expires<=%s",(now,))
-            c.execute("SELECT count(*) FROM crm.pwa_call_challenges_v1 WHERE phone=%s AND expires>%s",(phone,now))
+            c.execute("SELECT count(*) FROM crm.pwa_call_challenges_v1 WHERE phone=%s AND expires>%s AND state IN ('starting','pending')",(phone,now))
             if c.fetchone()[0]:
                 fail(429,"Проверка уже запрошена. Повторите после её окончания")
             c.execute("SELECT count(*) FROM crm.pwa_call_challenges_v1 WHERE phone=%s AND created>%s",(phone,now-3600))
@@ -273,17 +273,23 @@ class PwaCustomer:
     def identity(self,external,header):
         with self.tx() as c:
             (aid,phone,profile),_=self.authenticate(c,SHOP_MAP[external],header)
-        return {"shop":external,"verifiedPhone":"+"+phone,"profile":profile}
+        return {"shop":external,"verifiedPhone":"+"+phone,"profile":profile,"accountId":aid}
 
     def save_profile(self,external,header,data):
-        if set(data)!={"action","shop","profile"}:
+        if set(data)-{"action","shop","profile","expectedProfile"} or not {"action","shop","profile"}<=set(data):
             fail(400,"Некорректные данные")
         profile=profile_fields(data["profile"])
         shop=SHOP_MAP[external]
         with self.tx() as c:
             (aid,phone,_),_=self.authenticate(c,shop,header)
-            c.execute("UPDATE crm.pwa_phone_accounts_v1 SET profile=%s WHERE shop=%s AND id=%s",(Json(profile),shop,aid))
-        return {"shop":external,"verifiedPhone":"+"+phone,"profile":profile}
+            if "expectedProfile" in data:
+                expected=data["expectedProfile"]
+                if expected is not None:expected=profile_fields(expected)
+                c.execute("UPDATE crm.pwa_phone_accounts_v1 SET profile=%s WHERE shop=%s AND id=%s AND profile IS NOT DISTINCT FROM %s::jsonb",(Json(profile),shop,aid,Json(expected) if expected is not None else None))
+                if c.rowcount!=1:fail(409,"Профиль изменён на другом устройстве. Откройте личные данные заново.")
+            else:
+                c.execute("UPDATE crm.pwa_phone_accounts_v1 SET profile=%s WHERE shop=%s AND id=%s",(Json(profile),shop,aid))
+        return {"shop":external,"verifiedPhone":"+"+phone,"profile":profile,"accountId":aid}
 
     def logout(self,external,header,delete=False):
         shop=SHOP_MAP[external]

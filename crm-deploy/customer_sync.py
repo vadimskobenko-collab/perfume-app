@@ -93,7 +93,7 @@ def clean_state(resource,value):
             out.append(item)
         return out
     if resource=="cart":
-        if not isinstance(value,dict) or set(value)-{"cart","samples","slots","choices","gift"} or not {"cart","samples","slots","choices"}<=set(value):deny(400,"Некорректная корзина")
+        if not isinstance(value,dict) or set(value)-{"cart","samples","slots","choices","gift","promo"} or not {"cart","samples","slots","choices"}<=set(value):deny(400,"Некорректная корзина")
         out={}
         for k,lim in (("cart",1000),("samples",100)):
             d=value[k]
@@ -111,6 +111,12 @@ def clean_state(resource,value):
         gift=value.get("gift")
         if gift is not None and not ident(gift):deny(400,"Некорректный пробник")
         out["gift"]=gift
+        promo=value.get("promo")
+        if promo is not None:
+            if not isinstance(promo,dict) or set(promo)!={"code","set"} or not isinstance(promo["code"],str) or not re.fullmatch(r"[A-Z0-9]{1,32}",promo["code"]) or type(promo["set"]) is not bool:
+                deny(400,"Некорректный промокод")
+            promo=dict(code=promo["code"],set=promo["set"])
+        out["promo"]=promo
         return out
     deny(400,"Неизвестный раздел")
 
@@ -190,7 +196,7 @@ def execute(data,header,legacy,instance,enabled):
         if external in SHOPS and isinstance(result,dict):
             try:ready=bool(enabled and storage_ready(instance()))
             except Exception:ready=False
-            return dict(result,customerSyncV1=ready)
+            return dict(result,customerSyncV1=ready,customerSyncCartPromoV2=ready,customerSyncProfileCasV2=ready,sampleVolumeRuleV2=True)
         return result
     new=isinstance(action,str) and action.startswith("customer_sync_")
     linked_route=action in ("identity","history","customer_cancel","account_enable","account_disable","pwa_history_v1","pwa_cancel_v1")
@@ -279,7 +285,7 @@ def execute(data,header,legacy,instance,enabled):
                 lock(c,shop,aid)
                 c.execute("DELETE FROM crm.customer_sync_links_v1 WHERE shop=%s AND account_id=%s",(shop,aid))
                 return dict(shop=external,linked=False)
-            if action=="customer_sync_read_v1":return dict(shop=external,linked=bool(uid),state=read_state(c,shop,aid))
+            if action=="customer_sync_read_v1":return dict(shop=external,linked=bool(uid),state=read_state(c,shop,aid),identity=dict(accountId=aid,verifiedPhone="+"+verified,profile=profile))
             if action=="customer_sync_write_v1":return dict(shop=external,**write_state(c,shop,aid,data["resource"],data["revision"],data["value"]))
         if not uid:return legacy(data,header)
         if is_tg and action=="account_disable":
@@ -289,7 +295,11 @@ def execute(data,header,legacy,instance,enabled):
             submitted=data.get("profile")
             if not isinstance(submitted,dict) or phone(submitted.get("phone"))!=verified:deny(409,"Для смены номера сначала отключите связь с приложением")
             updated=clean_profile(submitted)
-            result=legacy(data,header)
+            c.execute("SELECT profile FROM crm.pwa_phone_accounts_v1 WHERE shop=%s AND id=%s FOR UPDATE",(shop,aid))
+            current=c.fetchone()[0]
+            if "expectedProfile" in data and clean_profile(data["expectedProfile"])!=current:
+                deny(409,"Профиль изменён на другом устройстве. Откройте личные данные заново.")
+            result=legacy({k:v for k,v in data.items() if k!="expectedProfile"},header)
             if not isinstance(result,dict) or result.get("active") is not True: return result
             c.execute("UPDATE crm.pwa_phone_accounts_v1 SET profile=%s WHERE shop=%s AND id=%s",(Json(updated),shop,aid))
             return result
