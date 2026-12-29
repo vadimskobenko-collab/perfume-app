@@ -21,12 +21,10 @@ jobs:
               def handle_starttag(self,tag,attrs):
                   a=dict(attrs)
                   if tag=='meta' and a.get('property')=='og:image': self.url=a['content']
-          ids={'the-muse':'fc97d722-db53-4fde-8756-b52d268abcdb','musk-kashmir':'843bee83-577b-4331-afda-04538cfda60d','blanche':'bc284582-7451-43b5-8672-00fe1c63d86d'}
+          ids={"angels-share":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/2a57f0d7-57b1-4279-b0d9-ebbfa11042fc/e4ab5ebb-230a-4ea0-a4fa-1a7b37f4551f.webp","lost-cherry":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/9582adad-0045-4012-a2c2-1b37af7d849f/2e2d5c18-0601-425e-9ebb-e9262e8909a2.webp","mandarin":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/aab8946c-940f-4fe4-af56-81fa4098cdbc/6ac75302-23b7-4bba-8467-0f1f94047f1e.webp"}
           Path('originals').mkdir(exist_ok=True)
-          for name,id in ids.items():
-              card=Card();card.feed(Path('aroma-previews',id+'.html').read_text())
-              assert card.url and '/product-images/'+id+'/' in card.url
-              with urlopen(card.url,timeout=30) as r:
+          for name,url in ids.items():
+              with urlopen(url,timeout=30) as r:
                   data=r.read()
                   assert r.status==200 and r.headers.get('Content-Type','').startswith('image/')
               assert data[:4]==b'RIFF' and data[8:12]==b'WEBP'
@@ -35,7 +33,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: minina-clean-original-product-photos
+          name: minina-festive-originals
           path: originals/
           retention-days: 7
           if-no-files-found: error
