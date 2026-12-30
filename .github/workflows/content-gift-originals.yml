@@ -21,7 +21,7 @@ jobs:
               def handle_starttag(self,tag,attrs):
                   a=dict(attrs)
                   if tag=='meta' and a.get('property')=='og:image': self.url=a['content']
-          ids={"angels-share":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/2a57f0d7-57b1-4279-b0d9-ebbfa11042fc/e4ab5ebb-230a-4ea0-a4fa-1a7b37f4551f.webp","lost-cherry":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/9582adad-0045-4012-a2c2-1b37af7d849f/2e2d5c18-0601-425e-9ebb-e9262e8909a2.webp","mandarin":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/aab8946c-940f-4fe4-af56-81fa4098cdbc/6ac75302-23b7-4bba-8467-0f1f94047f1e.webp"}
+          ids={"ganymede":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/526d3eb8-ee93-4b60-bb50-c59d7e93e723/34e1b14d-76cc-4c64-b6c6-14840580705f.webp","hibiscus":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/9ca7b378-ef53-49ab-ad78-00dbe2209f03/9741bd07-dd36-4c6f-8d64-5516fa5cca97.webp","side-effect":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/29664cd9-309f-4aaf-a3bc-358fc2f00478/8a80b20f-e7be-47b4-8563-deb29b390b42.webp"}
           Path('originals').mkdir(exist_ok=True)
           for name,url in ids.items():
               with urlopen(url,timeout=30) as r:
@@ -33,7 +33,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: minina-festive-originals
+          name: gagarin-2027-originals
           path: originals/
           retention-days: 7
           if-no-files-found: error
