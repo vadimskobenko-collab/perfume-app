@@ -21,7 +21,7 @@ jobs:
               def handle_starttag(self,tag,attrs):
                   a=dict(attrs)
                   if tag=='meta' and a.get('property')=='og:image': self.url=a['content']
-          ids={"ganymede":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/526d3eb8-ee93-4b60-bb50-c59d7e93e723/34e1b14d-76cc-4c64-b6c6-14840580705f.webp","hibiscus":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/9ca7b378-ef53-49ab-ad78-00dbe2209f03/9741bd07-dd36-4c6f-8d64-5516fa5cca97.webp","side-effect":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/29664cd9-309f-4aaf-a3bc-358fc2f00478/8a80b20f-e7be-47b4-8563-deb29b390b42.webp"}
+          ids={"gypsy-water":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/89c2f7ab-a265-41b4-a698-877b7fdf1d05/4f1195c1-8c3d-4edc-bcf1-76c128850a01.webp","smoking-hot":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/c7befb9b-82bb-4f45-bdcf-ebe976f7a82f/3e84054a-9df9-4dcc-ac6b-05bf7a4dbcf6.webp","vodka":"https://lsfvqgbcgykyyrdbgdtn.supabase.co/storage/v1/object/public/product-images/87b3b50d-bf57-454c-855b-65704165ae95/faed20d0-d574-4dc0-9dc1-0bb1d6cba2f5.webp"}
           Path('originals').mkdir(exist_ok=True)
           for name,url in ids.items():
               with urlopen(url,timeout=30) as r:
@@ -33,7 +33,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: gagarin-2027-originals
+          name: minina-winter-originals
           path: originals/
           retention-days: 7
           if-no-files-found: error
