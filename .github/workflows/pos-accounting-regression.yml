@@ -1,0 +1,18 @@
+name: POS isolated accounting regression
+on:
+  push:
+    branches: [main, fix/pos-accounting-audit-20270102]
+    paths: ['supabase/migrations/**','tests/pos-db/**','assets/pos-excel-v1.js','scripts/check-pos-finance-export.cjs','scripts/check-mixing-precision.cjs','admin.html','.github/workflows/pos-accounting-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  accounting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: npm ci --prefix tests/pos-db --ignore-scripts --no-audit --no-fund
+      - run: node tests/pos-db/test.mjs
+      - run: node scripts/check-pos-finance-export.cjs && node scripts/check-mixing-precision.cjs && node scripts/check-pos-regression.cjs
+

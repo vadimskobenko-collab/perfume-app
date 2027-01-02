@@ -25,7 +25,7 @@ const origin='http://127.0.0.1:'+server.address().port;
 const publicConfig={...config,pwaCallV1:true,pwaAccountV1:true,pwaCheckoutV1:true,pwaPolicyVersion:'pwa-phone-v1-20261225',customerSyncV1:true,contacts:true,history:true,accountConsent:true,accountProfile:true,policyVersion:'fixture'};
 profile={firstName:'Тест',lastName:'Покупатель',patronymic:'',birthDate:'2000-02-29'};
 let linked=false,state={},code='c'.repeat(43),issued=0,callStarted=0,callVerified=false,accepted=0,tgActive=true;
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox']});
+const browser=await chromium.launch({...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'}),headless:true,args:['--no-sandbox']});
 const errors=[];
 let lostVerifiedIdentity=false;
 let lostFinalIdentity=false,enabledCount=0;

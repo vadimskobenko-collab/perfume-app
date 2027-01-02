@@ -99,12 +99,29 @@
  const categoryName=k=>withdrawalNames[k]||expenseNames[k]||'Категория не указана';
  const paymentName=p=>p==='bank'?'Банковский перевод':payments[p]||p;
  let reportSeq=0;
+ async function expenseRateDialog(){
+  const source=shop,dialog=node('dialog'),title=node('h3','Расходы за операционный день'),note=node('p','Настройка действует для '+names[source]+' с сегодняшнего дня. Прошлые дни сохраняют прежнюю сумму. День без смены — 0 ₽.','pos-note'),label=node('label','Сумма, ₽'),input=node('input'),message=node('p','Загрузка…','pos-note'),save=button('Сохранить',()=>{}),cancel=button('Закрыть',()=>dialog.close());
+  input.type='number';input.min='0';input.max='100000000';input.step='0.01';input.id='posDailyExpenseAmount';label.htmlFor=input.id;save.disabled=true;
+  dialog.append(title,note,label,input,message,save,cancel);root.append(dialog);dialog.addEventListener('close',()=>dialog.remove());dialog.showModal();
+  try{
+   const r=await opts.db.rpc('perfume_pos_expense_rate_v1',{p_shop:source,p_action:'state'});if(r.error)throw Error(r.error.message);if(!dialog.open||source!==shop)return;
+   input.value=r.data.amount;message.textContent='Из кассы деньги автоматически не списываются.';save.disabled=false;
+   save.onclick=async()=>{
+    if(source!==shop||!dialog.open)return;const amount=Number(input.value);if(!input.value.trim()||!Number.isFinite(amount)||amount<0||amount>100000000||Math.abs(amount*100-Math.round(amount*100))>0.00001){message.textContent='Укажите сумму с точностью до копейки.';return;}
+    save.disabled=true;input.disabled=true;
+    try{const saved=await opts.db.rpc('perfume_pos_expense_rate_v1',{p_shop:source,p_action:'save',p_data:{amount,expected_updated_at:r.data.updated_at}});if(saved.error)throw Error(saved.error.message);dialog.close();if(source===shop){await refresh();await periodReport();}}
+    catch(e){message.textContent=e.message;input.disabled=false;save.disabled=false;}
+   };
+  }catch(e){message.textContent=e.message;}
+ }
  function renderFinance(){
   const target=$('posExpenseHistory');if(!ready){empty(target,'Расходы недоступны');return}target.replaceChildren();
   const withdrawals=(state.recent_cash||[]).filter(c=>Number(c.delta)<0&&['rent','salary','store','marketing'].includes(c.withdrawal_category)&&!c.already_accounted).map(c=>({...c,category:c.withdrawal_category,payment:'cash',amount:-Number(c.delta)}));
   for(const e of [...(state.recent_expenses||[]),...withdrawals].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,100)){const row=node('div',null,'pos-row'),info=node('div',null,'pos-item');info.append(node('strong',categoryName(e.category)),node('small',date(e.created_at)+' · '+paymentName(e.payment)+' · '+e.reason));row.append(info,node('strong',money(e.amount)));target.append(row)}
   if(!target.children.length)empty(target,'Расходов пока нет.');
   $('posExpenseAdd').disabled=!ready||busy||pending.has(shop);
+  if(!$('posExpenseRate')){const b=button('Расходы за операционный день',expenseRateDialog);b.id='posExpenseRate';$('posExpenseAdd').after(b);}
+  $('posExpenseRate').disabled=!ready||busy||pending.has(shop);
  }
  function moscowDay(){const a=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return a.year+'-'+a.month+'-'+a.day}
  function reportDates(){const today=moscowDay();$('posReportFrom').max=$('posReportTo').max=today;if(!$('posReportFrom').value)$('posReportFrom').value=today.slice(0,8)+'01';if(!$('posReportTo').value)$('posReportTo').value=today;}
@@ -114,13 +131,13 @@
   const n=x=>Number(x||0),rev=n(d.retail.total)+n(d.online.total),cost=n(d.retail.cost)+n(d.online_product_cost),expense=n(d.expenses)+n(d.online.delivery_cost),incomplete=n(d.online_cost_missing)+n(d.online.delivery_missing)+n(d.unknown_day);
   const grid=node('div');grid.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0';
   for(const [label,value] of [['Выручка',money(rev)],['Валовая прибыль',n(d.online_cost_missing)||n(d.unknown_day)?'—':money(rev-cost)],['Фиксированные расходы',money(d.fixed_expenses)],['Чистая прибыль',d.net_profit==null?'—':money(d.net_profit)]]){const c=node('div');c.style.cssText='border:1px solid #8885;border-radius:12px;padding:12px;min-width:0';const v=node('strong',value);v.style.cssText='display:block;font-size:clamp(17px,4vw,25px);overflow-wrap:anywhere;margin-top:8px';c.append(node('small',label),v);grid.append(c)}target.append(grid);
-  target.append(node('p','Чистая прибыль = выручка − себестоимость (включая доставку интернет-заказов) − 5 500 ₽ за каждый календарный день. Зарплата 3 300 ₽, аренда и прочее 2 200 ₽. Фактические расходы показаны справочно, без повторного вычета.','pos-note'));
+  target.append(node('p','Чистая прибыль = выручка − себестоимость (включая доставку интернет-заказов) − расходы за операционные дни. Базовая сумма — 5 500 ₽; она настраивается отдельно для магазина. Каждый день со сменой учитывается один раз. Фактические расходы показаны справочно, без повторного вычета.','pos-note'));
   if(incomplete)target.append(node('p','Результат недоступен до уточнения себестоимости, доставки и дат завершения заказов.','pos-note'));
   const trend=node('div');target.append(node('h3','Динамика финансов'),trend);
   const bars=(title,rows)=>{target.append(node('h3',title));const max=Math.max(1,...rows.map(x=>Math.abs(x[1])));for(const [label,value] of rows){const row=node('div');row.style.margin='9px 0';const head=node('div',null,'pos-cost');head.append(node('span',label),node('strong',money(value)));const track=node('div');track.style.cssText='height:7px;border-radius:5px;background:#8882;overflow:hidden';const b=node('div');b.style.cssText='height:100%;background:'+(value<0?'#b76a65':'#b89a58')+';width:'+Math.abs(value)/max*100+'%';track.append(b);row.append(head,track);target.append(row)}};
   bars('Каналы продаж',[['Розница',n(d.retail.total)],['Интернет',n(d.online.total)]]);
   bars('Способы оплаты',[['Наличные',n(d.retail.cash)+n(d.online.cash)],['СБП',n(d.retail.sbp)+n(d.online.sbp)],['Не указано',n(d.online.unclassified)]]);
-  bars('Структура расходов',[['Себестоимость (известная)',cost],['Доставка (известная)',n(d.online.delivery_cost)],['Зарплата (фикс)',n(d.fixed_expenses)*3300/5500],['Аренда и прочее (фикс)',n(d.fixed_expenses)*2200/5500]]);
+  bars('Структура расходов',[['Себестоимость (известная)',cost],['Доставка (известная)',n(d.online.delivery_cost)],['Расходы за операционные дни',n(d.fixed_expenses)]]);
   empty(trend,'Загрузка графика…');
   opts.db.rpc('perfume_pos_finance_trend_v1',{p_shop:source,p_from:from,p_to:to}).then(r=>{
    if(seq!==reportSeq||source!==shop||!visible)return;if(r.error)throw Error(r.error.message);const days=r.data||[];trend.replaceChildren();
