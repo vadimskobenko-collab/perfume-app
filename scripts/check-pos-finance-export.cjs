@@ -21,3 +21,14 @@ assert.match(sheet,/<c r="D6"[^>]*><f>SUM\(E10:E11\)<\/f><v>6000<\/v><\/c>/);
 assert.ok(!sheet.includes('$B$6'));assert.ok(!sheet.includes('календарный'));
 assert.match(sheet,/<c r="F11"[^>]*><f>[^<]+<\/f><v>-5000<\/v><\/c>/);
 console.log('Finance XLSX: zero non-operating day, per-day configured rate, totals and recalculation agree');
+const purchase=Buffer.from(context.window.PerfumePOSExcel.makePurchases([{
+ name:'Fixture oil',rawUnit:'ml',unit:'мл',stock:0,buy:100,purchaseQty:40,purchaseUnit:'мл масла',oilMl:40,
+ spiritMl:74.286,spiritCost:185.72,unitPrice:25,priceUnit:'g',oilCost:null,budget:null,
+ priceSource:'Для бюджета нужна подтверждённая плотность масла'
+}],'gagarin',30)).toString();
+assert.ok(purchase.includes('<c r="L3"><v>40</v></c>'));
+assert.ok(purchase.includes('<c r="R3"/>'),'unknown budget must be empty, not zero');
+assert.ok(purchase.includes('<c r="Z3" t="inlineStr"><is><t xml:space="preserve">г</t></is></c>'));
+assert.ok(purchase.includes('autoFilter ref="A2:Z3"'));
+assert.ok(!purchase.includes('1 г/мл'));
+console.log('Purchase XLSX: oil remains in ml, supplier price unit preserved, unconfirmed budget blank');
